@@ -4,10 +4,13 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
+#[cfg(target_os = "linux")]
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
 #[cfg(target_os = "linux")]
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
@@ -101,6 +104,17 @@ struct FeedRecord {
     urgency: String,
     #[serde(default)]
     received: i64,
+    /// "dunst" (hook no dunstrc) ou "dbus" (monitor do servidor nativo).
+    #[serde(default)]
+    source: String,
+}
+
+fn record_source(rec: &FeedRecord) -> Source {
+    if rec.source == "dbus" {
+        Source::Dbus
+    } else {
+        Source::Dunst
+    }
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -245,6 +259,358 @@ fn group_records(
     (groups, unread)
 }
 
+const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Dunst,
+    Dbus,
+}
+
+static BACKEND: OnceLock<Source> = OnceLock::new();
+/// Serializa as leituras/escritas do arquivo de estado (comandos e monitor do D-Bus).
+static STATE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Servidor de notificações em uso: o dunst (com o hook no dunstrc) ou o servidor
+/// nativo do desktop, lido por um monitor do D-Bus.
+fn backend() -> Source {
+    *BACKEND.get_or_init(|| {
+        let source = detect_source();
+        match source {
+            Source::Dunst => ensure_feed_hook(),
+            Source::Dbus => start_monitor(),
+        }
+        source
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn session_connection() -> Option<zbus::blocking::Connection> {
+    zbus::blocking::Connection::session().ok()
+}
+
+#[cfg(target_os = "linux")]
+fn name_owner(conn: &zbus::blocking::Connection) -> zbus::Result<String> {
+    let reply = conn.call_method(
+        Some("org.freedesktop.DBus"),
+        "/org/freedesktop/DBus",
+        Some("org.freedesktop.DBus"),
+        "GetNameOwner",
+        &(NOTIFICATIONS,),
+    )?;
+    reply.body().deserialize()
+}
+
+#[cfg(target_os = "linux")]
+fn notification_owner() -> Option<u32> {
+    let conn = session_connection()?;
+    let owner: String = name_owner(&conn).ok()?;
+    let reply = conn
+        .call_method(
+            Some("org.freedesktop.DBus"),
+            "/org/freedesktop/DBus",
+            Some("org.freedesktop.DBus"),
+            "GetConnectionUnixProcessID",
+            &(owner.as_str(),),
+        )
+        .ok()?;
+    reply.body().deserialize().ok()
+}
+
+/// O dunst tem hook próprio (histórico persistido). Qualquer outro servidor
+/// `org.freedesktop.Notifications` (GNOME Shell, Plasma, xfce4-notifyd, mako…)
+/// é lido pelo monitor de D-Bus.
+#[cfg(target_os = "linux")]
+fn detect_source() -> Source {
+    let Some(pid) = notification_owner() else {
+        return Source::Dunst;
+    };
+    match fs::read_to_string(format!("/proc/{pid}/comm")) {
+        Ok(comm) if comm.to_ascii_lowercase().contains("dunst") => Source::Dunst,
+        _ => Source::Dbus,
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn detect_source() -> Source {
+    Source::Dunst
+}
+
+#[cfg(target_os = "linux")]
+static MONITOR_STARTED: AtomicBool = AtomicBool::new(false);
+
+#[cfg(target_os = "linux")]
+fn start_monitor() {
+    if MONITOR_STARTED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    std::thread::spawn(|| {
+        if let Err(err) = monitor_loop() {
+            eprintln!("[pier] notification monitor: {err}");
+        }
+    });
+}
+
+#[cfg(target_os = "linux")]
+struct Draft {
+    app: String,
+    title: String,
+    body: String,
+    icon: String,
+    urgency: String,
+    received: i64,
+}
+
+#[cfg(target_os = "linux")]
+fn now_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+#[cfg(target_os = "linux")]
+fn monitor_loop() -> Result<(), String> {
+    use zbus::blocking::fdo::MonitoringProxy;
+    use zbus::blocking::{Connection, MessageIterator};
+    use zbus::message::Type;
+    use zbus::zvariant::OwnedValue;
+    use zbus::MatchRule;
+
+    let conn = Connection::session().map_err(|e| e.to_string())?;
+    let owner = name_owner(&conn).map_err(|e| e.to_string())?;
+    let call = MatchRule::builder()
+        .msg_type(Type::MethodCall)
+        .interface(NOTIFICATIONS)
+        .map_err(|e| e.to_string())?
+        .member("Notify")
+        .map_err(|e| e.to_string())?
+        .build();
+    let returns = MatchRule::builder()
+        .msg_type(Type::MethodReturn)
+        .sender(owner.as_str())
+        .map_err(|e| e.to_string())?
+        .build();
+    let closed = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(owner.as_str())
+        .map_err(|e| e.to_string())?
+        .interface(NOTIFICATIONS)
+        .map_err(|e| e.to_string())?
+        .member("NotificationClosed")
+        .map_err(|e| e.to_string())?
+        .build();
+    MonitoringProxy::new(&conn)
+        .map_err(|e| e.to_string())?
+        .become_monitor(&[call, returns, closed], 0)
+        .map_err(|e| e.to_string())?;
+
+    let mut pending: HashMap<(String, u32), Draft> = HashMap::new();
+    for msg in MessageIterator::from(&conn) {
+        let Ok(msg) = msg else {
+            continue;
+        };
+        let header = msg.header();
+        match msg.message_type() {
+            Type::MethodCall => {
+                if header.member().map(|m| m.as_str()) != Some("Notify") {
+                    continue;
+                }
+                let Some(sender) = header.sender().map(|s| s.to_string()) else {
+                    continue;
+                };
+                let Ok(body) = msg.body().deserialize::<(
+                    String,
+                    u32,
+                    String,
+                    String,
+                    String,
+                    Vec<String>,
+                    HashMap<String, OwnedValue>,
+                    i32,
+                )>() else {
+                    continue;
+                };
+                let (app, replaces, app_icon, title, text, _actions, hints, _timeout) = body;
+                if replaces > 0 {
+                    mark_dismissed(&[replaces as i64]);
+                }
+                pending.insert(
+                    (sender, msg.primary_header().serial_num().get()),
+                    Draft {
+                        app,
+                        title,
+                        body: text,
+                        icon: icon_from_hints(&hints).unwrap_or(app_icon),
+                        urgency: urgency_name(&hints),
+                        received: now_secs(),
+                    },
+                );
+            }
+            Type::MethodReturn => {
+                let Some(reply) = header.reply_serial() else {
+                    continue;
+                };
+                let Some(destination) = header.destination().map(|d| d.to_string()) else {
+                    continue;
+                };
+                let Some(draft) = pending.remove(&(destination, reply.get())) else {
+                    continue;
+                };
+                if let Ok(id) = msg.body().deserialize::<u32>() {
+                    append_dbus_record(id, draft);
+                }
+            }
+            Type::Signal => {
+                if header.member().map(|m| m.as_str()) != Some("NotificationClosed") {
+                    continue;
+                }
+                if let Ok((id, _reason)) = msg.body().deserialize::<(u32, u32)>() {
+                    mark_dismissed(&[id as i64]);
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn urgency_name(hints: &HashMap<String, zbus::zvariant::OwnedValue>) -> String {
+    let urgency = hints
+        .get("urgency")
+        .and_then(|v| v.downcast_ref::<u8>().ok())
+        .unwrap_or(1);
+    match urgency {
+        0 => "LOW",
+        2 => "CRITICAL",
+        _ => "NORMAL",
+    }
+    .to_string()
+}
+
+#[cfg(target_os = "linux")]
+fn hint_string(hints: &HashMap<String, zbus::zvariant::OwnedValue>, key: &str) -> Option<String> {
+    let value = hints.get(key)?.downcast_ref::<String>().ok()?;
+    (!value.is_empty()).then_some(value)
+}
+
+#[cfg(target_os = "linux")]
+fn icon_from_hints(hints: &HashMap<String, zbus::zvariant::OwnedValue>) -> Option<String> {
+    hint_string(hints, "image-path")
+        .or_else(|| hint_string(hints, "image_path"))
+        .or_else(|| image_data_path(hints))
+}
+
+/// Salva o `image-data` (RGBA/RGB de 8 bits) como PNG para o frontend exibir.
+#[cfg(target_os = "linux")]
+fn image_data_path(hints: &HashMap<String, zbus::zvariant::OwnedValue>) -> Option<String> {
+    let owned = hints
+        .get("image-data")
+        .or_else(|| hints.get("image_data"))
+        .or_else(|| hints.get("icon_data"))?;
+    let zbus::zvariant::Value::Structure(structure) = &**owned else {
+        return None;
+    };
+    let (width, height, rowstride, _has_alpha, bits, channels, data) =
+        <(i32, i32, i32, bool, i32, i32, Vec<u8>)>::try_from(structure.try_clone().ok()?).ok()?;
+    if bits != 8 || (channels != 3 && channels != 4) || width <= 0 || height <= 0 || rowstride <= 0
+    {
+        return None;
+    }
+    let (width, height, rowstride, channels) = (
+        width as u32,
+        height as u32,
+        rowstride as usize,
+        channels as usize,
+    );
+    if rowstride < width as usize * channels || data.len() < rowstride * height as usize {
+        return None;
+    }
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    for row in data.chunks(rowstride).take(height as usize) {
+        for pixel in row.chunks(channels).take(width as usize) {
+            if pixel.len() < channels {
+                return None;
+            }
+            rgba.extend_from_slice(&[
+                pixel[0],
+                pixel[1],
+                pixel[2],
+                if channels == 4 { pixel[3] } else { 255 },
+            ]);
+        }
+    }
+    let image = image::RgbaImage::from_raw(width, height, rgba)?;
+    let dir = store_dir().join("notification-icons");
+    fs::create_dir_all(&dir).ok()?;
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let path = dir.join(format!(
+        "{}-{}.png",
+        now_secs(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    image.save(&path).ok()?;
+    Some(path.display().to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn append_dbus_record(id: u32, draft: Draft) {
+    if read_state().muted.iter().any(|app| app == &draft.app) {
+        return;
+    }
+    let record = serde_json::json!({
+        "id": id,
+        "app": draft.app,
+        "title": draft.title,
+        "body": draft.body,
+        "icon": draft.icon,
+        "urgency": draft.urgency,
+        "time": draft.received,
+        "received": draft.received,
+        "source": "dbus",
+    });
+    if let Ok(mut file) = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(feed_path())
+    {
+        let _ = writeln!(file, "{record}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn close_dbus(id: i64) {
+    if let Some(conn) = session_connection() {
+        let _ = conn.call_method(
+            Some(NOTIFICATIONS),
+            "/org/freedesktop/Notifications",
+            Some(NOTIFICATIONS),
+            "CloseNotification",
+            &(id as u32,),
+        );
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn close_dbus(_id: i64) {}
+
+fn close_native(id: i64, source: Source) {
+    match source {
+        Source::Dunst => run_dunstctl(&["close", &id.to_string()]),
+        Source::Dbus => close_dbus(id),
+    }
+}
+
+fn source_of(id: i64, records: &[FeedRecord]) -> Source {
+    records
+        .iter()
+        .rev()
+        .find(|rec| rec.id == id)
+        .map(record_source)
+        .unwrap_or_else(|| backend())
+}
+
 /// Reescreve o bloco gerenciado de mudo no dunstrc, preservando o resto.
 fn apply_mute_block(text: &str, apps: &[String]) -> String {
     let mut block = String::from(MUTE_BEGIN);
@@ -323,7 +689,7 @@ fn ensure_feed_hook() {
 
 #[tauri::command]
 pub fn notification_center() -> Result<CenterState, String> {
-    ensure_feed_hook();
+    backend();
     let state = read_state();
     let dismissed: HashSet<i64> = state.dismissed.into_iter().collect();
     let muted: HashSet<String> = state.muted.iter().cloned().collect();
@@ -339,20 +705,25 @@ pub fn notification_center() -> Result<CenterState, String> {
 
 #[tauri::command]
 pub fn notification_dismiss(id: i64) {
+    let source = source_of(id, &read_records());
     mark_dismissed(&[id]);
-    run_dunstctl(&["close", &id.to_string()]);
+    close_native(id, source);
 }
 
 #[tauri::command]
 pub fn notification_dismiss_many(ids: Vec<i64>) {
+    let records = read_records();
     mark_dismissed(&ids);
     for id in ids {
-        run_dunstctl(&["close", &id.to_string()]);
+        close_native(id, source_of(id, &records));
     }
 }
 
 /// Marca ids como dispensados, mantendo o histórico limitado.
 fn mark_dismissed(ids: &[i64]) {
+    let _guard = STATE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut state = read_state();
     for id in ids {
         if !state.dismissed.contains(id) {
@@ -367,13 +738,27 @@ fn mark_dismissed(ids: &[i64]) {
 
 #[tauri::command]
 pub fn notification_clear() {
-    let ids: Vec<i64> = read_records().iter().map(|r| r.id).collect();
+    let records = read_records();
+    let ids: Vec<i64> = records.iter().map(|r| r.id).collect();
     mark_dismissed(&ids);
-    run_dunstctl(&["close-all"]);
+    let mut dunst = false;
+    for rec in &records {
+        match record_source(rec) {
+            Source::Dunst => dunst = true,
+            Source::Dbus => close_dbus(rec.id),
+        }
+    }
+    if dunst {
+        run_dunstctl(&["close-all"]);
+    }
 }
 
 #[tauri::command]
 pub fn notification_mute(app: String, muted: bool) -> Result<CenterState, String> {
+    let source = backend();
+    let _guard = STATE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut state = read_state();
     let app = app.trim().to_string();
     if muted {
@@ -395,13 +780,15 @@ pub fn notification_mute(app: String, muted: bool) -> Result<CenterState, String
         state.muted.retain(|a| a != &app);
     }
     write_state(&state);
-    if let Some(path) = dunstrc_path() {
-        if let Ok(text) = fs::read_to_string(&path) {
-            let updated = apply_mute_block(&text, &state.muted);
-            if updated != text {
-                let _ = fs::write(&path, updated);
+    if source == Source::Dunst {
+        if let Some(path) = dunstrc_path() {
+            if let Ok(text) = fs::read_to_string(&path) {
+                let updated = apply_mute_block(&text, &state.muted);
+                if updated != text {
+                    let _ = fs::write(&path, updated);
+                }
+                run_dunstctl(&["reload"]);
             }
-            run_dunstctl(&["reload"]);
         }
     }
     notification_center()
@@ -420,6 +807,7 @@ mod tests {
             icon: String::new(),
             urgency: "NORMAL".to_string(),
             received,
+            source: String::new(),
         }
     }
 

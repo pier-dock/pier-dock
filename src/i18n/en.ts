@@ -634,7 +634,7 @@ export const en: Dict = {
         summary: "Live unread count, with every banner in one list.",
         name: "Notifications",
         description:
-          "Shows how many notifications are unread. Clicking opens the GNOME-style list, with buttons to dismiss, select several, mute apps and clear everything. Reads dunst on Linux.",
+          "Shows how many notifications are unread. Clicking opens the GNOME-style list, with buttons to dismiss, select several, mute apps and clear everything. Works with dunst or the desktop's native notification server (GNOME, KDE, …) on Linux.",
       },
     },
     preview: "Preview",

@@ -634,7 +634,7 @@ export const pt = {
         summary: "Contagem ao vivo e todas as notificações em uma lista.",
         name: "Notificações",
         description:
-          "Mostra quantas notificações não foram lidas. Clicando abre a lista no estilo GNOME, com botões para dispensar, selecionar várias, silenciar apps e limpar tudo. Lê o dunst no Linux.",
+          "Mostra quantas notificações não foram lidas. Clicando abre a lista no estilo GNOME, com botões para dispensar, selecionar várias, silenciar apps e limpar tudo. Funciona com o dunst ou com o servidor de notificações nativo do desktop (GNOME, KDE, …) no Linux.",
       },
     },
     preview: "Pré-visualização",
