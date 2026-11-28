@@ -18,6 +18,7 @@ mod notes;
 mod media;
 #[cfg(windows)]
 mod notifications;
+mod notification_center;
 mod panels;
 mod permissions;
 mod platform;
@@ -219,6 +220,11 @@ fn main() {
             media::media_state,
             media::media_thumbnail,
             media::media_control,
+            notification_center::notification_center,
+            notification_center::notification_dismiss,
+            notification_center::notification_dismiss_many,
+            notification_center::notification_clear,
+            notification_center::notification_mute,
             system::system_status,
             power::power_profiles,
             power::set_power_profile,

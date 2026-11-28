@@ -360,6 +360,30 @@ export const pt = {
     nowPlayingTile: (label: string) => `Tocando agora: ${label}`,
   },
   dateCalendar: { previous: "Mês anterior", next: "Próximo mês", today: "Hoje" },
+  notifications: {
+    title: "Notificações",
+    empty: "Tudo em dia",
+    emptySub: "Novas notificações aparecem aqui.",
+    markAsRead: "Marcar como lida",
+    mute: "Silenciar",
+    unmute: "Ativar som",
+    muted: "Silenciado",
+    clearAll: "Limpar tudo",
+    dismiss: "Dispensar",
+    back: "Todas as notificações",
+    justNow: "Agora mesmo",
+    minutesAgo: (n: number) => `há ${n} min`,
+    hoursAgo: (n: number) => `há ${n} h`,
+    openApp: (app: string) => `Mostrar notificações de ${app}`,
+    selectAll: "Selecionar tudo",
+    clearSelection: "Limpar seleção",
+    selected: (n: number) => `${n} selecionadas`,
+    dismissSelected: "Dispensar selecionadas",
+    muteApps: "Silenciar apps",
+    mutedApps: "Apps silenciados",
+    muteApp: (app: string) => `Silenciar ${app}`,
+    unmuteApp: (app: string) => `Reativar ${app}`,
+  },
   popover: {
     unknown: "Painel desconhecido.",
     labels: {
@@ -384,6 +408,7 @@ export const pt = {
       network: "Wi-Fi",
       battery: "Modo de energia",
       "keyboard-layout": "Layout do teclado",
+      notifications: "Notificações",
     } as Record<string, string>,
   },
   dock: {
@@ -604,6 +629,12 @@ export const pt = {
         name: "Agentes de IA",
         description:
           "Mostra as sessões de Claude Code, Codex, opencode e Gemini CLI rodando, pedindo permissão, com erro ou concluídas. Ative a integração de cada CLI (veja abaixo). O clique foca a janela do terminal ou IDE que lançou a sessão; com mais de uma ativa, abre uma lista para escolher.",
+      },
+      notifications: {
+        summary: "Contagem ao vivo e todas as notificações em uma lista.",
+        name: "Notificações",
+        description:
+          "Mostra quantas notificações não foram lidas. Clicando abre a lista no estilo GNOME, com botões para dispensar, selecionar várias, silenciar apps e limpar tudo. Lê o dunst no Linux.",
       },
     },
     preview: "Pré-visualização",
