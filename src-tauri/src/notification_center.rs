@@ -336,6 +336,9 @@ fn detect_source() -> Source {
     Source::Dunst
 }
 
+#[cfg(not(target_os = "linux"))]
+fn start_monitor() {}
+
 #[cfg(target_os = "linux")]
 static MONITOR_STARTED: AtomicBool = AtomicBool::new(false);
 
@@ -608,7 +611,7 @@ fn source_of(id: i64, records: &[FeedRecord]) -> Source {
         .rev()
         .find(|rec| rec.id == id)
         .map(record_source)
-        .unwrap_or_else(|| backend())
+        .unwrap_or_else(backend)
 }
 
 /// Reescreve o bloco gerenciado de mudo no dunstrc, preservando o resto.
