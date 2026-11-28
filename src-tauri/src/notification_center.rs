@@ -259,6 +259,7 @@ fn group_records(
     (groups, unread)
 }
 
+#[cfg(target_os = "linux")]
 const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
