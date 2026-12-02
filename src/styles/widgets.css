@@ -1335,3 +1335,65 @@
   border-radius: 12px;
   background: var(--fill-selected);
 }
+
+/* Sino de notificações (centro do dunst) */
+.notif-tile.wide {
+  width: 176px;
+  height: 48px;
+  gap: 8px;
+  border-radius: var(--radius-card);
+}
+
+.notif-tile.small {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--radius-card);
+}
+
+.notif-bell {
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+
+.notif-tile.wide .notif-bell {
+  color: var(--text);
+}
+
+.notif-tile-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+}
+
+.notif-tile-title {
+  font-size: 12px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notif-tile-sub {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notif-tile.small .notif-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 6px;
+}

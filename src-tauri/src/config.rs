@@ -281,6 +281,7 @@ impl Default for Config {
                 disabled("keyboard-layout", "small"),
                 disabled("market", "wide"),
                 disabled("notes", "wide"),
+                disabled("notifications", "small"),
             ],
             material: "glass".into(),
             reduced_effects: false,

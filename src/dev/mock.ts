@@ -7,7 +7,7 @@
  * chama `listen` ao ser carregado. Dentro do Tauri ele não faz nada.
  */
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import type { AgentIntegration, AgentSession, AiUsage, AppEntry, BluetoothState, CalendarData, Config, GithubData, KeyboardLayouts, MarketData, MediaState, Note, PomodoroState, SystemUsage, WeatherData, WindowsSnapshot } from "../lib/ipc";
+import type { AgentIntegration, AgentSession, AiUsage, AppEntry, BluetoothState, CalendarData, CenterState, Config, GithubData, KeyboardLayouts, MarketData, MediaState, Note, PomodoroState, SystemUsage, WeatherData, WindowsSnapshot } from "../lib/ipc";
 import { PANEL_INSET, panelSize } from "../popovers/sizes";
 
 const insideTauri = "__TAURI_INTERNALS__" in window;
@@ -73,6 +73,7 @@ const config: Config = {
     { kind: "ai-usage", enabled: params.has("new"), size: "wide" },
     { kind: "market", enabled: params.has("new"), size: "wide" },
     { kind: "notes", enabled: params.has("new"), size: "wide" },
+    { kind: "notifications", enabled: params.has("new"), size: params.has("notif-wide") ? "wide" : "small" },
     { kind: "show-desktop", enabled: params.has("new"), size: "small" },
     { kind: "keyboard-layout", enabled: params.has("new"), size: "small" },
     { kind: "pokemon", enabled: false, size: "small" },
@@ -435,6 +436,44 @@ config.dockProfiles = [
     : []),
 ];
 
+const notifications: CenterState = {
+  unread: 4,
+  muted: ["Firefox"],
+  groups: [
+    {
+      app: "vesktop",
+      icon: "",
+      latest: Date.now() / 1000 - 120,
+      count: 2,
+      muted: false,
+      items: [
+        { id: 1, app: "vesktop", title: "Ana", body: "hey, are you around?", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 120 },
+        { id: 2, app: "vesktop", title: "ali amorzinho", body: "entendi amor", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 900 },
+      ],
+    },
+    {
+      app: "Calendar",
+      icon: "",
+      latest: Date.now() / 1000 - 1800,
+      count: 1,
+      muted: false,
+      items: [
+        { id: 3, app: "Calendar", title: "Daily do time", body: "In 12 minutes · meet.google.com/abc-defg-hij", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 1800 },
+      ],
+    },
+    {
+      app: "Firefox",
+      icon: "",
+      latest: Date.now() / 1000 - 4000,
+      count: 1,
+      muted: true,
+      items: [
+        { id: 4, app: "Firefox", title: "nine | community", body: "Hat dir geantwortet: nine: Enviei 4 sugestões.", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 4000 },
+      ],
+    },
+  ],
+};
+
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   get_config: () => config,
   save_config: (args) => Object.assign(config, args.config),
@@ -469,6 +508,11 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     { id: 100, name: "voltorb" },
   ],
   pokemon_sprite: (args) => iconDataUrl("#E8B923", String(args.id)),
+  notification_center: () => notifications,
+  notification_dismiss: () => null,
+  notification_dismiss_many: () => null,
+  notification_clear: () => null,
+  notification_mute: () => notifications,
   media_state: () => media,
   media_thumbnail: () => null,
   system_status: () => ({
