@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai_usage;
+mod alert_sound;
 mod apps;
 mod audio;
 mod backdrop;
@@ -231,6 +232,8 @@ fn main() {
             system::bluetooth_status,
             system::set_bluetooth,
             system::do_not_disturb_status,
+            alert_sound::alert_sounds,
+            alert_sound::play_alert_sound,
             system::set_do_not_disturb,
             system::bluetooth_connect,
             system::bluetooth_disconnect,

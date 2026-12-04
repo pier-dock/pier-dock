@@ -975,6 +975,19 @@ input[type="range"] {
   outline-offset: -1px;
 }
 
+/* Lista de sons do alerta das sessões de IA: do tamanho dos rótulos, ao lado do "Testar". */
+select.text-input {
+  flex: 0 1 220px;
+  padding-right: 8px;
+  cursor: pointer;
+}
+
+/* A lista aberta é desenhada pelo sistema: precisa de um fundo opaco, não do `--fill` translúcido. */
+select.text-input option {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
 .version-logo {
   width: 44px;
   height: 44px;

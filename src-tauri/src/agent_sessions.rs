@@ -316,6 +316,14 @@ fn merge_status(sessions: &mut Vec<RawStatus>, hook: RawStatus) {
     }
 }
 
+/// Alguma sessão passou a pedir permissão: nova já pedindo, ou que antes estava em outro estado.
+/// Continuar pedindo não conta de novo; é o que faz o alerta sonoro tocar uma vez por pedido.
+fn new_permission_request(prev: &[AgentSession], next: &[AgentSession]) -> bool {
+    next.iter().filter(|s| s.status == "permission").any(|s| {
+        !prev.iter().any(|p| p.provider == s.provider && p.session_id == s.session_id && p.status == "permission")
+    })
+}
+
 /// Varre a pasta de status a cada segundo (poucos arquivos pequenos: não precisa de um watcher de
 /// arquivos) e só emite quando a lista muda, no mesmo molde de `windows_list::start`.
 pub fn start(app: AppHandle) {
@@ -325,6 +333,10 @@ pub fn start(app: AppHandle) {
         loop {
             let list = collect(&mut codex);
             if last.as_ref() != Some(&list) {
+                // Na primeira leitura não toca: pedidos que já estavam abertos antes do Pier subir.
+                if last.as_deref().is_some_and(|prev| new_permission_request(prev, &list)) {
+                    crate::alert_sound::on_permission_request(&app);
+                }
                 *CACHE.lock().unwrap() = list.clone();
                 let _ = app.emit("agent-sessions-changed", &list);
                 last = Some(list);
@@ -572,6 +584,29 @@ mod tests {
     fn raw(provider: &str, id: &str, status: &str, at: f64) -> RawStatus {
         RawStatus { provider: provider.into(), session_id: id.into(), status: status.into(),
             cwd: "/project".into(), project: "project".into(), pid_chain: vec![], updated_at: at }
+    }
+
+    fn session(provider: &str, id: &str, status: &str) -> AgentSession {
+        AgentSession { provider: provider.into(), session_id: id.into(), status: status.into(),
+            cwd: "/project".into(), project: "project".into(), updated_at: 0.0, window_id: None }
+    }
+
+    #[test]
+    fn permission_request_is_detected_once_per_request() {
+        let running = [session("claude", "a", "running")];
+        let asking = [session("claude", "a", "permission")];
+        // running → permission toca; continuar pedindo, não.
+        assert!(new_permission_request(&running, &asking));
+        assert!(!new_permission_request(&asking, &asking));
+        // Respondido (permission → running) não toca.
+        assert!(!new_permission_request(&asking, &running));
+        // Sessão nova que já chega pedindo toca.
+        assert!(new_permission_request(&[], &asking));
+        // Outra sessão pedindo enquanto a primeira continua pedindo também toca.
+        let both = [session("claude", "a", "permission"), session("codex", "a", "permission")];
+        assert!(new_permission_request(&asking, &both));
+        // Sem pedidos, nada.
+        assert!(!new_permission_request(&[], &running));
     }
 
     #[test]

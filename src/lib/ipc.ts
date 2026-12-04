@@ -68,6 +68,12 @@ export type DockPosition = "bottom" | "top" | "left" | "right";
 
 export type AgentPetMascot = "clawd" | "pokemon";
 
+/** Som de notificação nativo do sistema, para o alerta das sessões de IA. */
+export interface AlertSound {
+  id: string;
+  label: string;
+}
+
 /** Um arranjo da dock. O conteúdo do perfil ativo fica no topo da `Config`, de onde o app lê. */
 export interface DockProfile {
   id: string;
@@ -135,6 +141,8 @@ export interface Config {
   agentPetMascot: AgentPetMascot;
   /** Sprite do Pokémon do mascote, independente do `pokemonPetIds`. */
   agentPokemonId: number;
+  /** Som nativo tocado quando uma sessão de IA pede permissão (id de `alertSounds`), ou "off". */
+  agentAlertSound: string;
   /** Pokémon que andam sobre a borda da dock, com o ícone de time da PokeAPI; o primeiro também é o ícone do widget. */
   pokemonPetEnabled: boolean;
   pokemonPetIds: number[];
@@ -584,6 +592,8 @@ export const ipc = {
   setBluetooth: (powered: boolean) => invoke<void>("set_bluetooth", { powered }),
   doNotDisturbStatus: () => invoke<DoNotDisturbState>("do_not_disturb_status"),
   setDoNotDisturb: (enabled: boolean) => invoke<void>("set_do_not_disturb", { enabled }),
+  alertSounds: () => invoke<AlertSound[]>("alert_sounds"),
+  playAlertSound: (id: string) => invoke<void>("play_alert_sound", { id }),
   keyboardLayouts: () => invoke<KeyboardLayouts>("keyboard_layouts"),
   setKeyboardLayout: (id: string) => invoke<void>("set_keyboard_layout", { id }),
   bluetoothConnect: (id: string) => invoke<void>("bluetooth_connect", { id }),

@@ -165,6 +165,11 @@ pub async fn do_not_disturb_status() -> Result<DoNotDisturb, String> {
     tauri::async_runtime::spawn_blocking(backend::do_not_disturb).await.err_str()
 }
 
+/// Para quem decide sozinho se toca um som (ver `alert_sound.rs`); fora do Windows é sempre `false`.
+pub fn do_not_disturb_on() -> bool {
+    backend::do_not_disturb().enabled
+}
+
 #[tauri::command]
 pub async fn set_do_not_disturb(enabled: bool) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || backend::set_do_not_disturb(enabled)).await.err_str()?

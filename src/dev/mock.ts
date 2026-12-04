@@ -110,6 +110,7 @@ const config: Config = {
   autoUpdate: true,
   claudePetEnabled: true,
   agentPetMascot: "clawd",
+  agentAlertSound: "off",
   agentPokemonId: 25,
   pokemonPetEnabled: false,
   pokemonPetIds: [25],
@@ -499,6 +500,12 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   keyboard_layouts: () => keyboard,
   set_keyboard_layout: (args) => { keyboard = { ...keyboard, active: String(args.id) }; },
   do_not_disturb_status: () => doNotDisturb,
+  alert_sounds: () => [
+    { id: "Notification.Default", label: "Notificação padrão" },
+    { id: "Notification.IM", label: "Mensagem instantânea" },
+    { id: "Notification.Mail", label: "Novo e-mail" },
+  ],
+  play_alert_sound: () => null,
   set_do_not_disturb: (args) => {
     doNotDisturb = { ...doNotDisturb, enabled: Boolean(args.enabled) };
     return null;
