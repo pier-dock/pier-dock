@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { ipc, MAX_MARKET_ASSETS, MAX_POKEMON, type AgentIntegration, type AgentProviderId, type AiProvider, type PokemonEntry, type WeatherLocation } from "../../lib/ipc";
+import { ipc, MAX_MARKET_ASSETS, MAX_POKEMON, type AgentIntegration, type AlertSound, type AgentProviderId, type AiProvider, type PokemonEntry, type WeatherLocation } from "../../lib/ipc";
 import { parseSymbols } from "../../lib/market";
 import { usePokemonSprite } from "../../hooks/usePokemonSprite";
 import { AI_PROVIDERS, providerName } from "../../lib/aiUsage";
@@ -9,6 +9,7 @@ import { useCalendar } from "../../hooks/useCalendar";
 import { cycles } from "../../popovers/Pomodoro";
 import { Row } from "../../ui/Card";
 import { Segmented } from "../../ui/Segmented";
+import { Switch } from "../../ui/Switch";
 import type { TabProps } from "../shared";
 import { useT } from "../../i18n";
 
@@ -402,6 +403,49 @@ export function AgentSessionsOptions({ config, update }: OptionsProps) {
           options={(["icon", "both", "pet"] as const).map((value) => ({ value, label: t.agentDisplay[value] }))}
         />
       </Row>
+      <AgentAlertSoundOptions config={config} update={update} />
+    </>
+  );
+}
+
+/** Som nativo do sistema quando uma sessão pede permissão; quem toca é o Rust (`alert_sound.rs`). */
+function AgentAlertSoundOptions({ config, update }: OptionsProps) {
+  const [sounds, setSounds] = useState<AlertSound[]>([]);
+  const t = useT().widgetOptions;
+  useEffect(() => {
+    ipc.alertSounds().then(setSounds).catch(() => setSounds([]));
+  }, []);
+
+  const enabled = config.agentAlertSound !== "off";
+  return (
+    <>
+      <Row label={t.agentSoundLabel} description={t.agentSoundHint}>
+        <Switch
+          label={t.agentSoundLabel}
+          checked={enabled}
+          disabled={!enabled && sounds.length === 0}
+          onChange={(on) => update({ agentAlertSound: on ? sounds[0]?.id ?? "off" : "off" })}
+        />
+      </Row>
+      {enabled && (
+        <Row label={t.agentSoundChoose}>
+          <select
+            className="text-input"
+            aria-label={t.agentSoundChoose}
+            value={config.agentAlertSound}
+            onChange={(e) => update({ agentAlertSound: e.target.value })}
+          >
+            {sounds.map((sound) => (
+              <option key={sound.id} value={sound.id}>
+                {sound.label}
+              </option>
+            ))}
+          </select>
+          <button className="btn" onClick={() => ipc.playAlertSound(config.agentAlertSound).catch(console.error)}>
+            {t.agentSoundTest}
+          </button>
+        </Row>
+      )}
     </>
   );
 }
