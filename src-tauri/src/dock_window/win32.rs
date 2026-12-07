@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use windows::Win32::UI::Shell::{
@@ -16,13 +17,15 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
-    IsZoomed, SetWindowLongPtrW, SetWindowPos, WindowFromPoint, GA_ROOT, GWL_EXSTYLE, GW_HWNDNEXT, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    IsIconic, IsWindowVisible, IsZoomed, SetWindowLongPtrW, SetWindowPos, WindowFromPoint, GA_ROOT, GWL_EXSTYLE, GW_HWNDNEXT, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE,
     SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WM_USER, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 
 use super::{
     at_dock_edge, auto_hide, clickable_area, clickable_area_with, hit_rect, hit_rect_for, layout, place_window, position,
-    set_visible, want_visible, Band, AUTO_HIDE_NEVER, BOTTOM, DOCK_LABEL, FULLSCREEN_ACTIVE, HOVER_GRACE_MS, LEFT, RIGHT, TOP,
+    set_visible, want_visible, want_visible_base, Band, AUTO_HIDE_NEVER, BASE_VISIBLE, BOTTOM, DOCK_LABEL, FULLSCREEN_ACTIVE,
+    HOVER_GRACE_MS, LEFT, RIGHT, TOP,
 };
 use crate::util::wide_to_string;
 
@@ -223,7 +226,7 @@ pub fn apply_layout_extra(
 }
 
 /// Inicializa uma janela extra: posiciona, aplica estilos Win32 e inicia a thread de ponteiro
-/// simplificada (sem fullscreen detection, sem cursor-follow).
+/// simplificada (sem cursor-follow).
 pub fn init_extra(
     window: &WebviewWindow,
     monitor_id: &str,
@@ -241,14 +244,18 @@ pub fn init_extra(
 }
 
 /// Thread de ponteiro para janelas extras: gerencia click-through e espelha a visibilidade
-/// da janela principal, com hover detection próprio. Sem fullscreen detection nem cursor-follow.
-/// Encerra quando `stop` é marcado (janela destruída).
+/// da janela principal, com hover detection próprio. A tela cheia é a do monitor desta janela.
+/// Sem cursor-follow. Encerra quando `stop` é marcado (janela destruída).
 fn start_pointer_thread_extra(window: WebviewWindow, stop: Arc<AtomicBool>) {
     let label = window.label().to_string();
     std::thread::spawn(move || {
         let mut ignoring = true;
         let mut last_visible: Option<bool> = None;
         let mut hit_test_checked = Instant::now();
+        let own_pid = std::process::id();
+        let mut fullscreen = false;
+        let mut fullscreen_window = None;
+        let mut fullscreen_checked = Instant::now();
         loop {
             std::thread::sleep(Duration::from_millis(if ignoring { 30 } else { 16 }));
             if stop.load(Ordering::SeqCst) {
@@ -260,6 +267,17 @@ fn start_pointer_thread_extra(window: WebviewWindow, stop: Arc<AtomicBool>) {
                 None => continue,
             };
             ensure_ex_style(hwnd, ignoring);
+
+            if fullscreen_checked.elapsed() >= FULLSCREEN_CHECK {
+                fullscreen_checked = Instant::now();
+                let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+                if let Some(now) = fullscreen_on(monitor, own_pid, &mut fullscreen_window) {
+                    if now != fullscreen {
+                        fullscreen = now;
+                        let _ = if fullscreen { window.hide() } else { window.show() };
+                    }
+                }
+            }
 
             let mut cursor = POINT::default();
             let mut win = RECT::default();
@@ -291,7 +309,7 @@ fn start_pointer_thread_extra(window: WebviewWindow, stop: Arc<AtomicBool>) {
             // Visibilidade: dock principal visível OU cursor sobre esta janela extra (hover próprio).
             // Sem isso, ao mover o cursor para a segunda tela o smart-autohide da dock principal
             // esconde tudo e o click-through fica sempre ativo nesta janela.
-            let visible = super::dock_visible() || cursor_over_dock;
+            let visible = !fullscreen && (BASE_VISIBLE.load(Ordering::SeqCst) || cursor_over_dock);
             if last_visible != Some(visible) {
                 last_visible = Some(visible);
                 use tauri::Emitter;
@@ -403,6 +421,7 @@ fn start_pointer_thread(window: WebviewWindow) {
                 hover_until = now + Duration::from_millis(HOVER_GRACE_MS);
             }
             let hovering = now < hover_until;
+            BASE_VISIBLE.store(want_visible_base(hovering, || app_has_focus(own_pid)), Ordering::SeqCst);
             set_visible(&window, want_visible(hovering, || app_has_focus(own_pid)));
 
             let interactive = over_dock;
@@ -449,40 +468,76 @@ fn shell_reports_fullscreen() -> bool {
     }
 }
 
+/// De quanto em quanto tempo cada dock confere se há tela cheia no monitor dela.
+const FULLSCREEN_CHECK: Duration = Duration::from_millis(250);
+
+/// A janela ocupa o monitor `target` inteiro, como um app em tela cheia?
+fn covers_monitor(hwnd: HWND, target: HMONITOR) -> bool {
+    unsafe {
+        let mut rect = RECT::default();
+        let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        // Sem área reservada (ocultar automaticamente), uma janela maximizada também cobre
+        // o monitor inteiro, mas não é tela cheia: a dock tem que poder aparecer por cima.
+        // Com a AppBar reservada uma maximizada nunca cobre o monitor, e apps em tela cheia
+        // (F11, vídeo) costumam manter o estado maximizado.
+        let maximized_is_not_fullscreen = auto_hide() != AUTO_HIDE_NEVER && IsZoomed(hwnd).as_bool();
+        MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) == target
+            && !maximized_is_not_fullscreen
+            && GetWindowRect(hwnd, &mut rect).is_ok()
+            && GetMonitorInfoW(target, &mut info).as_bool()
+            && rect.left <= info.rcMonitor.left + FULLSCREEN_SLACK
+            && rect.top <= info.rcMonitor.top + FULLSCREEN_SLACK
+            && rect.right >= info.rcMonitor.right - FULLSCREEN_SLACK
+            && rect.bottom >= info.rcMonitor.bottom - FULLSCREEN_SLACK
+    }
+}
+
+/// A janela continua na tela: não fechou, não foi minimizada nem ficou em outra área de trabalho
+/// virtual (`DWMWA_CLOAKED`).
+fn on_screen(hwnd: HWND) -> bool {
+    unsafe {
+        let mut cloaked = 0u32;
+        let size = std::mem::size_of::<u32>() as u32;
+        let _ = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut cloaked as *mut u32 as *mut _, size);
+        IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() && cloaked == 0
+    }
+}
+
+/// Há um app em tela cheia no monitor `target`? `held` guarda a janela em tela cheia dele: com o
+/// foco em outro monitor, ela continua valendo enquanto estiver na tela.
+/// `None`: a própria dock ou o desktop estão em foco; quem chama mantém o estado atual.
+fn fullscreen_on(target: HMONITOR, own_pid: u32, held: &mut Option<isize>) -> Option<bool> {
+    let (fg, pid) = unsafe {
+        let fg = GetForegroundWindow();
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(fg, Some(&mut pid));
+        (fg, pid)
+    };
+    if fg.is_invalid() || pid == own_pid || is_shell_window(fg) {
+        return None;
+    }
+    if unsafe { MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST) } == target {
+        let fullscreen = covers_monitor(fg, target) || shell_reports_fullscreen();
+        *held = fullscreen.then_some(fg.0 as isize);
+    } else {
+        *held = held.filter(|&h| {
+            let h = HWND(h as *mut _);
+            on_screen(h) && covers_monitor(h, target)
+        });
+    }
+    Some(held.is_some())
+}
+
 /// Esconde a dock enquanto um app ocupa a tela inteira do monitor dela (vídeos, jogos).
 fn start_fullscreen_thread(app: AppHandle) {
     std::thread::spawn(move || {
         let own_pid = std::process::id();
+        let mut held = None;
         loop {
-            std::thread::sleep(Duration::from_millis(250));
+            std::thread::sleep(FULLSCREEN_CHECK);
             let Some(window) = app.get_webview_window(DOCK_LABEL) else { continue };
-            let fullscreen = unsafe {
-                let fg = GetForegroundWindow();
-                let mut pid = 0u32;
-                GetWindowThreadProcessId(fg, Some(&mut pid));
-                if fg.is_invalid() || pid == own_pid || is_shell_window(fg) {
-                    None
-                } else {
-                    let mut rect = RECT::default();
-                    let monitor = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
-                    let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-                    let ok = GetWindowRect(fg, &mut rect).is_ok() && GetMonitorInfoW(monitor, &mut info).as_bool();
-                    let on_dock_monitor = monitor == MonitorFromWindow(dock_hwnd(), MONITOR_DEFAULTTONEAREST);
-                    let covers = ok
-                        && rect.left <= info.rcMonitor.left + FULLSCREEN_SLACK
-                        && rect.top <= info.rcMonitor.top + FULLSCREEN_SLACK
-                        && rect.right >= info.rcMonitor.right - FULLSCREEN_SLACK
-                        && rect.bottom >= info.rcMonitor.bottom - FULLSCREEN_SLACK;
-                    // Sem área reservada (ocultar automaticamente), uma janela maximizada também cobre
-                    // o monitor inteiro, mas não é tela cheia: a dock tem que poder aparecer por cima.
-                    // Com a AppBar reservada uma maximizada nunca cobre o monitor, e apps em tela cheia
-                    // (F11, vídeo) costumam manter o estado maximizado.
-                    let maximized_is_not_fullscreen = auto_hide() != AUTO_HIDE_NEVER && IsZoomed(fg).as_bool();
-                    Some(on_dock_monitor && ((covers && !maximized_is_not_fullscreen) || shell_reports_fullscreen()))
-                }
-            };
-            // `None`: a própria dock ou o desktop estão em foco; mantém o estado atual.
-            let Some(fullscreen) = fullscreen else { continue };
+            let monitor = unsafe { MonitorFromWindow(dock_hwnd(), MONITOR_DEFAULTTONEAREST) };
+            let Some(fullscreen) = fullscreen_on(monitor, own_pid, &mut held) else { continue };
             if fullscreen != FULLSCREEN_ACTIVE.swap(fullscreen, Ordering::SeqCst) {
                 let _ = if fullscreen { window.hide() } else { window.show() };
                 if fullscreen {
