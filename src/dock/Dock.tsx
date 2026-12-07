@@ -253,7 +253,6 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     if (!bar) return;
     // Pelo layout, não pelo getBoundingClientRect: o transform da animação de ocultar não pode
     // deslocar a área clicável.
-    const radius = parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 0;
     const sender = latestSender(ipc.setHitRect, sameHitRect, console.error);
     let frame: number | null = null;
     const report = () => {
@@ -262,6 +261,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
         width: window.innerWidth,
         height: window.innerHeight,
       });
+      const radius = parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 0;
       sender.submit({ x: rect.x, y: rect.y, width: rect.width, height: rect.height, radius });
     };
     const schedule = () => {
@@ -269,10 +269,14 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     };
     const observer = new ResizeObserver(schedule);
     observer.observe(bar);
+    // O raio muda com o material, que só é conhecido depois da montagem e não redimensiona a barra.
+    const material = new MutationObserver(schedule);
+    material.observe(document.documentElement, { attributeFilter: ["data-liquid"] });
     window.addEventListener("resize", schedule);
     schedule();
     return () => {
       observer.disconnect();
+      material.disconnect();
       window.removeEventListener("resize", schedule);
       if (frame !== null) cancelAnimationFrame(frame);
       sender.dispose();

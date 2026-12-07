@@ -474,6 +474,8 @@ export interface PlatformInfo {
   shortcuts: boolean;
   /** O sistema desenha o vidro; sem ele o material é sempre sólido. */
   glass: boolean;
+  /** O vidro é o Liquid Glass do macOS 26. */
+  liquidGlass: boolean;
   /** Dá para ler o cursor em qualquer monitor (a dock pode seguir o cursor). */
   followCursor: boolean;
   /** A área reservada acompanha a dock fora do monitor principal (falso com a extensão do GNOME antiga). */

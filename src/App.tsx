@@ -30,8 +30,9 @@ export function App() {
   }, [lang]);
 
   const [glassSupported, setGlassSupported] = useState<boolean | null>(null);
+  const [liquidGlass, setLiquidGlass] = useState(false);
   useEffect(() => {
-    ipc.platformInfo().then((p) => setGlassSupported(p.glass)).catch(() => setGlassSupported(false));
+    ipc.platformInfo().then((p) => { setGlassSupported(p.glass); setLiquidGlass(p.liquidGlass); }).catch(() => setGlassSupported(false));
   }, []);
 
   const dockProfile = useDockProfile(config);
@@ -44,9 +45,11 @@ export function App() {
     const root = document.documentElement;
     root.dataset.accent = accent;
     root.dataset.reducedEffects = String(reducedEffects);
-    root.dataset.material = material === "glass" && glassSupported && !reducedEffects ? "glass" : "solid";
+    const glass = material === "glass" && glassSupported && !reducedEffects;
+    root.dataset.material = glass ? "glass" : "solid";
+    root.dataset.liquid = String(glass && liquidGlass);
     root.style.setProperty("--dock-opacity", String(glassOpacity));
-  }, [accent, material, glassOpacity, reducedEffects, glassSupported]);
+  }, [accent, material, glassOpacity, reducedEffects, glassSupported, liquidGlass]);
 
   if (!config) return loadError ? <LoadError retry={load} /> : null;
   return (

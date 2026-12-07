@@ -22,7 +22,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  background: rgb(var(--glass-tint) / var(--dock-opacity));
+  background: rgb(var(--glass-tint) / var(--dock-tint-opacity));
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-dock);
   box-shadow: var(--glass-highlight), var(--glass-shadow);
@@ -531,7 +531,9 @@ html[data-reduced-effects="true"] .dock-bar {
   display: flex;
   gap: 8px;
   padding: 4px;
-  background: rgb(var(--glass-tint) / var(--popover-opacity));
+  background:
+    linear-gradient(var(--popover-lift), var(--popover-lift)),
+    rgb(var(--glass-tint) / var(--popover-tint-opacity));
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-dock);
   box-shadow: var(--popover-highlight), var(--popover-shadow);

@@ -11,10 +11,17 @@ use crate::util::ErrStr;
 pub const SETTINGS_LABEL: &str = "settings";
 pub const WHATS_NEW_LABEL: &str = "whats-new";
 
-/// Margem transparente da janela em volta do painel e raio dos cantos, iguais a `--panel-inset` e
-/// a `--radius-window` no CSS.
+/// Margem transparente da janela em volta do painel, igual a `--panel-inset` no CSS.
 const PANEL_INSET: f64 = 18.0;
-const PANEL_RADIUS: f64 = 18.0;
+
+/// Raio dos cantos do painel, igual ao `--radius-window` dos popovers no CSS.
+fn panel_radius() -> f64 {
+    #[cfg(target_os = "macos")]
+    if crate::backdrop::liquid() {
+        return 26.0;
+    }
+    18.0
+}
 
 /// Cada painel ganha um label novo porque fechar uma janela é assíncrono e reutilizar o label logo
 /// em seguida falharia.
@@ -148,7 +155,7 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
         let _ = window.set_ignore_cursor_events(false);
     }
     let rect = crate::backdrop::Rect { x: PANEL_INSET, y: PANEL_INSET, width: width - 2.0 * PANEL_INSET, height: height - 2.0 * PANEL_INSET };
-    crate::backdrop::set_frame(&window, rect, PANEL_RADIUS);
+    crate::backdrop::set_frame(&window, rect, panel_radius());
 
     // Fecha ao perder o foco, mas só depois de ter tido foco: no X11 a janela recém-criada recebe
     // um "sem foco" antes de ser focada, o que a fechava na hora.
