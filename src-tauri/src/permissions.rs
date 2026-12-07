@@ -135,6 +135,8 @@ mod backend {
             Permission { id: "automation", status: automation_status() },
             Permission { id: "location", status: location_status() },
             Permission { id: "bluetooth", status: bluetooth_status() },
+            // Só o widget de notificações usa: sem ela não conta como pendência para quem não o ativou.
+            Permission { id: "full-disk-access", status: if crate::notification_center::has_full_disk_access() { GRANTED } else { UNKNOWN } },
         ]
     }
 
@@ -169,6 +171,7 @@ mod backend {
             }
             "automation" => open_pane("Privacy_Automation"),
             "bluetooth" => open_pane("Privacy_Bluetooth"),
+            "full-disk-access" => open_pane("Privacy_AllFiles"),
             _ => Err(format!("permissão desconhecida: {id}")),
         }
     }

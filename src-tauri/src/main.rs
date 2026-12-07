@@ -226,6 +226,7 @@ fn main() {
             notification_center::notification_dismiss_many,
             notification_center::notification_clear,
             notification_center::notification_mute,
+            notification_center::notification_app_settings,
             system::system_status,
             power::power_profiles,
             power::set_power_profile,
