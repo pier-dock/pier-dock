@@ -40,6 +40,9 @@ function NotificationRow({
 }) {
   const t = useT().notifications;
   const toggleMute = () => ipc.notificationMute(item.app, !item.muted).catch(() => {});
+  // No Windows o ícone é o próprio app no AppsFolder: o clique o abre. O checkbox seleciona.
+  const target = item.icon.startsWith("shell:AppsFolder\\") ? item.icon : null;
+  const open = () => ipc.launchApp(target!).catch(onSelect);
 
   return (
     <li className={`notif-item ${selected ? "selected" : ""}`}>
@@ -52,7 +55,7 @@ function NotificationRow({
       >
         {selected && <Check size={12} strokeWidth={3} aria-hidden />}
       </button>
-      <button className="notif-item-main" onClick={onSelect} aria-pressed={selected}>
+      <button className="notif-item-main" onClick={target ? open : onSelect} aria-pressed={target ? undefined : selected}>
         <span className="notif-avatar" aria-hidden>
           <AppAvatar app={item.app} icon={item.icon} />
         </span>
@@ -183,16 +186,18 @@ export function NotificationsPanel() {
             ))}
           </div>
         )}
-        {center?.needsAccess ? (
+        {!center ? null : center.needsAccess ? (
           <div className="popover-empty">
             <span className="empty-icon">
               <Lock size={22} strokeWidth={1.8} />
             </span>
-            <span className="empty-title">{t.needsAccess}</span>
-            <span className="empty-sub">{t.needsAccessSub}</span>
-            <button className="btn notif-empty-action" onClick={() => ipc.permissionAction("full-disk-access").catch(() => {})}>
-              {labels().openSettings}
-            </button>
+            <span className="empty-title">{os === "windows" ? t.needsAccessWindows : t.needsAccess}</span>
+            <span className="empty-sub">{os === "windows" ? t.needsAccessSubWindows : t.needsAccessSub}</span>
+            {os === "macos" && (
+              <button className="btn notif-empty-action" onClick={() => ipc.permissionAction("full-disk-access").catch(() => {})}>
+                {labels().openSettings}
+              </button>
+            )}
           </div>
         ) : rows.length === 0 ? (
           <div className="popover-empty">

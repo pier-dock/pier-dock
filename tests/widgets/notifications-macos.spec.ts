@@ -26,8 +26,15 @@ test("the tile is in the dock", async ({ page }) => {
 test.describe("on Windows", () => {
   test.use({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)" });
 
-  test("the tile is not offered", async ({ page }) => {
+  test("the tile is in the dock", async ({ page }) => {
     await openMock(page, "view=dock&new");
-    await expect(page.locator(".notif-tile")).toHaveCount(0);
+    await expect(page.locator(".notif-tile")).toBeVisible();
+  });
+
+  test("rows mute the app instead of opening system settings", async ({ page }) => {
+    await openMock(page, "view=panel&kind=notifications");
+    await page.locator('button[aria-label="Mute Calendar"]').click();
+    await expectCall(page, "notification_mute", { app: "Calendar", muted: true });
+    await expect(page.locator('button[aria-label="Notification settings for Calendar"]')).toHaveCount(0);
   });
 });

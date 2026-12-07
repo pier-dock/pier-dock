@@ -388,7 +388,9 @@ export const en: Dict = {
     unmuteApp: (app) => `Unmute ${app}`,
     appSettings: (app) => `Notification settings for ${app}`,
     needsAccess: "Full Disk Access needed",
+    needsAccessWindows: "No access to notifications",
     needsAccessSub: "macOS keeps notifications in a protected folder. Allow Pier, then reopen the app.",
+    needsAccessSubWindows: "Allow it in Windows Settings > Privacy & security > Notifications.",
   },
   popover: {
     unknown: "Unknown panel.",
@@ -641,7 +643,7 @@ export const en: Dict = {
         summary: "Live unread count, with every banner in one list.",
         name: "Notifications",
         description:
-          "Shows how many notifications are unread. Clicking opens the list, with buttons to dismiss, select several and clear everything. On Linux it works with dunst or the desktop's native notification server (GNOME, KDE, …) and can mute apps. On macOS it needs Full Disk Access; dismissing only affects Pier, and muting stays in each app's System Settings.",
+          "Shows how many notifications are unread. Clicking opens the list, with buttons to dismiss, select several and clear everything. On Linux it works with dunst or the desktop's native notification server (GNOME, KDE, …) and can mute apps. On Windows it reads the notification center; muting only hides the app in Pier. On macOS it needs Full Disk Access; dismissing only affects Pier, and muting stays in each app's System Settings.",
       },
     },
     preview: "Preview",

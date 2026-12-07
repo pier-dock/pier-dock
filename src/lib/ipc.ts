@@ -551,7 +551,7 @@ export interface WifiState {
 export interface CenterItem {
   id: number;
   app: string;
-  /** Bundle id no macOS; vazio no Linux. */
+  /** Bundle id no macOS, AUMID no Windows; vazio no Linux. */
   appId: string;
   title: string;
   body: string;
@@ -573,7 +573,7 @@ export interface CenterState {
   groups: AppGroup[];
   unread: number;
   muted: string[];
-  /** Falta o Acesso Total ao Disco (macOS). */
+  /** Falta o Acesso Total ao Disco (macOS) ou o acesso foi negado (Windows). */
   needsAccess: boolean;
 }
 
