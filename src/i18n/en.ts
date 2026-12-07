@@ -363,6 +363,30 @@ export const en: Dict = {
     nowPlayingTile: (label) => `Now playing: ${label}`,
   },
   dateCalendar: { previous: "Previous month", next: "Next month", today: "Today" },
+  notifications: {
+    title: "Notifications",
+    empty: "All caught up",
+    emptySub: "New notifications will appear here.",
+    markAsRead: "Mark as Read",
+    mute: "Mute",
+    unmute: "Unmute",
+    muted: "Muted",
+    clearAll: "Clear all",
+    dismiss: "Dismiss",
+    back: "All notifications",
+    justNow: "Just now",
+    minutesAgo: (n) => `${n} min ago`,
+    hoursAgo: (n) => `${n} h ago`,
+    openApp: (app) => `Show notifications from ${app}`,
+    selectAll: "Select all",
+    clearSelection: "Clear selection",
+    selected: (n) => `${n} selected`,
+    dismissSelected: "Dismiss selected",
+    muteApps: "Mute apps",
+    mutedApps: "Muted apps",
+    muteApp: (app) => `Mute ${app}`,
+    unmuteApp: (app) => `Unmute ${app}`,
+  },
   popover: {
     unknown: "Unknown panel.",
     labels: {
@@ -387,6 +411,7 @@ export const en: Dict = {
       network: "Wi-Fi",
       battery: "Power mode",
       "keyboard-layout": "Keyboard layout",
+      notifications: "Notifications",
     },
   },
   dock: {
@@ -608,6 +633,12 @@ export const en: Dict = {
         name: "AI agents",
         description:
           "Shows Claude Code, Codex, opencode and Gemini CLI sessions that are running, asking for permission, erroring, or done. Enable each CLI's integration (see below). Click to focus the terminal or IDE window that launched the session; with more than one active, it opens a list to choose from.",
+      },
+      notifications: {
+        summary: "Live unread count, with every banner in one list.",
+        name: "Notifications",
+        description:
+          "Shows how many notifications are unread. Clicking opens the GNOME-style list, with buttons to dismiss, select several, mute apps and clear everything. Works with dunst or the desktop's native notification server (GNOME, KDE, …) on Linux.",
       },
     },
     preview: "Preview",

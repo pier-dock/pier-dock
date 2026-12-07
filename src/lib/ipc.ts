@@ -25,6 +25,7 @@ export type WidgetKind =
   | "show-desktop"
   | "do-not-disturb"
   | "keyboard-layout"
+  | "notifications"
   | "weather"
   | "pomodoro"
   | "system-usage"
@@ -547,6 +548,31 @@ export interface WifiState {
   networks: WifiNetwork[];
 }
 
+export interface CenterItem {
+  id: number;
+  app: string;
+  title: string;
+  body: string;
+  icon: string;
+  urgency: string;
+  received: number;
+}
+
+export interface AppGroup {
+  app: string;
+  icon: string;
+  latest: number;
+  count: number;
+  muted: boolean;
+  items: CenterItem[];
+}
+
+export interface CenterState {
+  groups: AppGroup[];
+  unread: number;
+  muted: string[];
+}
+
 export const ipc = {
   getConfig: () => invoke<Config>("get_config"),
   saveConfig: (config: Config) => invoke<void>("save_config", { config }),
@@ -586,6 +612,12 @@ export const ipc = {
   mediaThumbnail: (key: string) => invoke<string | null>("media_thumbnail", { key }),
   mediaControl: (id: string, action: "toggle" | "next" | "prev" | "seek", positionMs?: number) =>
     invoke<void>("media_control", { id, action, positionMs }),
+
+  notificationCenter: () => invoke<CenterState>("notification_center"),
+  notificationDismiss: (id: number) => invoke<void>("notification_dismiss", { id }),
+  notificationDismissMany: (ids: number[]) => invoke<void>("notification_dismiss_many", { ids }),
+  notificationClear: () => invoke<void>("notification_clear"),
+  notificationMute: (app: string, muted: boolean) => invoke<CenterState>("notification_mute", { app, muted }),
 
   systemStatus: () => invoke<SystemStatus>("system_status"),
   bluetoothStatus: () => invoke<BluetoothState>("bluetooth_status"),
