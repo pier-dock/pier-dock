@@ -2,6 +2,18 @@
 
 O que mudou em cada versão do Pier. O app mostra estas notas uma vez depois de se atualizar, então escreva para quem usa. Antes de criar a tag de uma release, adicione uma seção `## <versão>` aqui e no `CHANGELOG.md`.
 
+## 0.27.0
+
+### Widget de notificações (Linux)
+- **Novo widget:** o widget **Notificações** mostra quantas notificações não foram lidas. Clique para vê-las numa lista, onde dá para dispensar, selecionar várias, silenciar apps e limpar tudo.
+- **Servidores:** funciona com o dunst ou com o servidor de notificações do próprio desktop, como GNOME ou KDE. Com o servidor do desktop, silenciar um app o tira da lista do Pier, mas os avisos dele continuam aparecendo. Ligue o widget em **Configurações > Widgets**.
+
+### Widget Não incomodar (Windows)
+- **Novo widget:** ligue e desligue o Não incomodar do Windows com um clique na dock. O ícone acompanha o modo, mesmo quando ele muda pelo Windows. Ligue o widget em **Configurações > Widgets**.
+
+### Agentes de IA
+- **Alerta sonoro:** um som de notificação do sistema pode tocar quando um agente pede permissão, e fica em silêncio com o Não incomodar ligado. Vem desligado: ligue o **Alerta sonoro** nas opções do widget de agentes e escolha um som.
+
 ## 0.26.0
 
 ### Widget de mercado

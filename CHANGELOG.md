@@ -2,6 +2,18 @@
 
 What changed in each version of Pier. The app shows these notes once after it updates, so write them for users. Add a `## <version>` section before tagging a release, in this file and in `CHANGELOG.pt-BR.md`.
 
+## 0.27.0
+
+### Notifications widget (Linux)
+- **New widget:** the **Notifications** widget shows how many notifications are unread. Click it to see them in a list, where you can dismiss them, select several, mute apps and clear everything.
+- **Servers:** it works with dunst or with your desktop's own notification server, such as GNOME or KDE. With the desktop's server, muting an app hides it from Pier's list, but its banners still show up. Turn the widget on in **Settings > Widgets**.
+
+### Do Not Disturb widget (Windows)
+- **New widget:** turn Windows Do Not Disturb on and off with one click on the dock. The icon follows the mode, even when Windows changes it. Turn the widget on in **Settings > Widgets**.
+
+### AI agents
+- **Sound alert:** a system notification sound can play when an agent asks for permission, and it stays silent while Do Not Disturb is on. It is off by default: turn on **Sound alert** in the agents widget options and pick a sound.
+
 ## 0.26.0
 
 ### Market widget
