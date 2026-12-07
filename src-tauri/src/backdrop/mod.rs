@@ -19,6 +19,8 @@ use tauri::{AppHandle, Manager};
 mod backend;
 
 pub use backend::{forget, refresh, remove_named, set_frame, set_hidden, set_named_frame};
+#[cfg(target_os = "macos")]
+pub use backend::liquid;
 
 /// Retângulo em pixels CSS, relativo ao topo esquerdo do WebView.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

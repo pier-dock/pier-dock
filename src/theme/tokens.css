@@ -125,9 +125,12 @@
      com a mesma folga sobre a dock que têm no padrão (0.4 → 0.55 → 0.72), para manter a leitura. */
   --dock-opacity: 0.4;
   --dock-blur: 28px;
+  --dock-tint-opacity: var(--dock-opacity);
 
   --popover-opacity: min(var(--solid-opacity), calc(var(--dock-opacity) + 0.15));
   --popover-blur: 30px;
+  --popover-tint-opacity: var(--popover-opacity);
+  --popover-lift: transparent;
   --popover-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.2);
   /* Tem que caber na margem transparente da janela do popover (--panel-inset): uma sombra maior
      é cortada na borda da janela e vira um retângulo. Aqui ela vai no máximo 18px para baixo. */
@@ -138,6 +141,37 @@
   --window-opacity: min(var(--solid-opacity), calc(var(--dock-opacity) + 0.32));
   --window-blur: 40px;
   --window-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Liquid Glass (macOS 26): o sistema já desenha o fosco, então a opacidade escolhida entra só em
+   parte. A tinta é quase preta porque um cinza por cima deixa o vidro lavado; e tem um piso
+   porque o estilo `Clear` não escurece fundos claros como a Dock do sistema. */
+html[data-liquid="true"] {
+  --glass-tint: 8 8 10;
+  --radius-dock: 24px;
+  --dock-tint-opacity: calc(0.2 + var(--dock-opacity) * 0.5);
+  --popover-tint-opacity: calc(var(--dock-opacity) * 0.2);
+  /* O vidro `Regular` dos popovers escurece sozinho; o véu claro compensa. Tinta preta e véu
+     juntos em dose alta deixam o painel cinza, sem a cor do fundo que a barra tem. */
+  --popover-lift: rgba(255, 255, 255, 0.035);
+  --glass-border: var(--border-subtle);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --popover-highlight: 0 0 transparent;
+  --glass-rim: linear-gradient(
+    to bottom right,
+    rgba(255, 255, 255, 0.42),
+    rgba(255, 255, 255, 0.12) 18%,
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0.09) 82%,
+    rgba(255, 255, 255, 0.3)
+  );
+  --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+/* Popovers como os módulos da Central de Controle. O raio repete o `panel_radius` do Rust. */
+html[data-liquid="true"] .popover {
+  --radius-window: 26px;
+  --fill-subtle: transparent;
 }
 
 /* Material sólido: escolhido nas configurações ou sem suporte a vidro no sistema. */

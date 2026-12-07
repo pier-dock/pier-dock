@@ -10,13 +10,35 @@
   inset: var(--panel-inset);
   display: flex;
   flex-direction: column;
-  background: rgb(var(--glass-tint) / var(--popover-opacity));
+  background:
+    linear-gradient(var(--popover-lift), var(--popover-lift)),
+    rgb(var(--glass-tint) / var(--popover-tint-opacity));
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-window);
   box-shadow: var(--popover-highlight), var(--popover-shadow);
   overflow: hidden;
   transform-origin: bottom center;
   animation: popover-in 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+/* O aro do Liquid Glass é um degradê, que `border` não faz com cantos arredondados: a máscara deixa
+   só o 1px da borda. Fica de fora a faixa de prévias das laterais, onde ele rolaria junto. */
+html[data-liquid="true"] :is(.popover, .dock-root:not([data-pos="left"], [data-pos="right"]) .preview-strip) {
+  border: 0;
+}
+
+html[data-liquid="true"] :is(.popover, .dock-root:not([data-pos="left"], [data-pos="right"]) .preview-strip)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--glass-rim);
+  mask:
+    linear-gradient(black 0 0) content-box exclude,
+    linear-gradient(black 0 0);
+  pointer-events: none;
 }
 
 @keyframes popover-in {

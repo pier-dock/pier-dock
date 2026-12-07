@@ -627,7 +627,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     agentIntegrations = agentIntegrations.map((i) => (i.id === args.provider ? { ...i, installed: false } : i));
   },
   system_language: () => (navigator.language.toLowerCase().startsWith("pt") ? "pt" : "en"),
-  platform_info: () => ({ os: "macos", windowList: "needs-accessibility", hideNative: true, shortcuts: true, glass: true, followCursor: true, reserveAnyMonitor: true }),
+  platform_info: () => ({ os: "macos", windowList: "needs-accessibility", hideNative: true, shortcuts: true, glass: true, liquidGlass: true, followCursor: true, reserveAnyMonitor: true }),
   "plugin:autostart|is_enabled": () => true,
   "plugin:app|version": () => "0.1.0",
   check_update: () => ({ version: "0.2.0", notes: null }),

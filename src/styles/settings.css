@@ -725,7 +725,7 @@ input[type="range"] {
   padding: 0 6px;
   height: 56px;
   border-radius: 16px;
-  background: rgb(var(--glass-tint) / var(--dock-opacity));
+  background: rgb(var(--glass-tint) / var(--dock-tint-opacity));
   backdrop-filter: blur(var(--glass-blur)) saturate(180%);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
   border: 1px solid var(--glass-border);
