@@ -10,14 +10,11 @@ export const os: Os = detectOs(navigator.userAgent);
 /** A bandeja (ícones ocultos), a troca de layout do teclado e o "Não incomodar" só existem no Windows. */
 const WINDOWS_ONLY = new Set(["tray", "keyboard-layout", "do-not-disturb"]);
 
-/** O centro de notificações lê o dunst/D-Bus no Linux e o banco do sistema no macOS. */
-const NOT_ON_WINDOWS = new Set(["notifications"]);
-
 /** A config pode trazer widgets de uma versão mais nova do app: ficam guardados, mas não aparecem. */
 const widgetKnown = (kind: string) => Object.prototype.hasOwnProperty.call(dict().widgets.info, kind);
 
 export const widgetSupported = (kind: string) =>
-  widgetKnown(kind) && (!WINDOWS_ONLY.has(kind) || os === "windows") && (!NOT_ON_WINDOWS.has(kind) || os !== "windows");
+  widgetKnown(kind) && (!WINDOWS_ONLY.has(kind) || os === "windows");
 
 /** Teclas dos atalhos como aparecem nos chips (`Kbd`), com os símbolos do Mac no macOS. */
 export const keys = {

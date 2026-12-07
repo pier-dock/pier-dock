@@ -1,7 +1,11 @@
 //! Centro de notificações: lê o JSONL alimentado pelo dunst (regra
 //! `[push_to_pier]`, script `pier-notify-feed`), serve o histórico agrupado
 //! por app ao painel e gerencia o mudo por app via bloco gerenciado no dunstrc.
-//! No macOS a fonte é o banco do sistema (ver `macos`).
+//! No macOS a fonte é o banco do sistema (ver `macos`); no Windows, a Central de Notificações
+//! (ver `win32`).
+
+// No Windows as partes do dunst/D-Bus ficam sem uso.
+#![cfg_attr(windows, allow(dead_code))]
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -19,6 +23,8 @@ use crate::util::ErrStr;
 
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(windows)]
+mod win32;
 
 /// Linhas lidas do fim do log a cada consulta; grupos mostram até isso por app.
 const READ_LINES: usize = 500;
@@ -100,7 +106,7 @@ struct FeedRecord {
     id: i64,
     #[serde(default)]
     app: String,
-    /// Bundle id no macOS; vazio no Linux.
+    /// Bundle id no macOS, AUMID no Windows; vazio no Linux.
     #[serde(default)]
     app_id: String,
     #[serde(default)]
@@ -156,7 +162,7 @@ pub struct CenterState {
     pub groups: Vec<AppGroup>,
     pub unread: usize,
     pub muted: Vec<String>,
-    /// Falta o Acesso Total ao Disco (macOS).
+    /// O sistema não deixa ler: falta o Acesso Total ao Disco (macOS) ou o acesso foi negado (Windows).
     pub needs_access: bool,
 }
 
@@ -709,7 +715,7 @@ pub async fn notification_center() -> Result<CenterState, String> {
     tauri::async_runtime::spawn_blocking(center_state).await.err_str()
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn current_records() -> Option<Vec<FeedRecord>> {
     backend();
     Some(read_records())
@@ -718,6 +724,11 @@ fn current_records() -> Option<Vec<FeedRecord>> {
 #[cfg(target_os = "macos")]
 fn current_records() -> Option<Vec<FeedRecord>> {
     macos::records()
+}
+
+#[cfg(windows)]
+fn current_records() -> Option<Vec<FeedRecord>> {
+    win32::current()
 }
 
 fn center_state() -> CenterState {
@@ -731,7 +742,12 @@ fn center_state() -> CenterState {
     } else {
         state.muted.into_iter().collect()
     };
-    let (groups, unread) = group_records(records.unwrap_or_default(), &dismissed, &muted);
+    let mut records = records.unwrap_or_default();
+    // No Windows silenciar só esconde no Pier: o app some da lista e da contagem.
+    if cfg!(windows) {
+        records.retain(|r| !muted.contains(&r.app));
+    }
+    let (groups, unread) = group_records(records, &dismissed, &muted);
     let mut muted_list: Vec<String> = muted.into_iter().collect();
     muted_list.sort();
     CenterState {
@@ -742,13 +758,22 @@ fn center_state() -> CenterState {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notification_dismiss(id: i64) {
     notification_dismiss_many(vec![id]);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notification_dismiss_many(ids: Vec<i64>) {
+    // No Windows dispensar tira da própria Central: não há o que guardar.
+    #[cfg(windows)]
+    return win32::dismiss(&ids);
+    #[cfg(not(windows))]
+    dismiss_recorded(ids)
+}
+
+#[cfg(not(windows))]
+fn dismiss_recorded(ids: Vec<i64>) {
     mark_dismissed(&ids);
     if cfg!(target_os = "macos") {
         return;
@@ -776,8 +801,17 @@ fn mark_dismissed(ids: &[i64]) {
     write_state(&state);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notification_clear() {
+    // Limpa o que a lista mostra: as dos apps silenciados continuam na Central do Windows.
+    #[cfg(windows)]
+    return win32::dismiss(&center_state().groups.iter().flat_map(|g| g.items.iter().map(|i| i.id)).collect::<Vec<_>>());
+    #[cfg(not(windows))]
+    clear_recorded()
+}
+
+#[cfg(not(windows))]
+fn clear_recorded() {
     let records = current_records().unwrap_or_default();
     let ids: Vec<i64> = records.iter().map(|r| r.id).collect();
     mark_dismissed(&ids);
@@ -796,11 +830,12 @@ pub fn notification_clear() {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notification_mute(app: String, muted: bool) -> Result<CenterState, String> {
     if cfg!(target_os = "macos") {
         return Err(crate::i18n::tr("silencie pelos Ajustes do sistema", "mute it in System Settings").into());
     }
+    #[cfg(not(windows))]
     let source = backend();
     let _guard = STATE_LOCK
         .lock()
@@ -812,11 +847,14 @@ pub fn notification_mute(app: String, muted: bool) -> Result<CenterState, String
             state.muted.push(app.clone());
         }
         // O que já chegou desse app sai do centro junto com o banner.
+        // No Windows nada é dispensado: silenciar só esconde.
+        #[cfg(not(windows))]
         let current: Vec<i64> = read_records()
             .iter()
             .filter(|r| r.app == app)
             .map(|r| r.id)
             .collect();
+        #[cfg(not(windows))]
         for id in current {
             if !state.dismissed.contains(&id) {
                 state.dismissed.push(id);
@@ -826,6 +864,7 @@ pub fn notification_mute(app: String, muted: bool) -> Result<CenterState, String
         state.muted.retain(|a| a != &app);
     }
     write_state(&state);
+    #[cfg(not(windows))]
     if source == Source::Dunst {
         if let Some(path) = dunstrc_path() {
             if let Ok(text) = fs::read_to_string(&path) {

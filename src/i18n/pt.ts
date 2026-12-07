@@ -388,7 +388,9 @@ export const pt = {
     unmuteApp: (app: string) => `Reativar ${app}`,
     appSettings: (app: string) => `Ajustes de notificação de ${app}`,
     needsAccess: "Falta o Acesso Total ao Disco",
+    needsAccessWindows: "Sem acesso às notificações",
     needsAccessSub: "O macOS guarda as notificações numa área protegida. Libere o Pier e abra o app de novo.",
+    needsAccessSubWindows: "Libere em Configurações do Windows > Privacidade e segurança > Notificações.",
   },
   popover: {
     unknown: "Painel desconhecido.",
@@ -641,7 +643,7 @@ export const pt = {
         summary: "Contagem ao vivo e todas as notificações em uma lista.",
         name: "Notificações",
         description:
-          "Mostra quantas notificações não foram lidas. Clicando abre a lista, com botões para dispensar, selecionar várias e limpar tudo. No Linux funciona com o dunst ou com o servidor nativo do desktop (GNOME, KDE, …) e permite silenciar apps. No macOS precisa do Acesso Total ao Disco; dispensar vale só no Pier e o silêncio fica nos Ajustes de cada app.",
+          "Mostra quantas notificações não foram lidas. Clicando abre a lista, com botões para dispensar, selecionar várias e limpar tudo. No Linux funciona com o dunst ou com o servidor nativo do desktop (GNOME, KDE, …) e permite silenciar apps. No Windows lê a Central de Notificações; silenciar só esconde o app no Pier. No macOS precisa do Acesso Total ao Disco; dispensar vale só no Pier e o silêncio fica nos Ajustes de cada app.",
       },
     },
     preview: "Pré-visualização",
