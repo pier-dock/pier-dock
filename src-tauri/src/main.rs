@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai_usage;
+mod alert_sound;
 mod apps;
 mod audio;
 mod backdrop;
@@ -236,6 +237,10 @@ fn main() {
             keyboard::set_keyboard_layout,
             system::bluetooth_status,
             system::set_bluetooth,
+            system::do_not_disturb_status,
+            alert_sound::alert_sounds,
+            alert_sound::play_alert_sound,
+            system::set_do_not_disturb,
             system::bluetooth_connect,
             system::bluetooth_disconnect,
             audio::audio_status,

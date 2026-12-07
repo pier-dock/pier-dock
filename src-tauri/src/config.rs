@@ -198,6 +198,8 @@ pub struct Config {
     pub agent_pet_mascot: String,
     /// Sprite do Pokémon usado como mascote das sessões de IA.
     pub agent_pokemon_id: u32,
+    /// Som nativo tocado quando uma sessão de IA pede permissão (ver `alert_sound.rs`), ou "off".
+    pub agent_alert_sound: String,
     /// Pokémon que andam sobre a borda da dock, com o ícone de time da PokeAPI (ver `pokemon.rs`).
     /// Até `MAX_POKEMON`, sem repetir; o primeiro também é o ícone do widget.
     pub pokemon_pet_enabled: bool,
@@ -278,6 +280,7 @@ impl Default for Config {
                 disabled("ai-agents", "small"),
                 disabled("pokemon", "small"),
                 disabled("show-desktop", "small"),
+                disabled("do-not-disturb", "small"),
                 disabled("keyboard-layout", "small"),
                 disabled("market", "wide"),
                 disabled("notes", "wide"),
@@ -314,6 +317,7 @@ impl Default for Config {
             claude_pet_enabled: false,
             agent_pet_mascot: "clawd".into(),
             agent_pokemon_id: 25,
+            agent_alert_sound: crate::alert_sound::OFF.into(),
             pokemon_pet_enabled: false,
             pokemon_pet_ids: vec![25],
             dock_profiles: Vec::new(),
@@ -454,6 +458,7 @@ fn normalize(mut config: Config) -> Config {
         seen.push(25);
     }
     config.pokemon_pet_ids = seen;
+    config.agent_alert_sound = crate::alert_sound::normalize(config.agent_alert_sound);
 
     normalize_profiles(config)
 }
@@ -836,6 +841,7 @@ mod tests {
         assert_eq!(config.ai_provider, "auto");
         assert_eq!(config.agent_pet_mascot, "clawd");
         assert_eq!(config.agent_pokemon_id, 25);
+        assert_eq!(config.agent_alert_sound, "off");
         assert_eq!(config.pokemon_pet_ids, vec![25]);
         assert!(!config.widgets.is_empty());
         assert!(config.dock_order.is_empty());
@@ -964,6 +970,15 @@ mod tests {
         assert_eq!(ids(r#"{"pokemonPetIds":[]}"#), vec![25]);
         let many = (1..=15).map(|n| n.to_string()).collect::<Vec<_>>().join(",");
         assert_eq!(ids(&format!(r#"{{"pokemonPetIds":[{many}]}}"#)), (1..=10).collect::<Vec<u32>>());
+    }
+
+    #[test]
+    fn unknown_alert_sound_falls_back_to_a_native_one() {
+        let sound = |json: &str| normalize(serde_json::from_str(json).unwrap()).agent_alert_sound;
+        assert_eq!(sound("{}"), "off");
+        assert_eq!(sound(r#"{"agentAlertSound":"off"}"#), "off");
+        assert_ne!(sound(r#"{"agentAlertSound":"not-a-sound"}"#), "off");
+        assert_ne!(sound(r#"{"agentAlertSound":"not-a-sound"}"#), "not-a-sound");
     }
 
     #[test]

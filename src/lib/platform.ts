@@ -7,8 +7,8 @@ export const detectOs = (ua: string): Os => (/Windows/i.test(ua) ? "windows" : /
 
 export const os: Os = detectOs(navigator.userAgent);
 
-/** A bandeja (ícones ocultos) e a troca de layout do teclado só existem no Windows. */
-const WINDOWS_ONLY = new Set(["tray", "keyboard-layout"]);
+/** A bandeja (ícones ocultos), a troca de layout do teclado e o "Não incomodar" só existem no Windows. */
+const WINDOWS_ONLY = new Set(["tray", "keyboard-layout", "do-not-disturb"]);
 
 /** O centro de notificações lê o dunst; por enquanto, só no Linux. */
 const LINUX_ONLY = new Set(["notifications"]);
