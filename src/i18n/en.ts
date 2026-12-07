@@ -386,6 +386,9 @@ export const en: Dict = {
     mutedApps: "Muted apps",
     muteApp: (app) => `Mute ${app}`,
     unmuteApp: (app) => `Unmute ${app}`,
+    appSettings: (app) => `Notification settings for ${app}`,
+    needsAccess: "Full Disk Access needed",
+    needsAccessSub: "macOS keeps notifications in a protected folder. Allow Pier, then reopen the app.",
   },
   popover: {
     unknown: "Unknown panel.",
@@ -638,7 +641,7 @@ export const en: Dict = {
         summary: "Live unread count, with every banner in one list.",
         name: "Notifications",
         description:
-          "Shows how many notifications are unread. Clicking opens the GNOME-style list, with buttons to dismiss, select several, mute apps and clear everything. Works with dunst or the desktop's native notification server (GNOME, KDE, …) on Linux.",
+          "Shows how many notifications are unread. Clicking opens the list, with buttons to dismiss, select several and clear everything. On Linux it works with dunst or the desktop's native notification server (GNOME, KDE, …) and can mute apps. On macOS it needs Full Disk Access; dismissing only affects Pier, and muting stays in each app's System Settings.",
       },
     },
     preview: "Preview",
@@ -850,6 +853,7 @@ export const en: Dict = {
       automation: "Automation",
       location: "Location",
       bluetooth: "Bluetooth",
+      "full-disk-access": "Full Disk Access",
     },
     why: {
       accessibility: "List, focus, minimize and close app windows.",
@@ -857,6 +861,7 @@ export const en: Dict = {
       automation: "Read and control Spotify and Music in the media widget. The system only answers while one of them is open.",
       location: "Show the names of the Wi-Fi networks nearby.",
       bluetooth: "Show paired and connected devices.",
+      "full-disk-access": "List the system's notifications in the notifications widget.",
     },
   },
   confirm: {

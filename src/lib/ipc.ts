@@ -462,7 +462,7 @@ export interface MonitorInfo {
 }
 
 export interface Permission {
-  id: "accessibility" | "screen-recording" | "automation" | "location" | "bluetooth";
+  id: "accessibility" | "screen-recording" | "automation" | "location" | "bluetooth" | "full-disk-access";
   /** `unknown`: o sistema só responde com o app envolvido aberto (Automação do Spotify e do Música). */
   status: "granted" | "denied" | "not-determined" | "unknown";
 }
@@ -551,6 +551,8 @@ export interface WifiState {
 export interface CenterItem {
   id: number;
   app: string;
+  /** Bundle id no macOS; vazio no Linux. */
+  appId: string;
   title: string;
   body: string;
   icon: string;
@@ -571,6 +573,8 @@ export interface CenterState {
   groups: AppGroup[];
   unread: number;
   muted: string[];
+  /** Falta o Acesso Total ao Disco (macOS). */
+  needsAccess: boolean;
 }
 
 export const ipc = {
@@ -618,6 +622,7 @@ export const ipc = {
   notificationDismissMany: (ids: number[]) => invoke<void>("notification_dismiss_many", { ids }),
   notificationClear: () => invoke<void>("notification_clear"),
   notificationMute: (app: string, muted: boolean) => invoke<CenterState>("notification_mute", { app, muted }),
+  notificationAppSettings: (appId: string) => invoke<void>("notification_app_settings", { appId }),
 
   systemStatus: () => invoke<SystemStatus>("system_status"),
   bluetoothStatus: () => invoke<BluetoothState>("bluetooth_status"),

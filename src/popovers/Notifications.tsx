@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { BellOff, BellRing, Check, CheckCheck, ListChecks, Trash2, X } from "lucide-react";
+import { BellOff, BellRing, Check, CheckCheck, ListChecks, Lock, Settings2, Trash2, X } from "lucide-react";
 import { ipc, type CenterItem } from "../lib/ipc";
 import { useNotifications } from "../hooks/useNotifications";
 import { useIcon } from "../hooks/useIcon";
+import { labels, os } from "../lib/platform";
 import { ActionFooter } from "../ui/ActionFooter";
 import { useT, type Dict } from "../i18n";
 
@@ -65,14 +66,24 @@ function NotificationRow({
         </span>
       </button>
       <span className="notif-actions">
-        <button
-          className="icon-button"
-          onClick={toggleMute}
-          aria-label={item.muted ? t.unmuteApp(item.app) : t.muteApp(item.app)}
-          aria-pressed={item.muted}
-        >
-          {item.muted ? <BellRing size={14} /> : <BellOff size={14} />}
-        </button>
+        {os === "macos" ? (
+          <button
+            className="icon-button"
+            onClick={() => ipc.notificationAppSettings(item.appId).catch(() => {})}
+            aria-label={t.appSettings(item.app)}
+          >
+            <Settings2 size={14} />
+          </button>
+        ) : (
+          <button
+            className="icon-button"
+            onClick={toggleMute}
+            aria-label={item.muted ? t.unmuteApp(item.app) : t.muteApp(item.app)}
+            aria-pressed={item.muted}
+          >
+            {item.muted ? <BellRing size={14} /> : <BellOff size={14} />}
+          </button>
+        )}
         <button className="icon-button" onClick={() => ipc.notificationDismiss(item.id).catch(() => {})} aria-label={t.dismiss}>
           <X size={15} />
         </button>
@@ -172,7 +183,18 @@ export function NotificationsPanel() {
             ))}
           </div>
         )}
-        {rows.length === 0 ? (
+        {center?.needsAccess ? (
+          <div className="popover-empty">
+            <span className="empty-icon">
+              <Lock size={22} strokeWidth={1.8} />
+            </span>
+            <span className="empty-title">{t.needsAccess}</span>
+            <span className="empty-sub">{t.needsAccessSub}</span>
+            <button className="btn notif-empty-action" onClick={() => ipc.permissionAction("full-disk-access").catch(() => {})}>
+              {labels().openSettings}
+            </button>
+          </div>
+        ) : rows.length === 0 ? (
           <div className="popover-empty">
             <span className="empty-icon">
               <CheckCheck size={22} strokeWidth={1.8} />
@@ -198,7 +220,7 @@ export function NotificationsPanel() {
           context={t.selected(selected.size)}
           actions={[
             { label: t.dismissSelected, onClick: dismissSelected },
-            { label: t.muteApps, onClick: muteSelected },
+            ...(os === "macos" ? [] : [{ label: t.muteApps, onClick: muteSelected }]),
             { label: t.clearSelection, onClick: () => setSelected(new Set()) },
           ]}
         />
