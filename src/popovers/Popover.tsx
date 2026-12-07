@@ -25,6 +25,7 @@ const SystemUsage = lazyNamed(() => import("./SystemUsage"), "SystemUsage");
 const Weather = lazyNamed(() => import("./Weather"), "Weather");
 const WifiPanel = lazyNamed(() => import("./Wifi"), "WifiPanel");
 const WidgetGroupPanel = lazyNamed(() => import("./WidgetGroupPanel"), "WidgetGroupPanel");
+const NotificationsPanel = lazyNamed(() => import("./Notifications"), "NotificationsPanel");
 
 function Content({ kind }: { kind: string }) {
   const t = useT();
@@ -47,6 +48,8 @@ function Content({ kind }: { kind: string }) {
       return <Market />;
     case "notes":
       return <Notes />;
+    case "notifications":
+      return <NotificationsPanel />;
     case "pomodoro":
       return <Pomodoro />;
     case "battery":

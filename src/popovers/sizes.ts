@@ -23,6 +23,7 @@ export const PANEL_SIZES: Record<string, [number, number]> = {
   network: [340, 400],
   battery: [340, 280],
   "keyboard-layout": [320, 300],
+  notifications: [400, 560],
 };
 
 /** Tamanho do painel de um grupo; a altura cresce com a lista de widgets. */
