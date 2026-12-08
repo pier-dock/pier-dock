@@ -2,6 +2,22 @@
 
 O que mudou em cada versão do Pier. O app mostra estas notas uma vez depois de se atualizar, então escreva para quem usa. Antes de criar a tag de uma release, adicione uma seção `## <versão>` aqui e no `CHANGELOG.md`.
 
+## 0.28.0
+
+### Widget de notificações (Windows e macOS)
+- **Agora no Windows e no macOS:** o widget **Notificações**, que só existia no Linux, também funciona nesses sistemas. Ligue em **Configurações > Widgets**.
+- **Windows:** ele lê a Central de Notificações. Clique numa notificação para abrir o app. Dispensar a tira também do Windows, e silenciar um app só o esconde no Pier.
+- **macOS:** precisa do **Acesso Total ao Disco**, que o painel ajuda a ligar. Dispensar só esconde a notificação no Pier, e cada linha abre os ajustes de notificação do app, onde dá para silenciá-lo. Como o app ainda não é assinado com um Apple Developer ID, é preciso ligar o acesso de novo a cada atualização.
+
+### Liquid Glass (macOS 26)
+- **Novo visual:** a dock, os popups e as prévias das janelas estão menos cinzentos e mais próximos da Dock e da Central de Controle do sistema. Continuam escuros com o sistema no modo claro, para o texto ficar legível.
+
+### Widget Não incomodar (Windows)
+- **Novo ícone:** agora é uma lua, para não se confundir com o sino das notificações.
+
+### Correções
+- **Windows:** com a dock em todos os monitores, um app em tela cheia agora esconde só a dock do próprio monitor, e ela continua escondida enquanto você usa outro monitor.
+
 ## 0.27.0
 
 ### Widget de notificações (Linux)

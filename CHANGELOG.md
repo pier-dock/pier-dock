@@ -2,6 +2,22 @@
 
 What changed in each version of Pier. The app shows these notes once after it updates, so write them for users. Add a `## <version>` section before tagging a release, in this file and in `CHANGELOG.pt-BR.md`.
 
+## 0.28.0
+
+### Notifications widget (Windows and macOS)
+- **Now on Windows and macOS:** the **Notifications** widget, until now only on Linux, also works on these systems. Turn it on in **Settings > Widgets**.
+- **Windows:** it reads the notification center. Click a notification to open its app. Dismissing removes it from Windows too, and muting an app only hides it in Pier.
+- **macOS:** it needs **Full Disk Access**, which the panel helps you turn on. Dismissing only hides the notification in Pier, and each row opens the app's notification settings, where you can mute it. Since the app isn't signed with an Apple Developer ID yet, you have to turn the access on again after each update.
+
+### Liquid Glass (macOS 26)
+- **New look:** the dock, popups and window previews are less grey and closer to the system Dock and Control Center. They stay dark when the system is in light mode, so the text is readable.
+
+### Do Not Disturb widget (Windows)
+- **New icon:** it is now a moon, so you can tell it apart from the notifications bell.
+
+### Fixes
+- **Windows:** with the dock on all displays, a full-screen app now hides only the dock on its own monitor, and that dock stays hidden while you use another monitor.
+
 ## 0.27.0
 
 ### Notifications widget (Linux)
