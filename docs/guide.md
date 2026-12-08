@@ -6,7 +6,7 @@
 
 - **Apps:** Pinned and running apps with magnification, drag-to-reorder, window lists, and count badges.
 - **Customizable bar:** Put the dock on any edge of the screen, fit it to the icons or stretch it along the edge, and pick the icon size, material, and accent color.
-- **Widgets:** Media player, GitHub (reviews, pull requests, commits, contributions), system (network, volume, Bluetooth, battery, clock, show desktop, system usage, notifications on Linux (dunst or the desktop's native server, with the dunst hook added automatically) and, on Windows, Do Not Disturb, keyboard layout and the tray), weather, market (stocks, REITs and crypto), reminders saved in Documents, calendar, Pomodoro, and AI usage.
+- **Widgets:** Media player, GitHub (reviews, pull requests, commits, contributions), system (network, volume, Bluetooth, battery, clock, show desktop, system usage, notifications on Linux (dunst or the desktop's native server, with the dunst hook added automatically), macOS and Windows, and, on Windows only, Do Not Disturb, keyboard layout and the tray), weather, market (stocks, REITs and crypto), reminders saved in Documents, calendar, Pomodoro, and AI usage.
 - **Widget groups:** drag one widget onto another and hold until the outline turns solid to put both in a 2×2 card. Click the card to open every widget in one panel, and manage groups in **Settings** > **Widgets**.
 - **GitHub at a glance:** The pull request and review counts can show an icon or a text label, so their meanings are visible without hovering.
 - **AI agents:** Sessions from Claude Code, Codex, opencode, and Gemini CLI at a glance, and a click jumps to the terminal or IDE that started one. Clawd or a Pokémon can walk along the dock while a session runs, and a system notification sound can play when one asks for permission (silent while Do Not Disturb is on).
@@ -62,8 +62,9 @@ Pier asks for these permissions:
 - **Automation**, the first time Spotify or Music plays something, so the media widget can read and control them through AppleScript.
 - **Screen Recording** (macOS 14 or later), the first time the window previews open, so each card shows a thumbnail of the window. Without it, the cards show the app icon.
 - **System Audio Recording** (macOS 14.2 or later), the first time you move an app's slider in the volume panel. Pier passes that app's audio through itself to change its volume. Without it, the panel lists the apps but can't change their volume, and shows a button that opens the setting.
+- **Full Disk Access** (**System Settings** > **Privacy & Security** > **Full Disk Access**), only for the notifications widget, which reads the Notification Center database. Turn Pier on in the list, then reopen it. Dismissing a notification in Pier doesn't remove it from Notification Center, and muting an app is done in its notification settings, which each row opens.
 
-Because the app isn't signed with an Apple Developer ID yet, macOS asks for the Accessibility, Screen Recording and System Audio Recording permissions again after each update.
+Because the app isn't signed with an Apple Developer ID yet, macOS asks for the Accessibility, Screen Recording and System Audio Recording permissions again after each update, and Full Disk Access has to be turned on again.
 
 macOS has some limitations compared to Windows:
 

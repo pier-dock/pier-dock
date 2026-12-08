@@ -6,7 +6,7 @@
 
 - **Apps:** apps fixados e abertos, com ampliação, reordenação por arrastar, lista de janelas e bolinhas de contagem.
 - **Barra personalizável:** coloque a dock em qualquer borda da tela, deixe-a no tamanho dos ícones ou de ponta a ponta e escolha o tamanho dos ícones, o material e a cor de destaque.
-- **Widgets:** player de mídia, GitHub (revisões, pull requests, commits, contribuições), sistema (rede, volume, Bluetooth, bateria, relógio, mostrar a área de trabalho, uso do sistema, notificações no Linux (dunst ou o servidor nativo do desktop, com o hook do dunst adicionado automaticamente) e, no Windows, Não incomodar, layout do teclado e bandeja), clima, mercado (ações, FIIs e cripto), lembretes salvos em Documentos, agenda, Pomodoro e uso de IA.
+- **Widgets:** player de mídia, GitHub (revisões, pull requests, commits, contribuições), sistema (rede, volume, Bluetooth, bateria, relógio, mostrar a área de trabalho, uso do sistema, notificações no Linux (dunst ou o servidor nativo do desktop, com o hook do dunst adicionado automaticamente), no macOS e no Windows, e, só no Windows, Não incomodar, layout do teclado e bandeja), clima, mercado (ações, FIIs e cripto), lembretes salvos em Documentos, agenda, Pomodoro e uso de IA.
 - **Grupos de widgets:** arraste um widget sobre outro e segure até o contorno ficar sólido para juntar os dois num cartão 2×2. Clique no cartão para abrir todos os widgets num painel só, e gerencie os grupos em **Configurações** > **Widgets**.
 - **GitHub num relance:** as contagens de pull requests e revisões podem aparecer com ícone ou com rótulo de texto, visíveis sem passar o mouse.
 - **Agentes de IA:** as sessões do Claude Code, Codex, opencode e Gemini CLI num relance, e um clique leva ao terminal ou à IDE que a iniciou. O Clawd ou um Pokémon podem andar pela dock enquanto uma sessão roda, e um som de notificação do sistema pode tocar quando uma delas pede permissão (em silêncio com o Não incomodar ligado).
@@ -62,8 +62,9 @@ O Pier pede estas permissões:
 - **Automação**, na primeira vez que o Spotify ou o Música tocarem algo, para que o widget de mídia leia e controle esses apps por AppleScript.
 - **Gravação de Tela** (macOS 14 ou mais novo), na primeira vez que as prévias das janelas abrirem, para que cada cartão mostre a miniatura da janela. Sem ela, os cartões mostram o ícone do app.
 - **Gravação de Áudio do Sistema** (macOS 14.2 ou mais novo), na primeira vez que você mexer no controle de um app no painel de volume. O Pier passa o áudio desse app por ele para mudar o volume. Sem ela, o painel lista os apps mas não muda o volume deles, e mostra um botão que abre o ajuste.
+- **Acesso Total ao Disco** (**Ajustes do Sistema** > **Privacidade e Segurança** > **Acesso Total ao Disco**), só para o widget de notificações, que lê o banco do Central de Notificações. Ligue o Pier na lista e abra o app de novo. Dispensar uma notificação no Pier não a tira do Central de Notificações, e o silêncio de um app é feito nos ajustes de notificação dele, que cada linha abre.
 
-Como o app ainda não é assinado com um Apple Developer ID, o macOS pede as permissões de Acessibilidade, de Gravação de Tela e de Gravação de Áudio do Sistema de novo a cada atualização.
+Como o app ainda não é assinado com um Apple Developer ID, o macOS pede as permissões de Acessibilidade, de Gravação de Tela e de Gravação de Áudio do Sistema de novo a cada atualização, e o Acesso Total ao Disco precisa ser ligado outra vez.
 
 O macOS tem algumas limitações em relação ao Windows:
 

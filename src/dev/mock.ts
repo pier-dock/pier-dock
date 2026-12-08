@@ -443,6 +443,7 @@ config.dockProfiles = [
 const notifications: CenterState = {
   unread: 4,
   muted: ["Firefox"],
+  needsAccess: false,
   groups: [
     {
       app: "vesktop",
@@ -451,8 +452,8 @@ const notifications: CenterState = {
       count: 2,
       muted: false,
       items: [
-        { id: 1, app: "vesktop", title: "Ana", body: "hey, are you around?", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 120 },
-        { id: 2, app: "vesktop", title: "ali amorzinho", body: "entendi amor", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 900 },
+        { id: 1, app: "vesktop", appId: "dev.vencord.vesktop", title: "Ana", body: "hey, are you around?", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 120 },
+        { id: 2, app: "vesktop", appId: "dev.vencord.vesktop", title: "ali amorzinho", body: "entendi amor", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 900 },
       ],
     },
     {
@@ -462,7 +463,7 @@ const notifications: CenterState = {
       count: 1,
       muted: false,
       items: [
-        { id: 3, app: "Calendar", title: "Daily do time", body: "In 12 minutes · meet.google.com/abc-defg-hij", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 1800 },
+        { id: 3, app: "Calendar", appId: "com.apple.iCal", title: "Daily do time", body: "In 12 minutes · meet.google.com/abc-defg-hij", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 1800 },
       ],
     },
     {
@@ -472,7 +473,7 @@ const notifications: CenterState = {
       count: 1,
       muted: true,
       items: [
-        { id: 4, app: "Firefox", title: "nine | community", body: "Hat dir geantwortet: nine: Enviei 4 sugestões.", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 4000 },
+        { id: 4, app: "Firefox", appId: "org.mozilla.firefox", title: "nine | community", body: "Hat dir geantwortet: nine: Enviei 4 sugestões.", icon: "", urgency: "NORMAL", received: Date.now() / 1000 - 4000 },
       ],
     },
   ],
@@ -490,6 +491,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     { id: "automation", status: "unknown" },
     { id: "location", status: "denied" },
     { id: "bluetooth", status: "granted" },
+    { id: "full-disk-access", status: "unknown" },
   ],
   permission_action: () => undefined,
   extra_dock_monitor: () => params.get("monitor"),
@@ -512,11 +514,12 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     { id: 100, name: "voltorb" },
   ],
   pokemon_sprite: (args) => iconDataUrl("#E8B923", String(args.id)),
-  notification_center: () => notifications,
+  notification_center: () => (params.has("notif-locked") ? { groups: [], unread: 0, muted: [], needsAccess: true } : notifications),
   notification_dismiss: () => null,
   notification_dismiss_many: () => null,
   notification_clear: () => null,
   notification_mute: () => notifications,
+  notification_app_settings: () => null,
   media_state: () => media,
   media_thumbnail: () => null,
   system_status: () => ({
@@ -624,7 +627,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     agentIntegrations = agentIntegrations.map((i) => (i.id === args.provider ? { ...i, installed: false } : i));
   },
   system_language: () => (navigator.language.toLowerCase().startsWith("pt") ? "pt" : "en"),
-  platform_info: () => ({ os: "macos", windowList: "needs-accessibility", hideNative: true, shortcuts: true, glass: true, followCursor: true, reserveAnyMonitor: true }),
+  platform_info: () => ({ os: "macos", windowList: "needs-accessibility", hideNative: true, shortcuts: true, glass: true, liquidGlass: true, followCursor: true, reserveAnyMonitor: true }),
   "plugin:autostart|is_enabled": () => true,
   "plugin:app|version": () => "0.1.0",
   check_update: () => ({ version: "0.2.0", notes: null }),

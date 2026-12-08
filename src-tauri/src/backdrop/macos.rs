@@ -9,13 +9,17 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyClass;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{
-    NSAnimatablePropertyContainer, NSGlassEffectView, NSGlassEffectViewStyle, NSView, NSVisualEffectBlendingMode,
+    NSAnimatablePropertyContainer, NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua, NSGlassEffectView, NSGlassEffectViewStyle, NSView, NSVisualEffectBlendingMode,
     NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindowOrderingMode,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use tauri::WebviewWindow;
 
 use super::Rect;
+
+/// O Liquid Glass não expõe o raio do desfoque; abaixo de 1 o fundo nítido atravessa e a barra
+/// parece menos fosca. Os popovers ficam inteiros, para o texto não competir com o fundo.
+const LIQUID_BAR_ALPHA: f64 = 0.9;
 
 struct Backdrop {
     view: Retained<NSView>,
@@ -29,11 +33,18 @@ thread_local! {
     static BACKDROPS: RefCell<HashMap<String, Backdrop>> = RefCell::new(HashMap::new());
 }
 
-fn make_view(mtm: MainThreadMarker) -> Retained<NSView> {
-    // A classe só existe a partir do macOS 26; chamar `NSGlassEffectView::new` antes disso aborta.
-    if AnyClass::get(c"NSGlassEffectView").is_some() {
+/// A classe só existe a partir do macOS 26; chamar `NSGlassEffectView::new` antes disso aborta.
+pub fn liquid() -> bool {
+    AnyClass::get(c"NSGlassEffectView").is_some()
+}
+
+fn make_view(mtm: MainThreadMarker, key: &str) -> Retained<NSView> {
+    if liquid() {
         let glass = NSGlassEffectView::new(mtm);
-        glass.setStyle(NSGlassEffectViewStyle::Regular);
+        // No miolo de um painel grande o `Clear` quase não desfoca e o texto se perde no fundo.
+        glass.setStyle(if crate::dock_window::is_dock_bar(key) { NSGlassEffectViewStyle::Clear } else { NSGlassEffectViewStyle::Regular });
+        // A página é sempre escura; no modo claro do sistema o texto branco sumiria no vidro.
+        glass.setAppearance(NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua }).as_deref());
         return Retained::into_super(glass);
     }
     let effect = NSVisualEffectView::new(mtm);
@@ -89,16 +100,22 @@ fn update(window: &WebviewWindow, only: Option<String>, create: bool, change: im
         let Some(parent) = (unsafe { webview.superview() }) else { return };
         BACKDROPS.with_borrow_mut(|backdrops| {
             if let Some(key) = only.as_ref().filter(|key| create && !backdrops.contains_key(*key)) {
-                let view = make_view(mtm);
+                let view = make_view(mtm, key);
                 parent.addSubview_positioned_relativeTo(&view, NSWindowOrderingMode::Below, Some(webview));
                 backdrops.insert(key.clone(), Backdrop { view, rect: Rect::default(), radius: 0.0, hidden: super::starts_hidden(key) });
             }
             let targets = backdrops.iter_mut().filter(|(k, _)| only.as_ref().map_or(owner(k) == label, |key| *k == key));
-            for (_, b) in targets {
+            for (key, b) in targets {
                 let animate = change(b);
                 set_radius(&b.view, b.radius);
                 let target = frame(&parent, webview, b);
-                let alpha = if b.hidden || !super::active() { 0.0 } else { 1.0 };
+                let alpha = if b.hidden || !super::active() {
+                    0.0
+                } else if liquid() && crate::dock_window::is_dock_bar(key) {
+                    LIQUID_BAR_ALPHA
+                } else {
+                    1.0
+                };
                 if animate {
                     // O `animator` usa a duração padrão do AppKit (0,25 s), a mesma da transição do CSS.
                     let animator = b.view.animator();

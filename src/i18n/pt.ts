@@ -386,6 +386,11 @@ export const pt = {
     mutedApps: "Apps silenciados",
     muteApp: (app: string) => `Silenciar ${app}`,
     unmuteApp: (app: string) => `Reativar ${app}`,
+    appSettings: (app: string) => `Ajustes de notificação de ${app}`,
+    needsAccess: "Falta o Acesso Total ao Disco",
+    needsAccessWindows: "Sem acesso às notificações",
+    needsAccessSub: "O macOS guarda as notificações numa área protegida. Libere o Pier e abra o app de novo.",
+    needsAccessSubWindows: "Libere em Configurações do Windows > Privacidade e segurança > Notificações.",
   },
   popover: {
     unknown: "Painel desconhecido.",
@@ -638,7 +643,7 @@ export const pt = {
         summary: "Contagem ao vivo e todas as notificações em uma lista.",
         name: "Notificações",
         description:
-          "Mostra quantas notificações não foram lidas. Clicando abre a lista no estilo GNOME, com botões para dispensar, selecionar várias, silenciar apps e limpar tudo. Funciona com o dunst ou com o servidor de notificações nativo do desktop (GNOME, KDE, …) no Linux.",
+          "Mostra quantas notificações não foram lidas. Clicando abre a lista, com botões para dispensar, selecionar várias e limpar tudo. No Linux funciona com o dunst ou com o servidor nativo do desktop (GNOME, KDE, …) e permite silenciar apps. No Windows lê a Central de Notificações; silenciar só esconde o app no Pier. No macOS precisa do Acesso Total ao Disco; dispensar vale só no Pier e o silêncio fica nos Ajustes de cada app.",
       },
     },
     preview: "Pré-visualização",
@@ -850,6 +855,7 @@ export const pt = {
       automation: "Automação",
       location: "Localização",
       bluetooth: "Bluetooth",
+      "full-disk-access": "Acesso Total ao Disco",
     },
     why: {
       accessibility: "Listar, focar, minimizar e fechar as janelas dos apps.",
@@ -857,6 +863,7 @@ export const pt = {
       automation: "Ler e controlar o Spotify e o Música no widget de mídia. O sistema só responde com um deles aberto.",
       location: "Mostrar os nomes das redes Wi-Fi por perto.",
       bluetooth: "Mostrar os dispositivos pareados e conectados.",
+      "full-disk-access": "Listar as notificações do sistema no widget de notificações.",
     },
   },
   confirm: {

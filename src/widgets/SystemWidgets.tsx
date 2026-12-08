@@ -1,11 +1,11 @@
 import {
-  Bell,
-  BellOff,
   Bluetooth,
   BluetoothConnected,
   BluetoothOff,
   ChevronUp,
   Globe,
+  Moon,
+  MoonStar,
   Monitor,
   WifiHigh,
   WifiLow,
@@ -86,7 +86,7 @@ export function BluetoothWidget({ bluetooth }: { bluetooth: BluetoothState | nul
 export function DoNotDisturbWidget({ state }: { state: DoNotDisturbState | null }) {
   const t = useT().system;
   const on = !!state?.enabled;
-  const Icon = on ? BellOff : Bell;
+  const Icon = on ? MoonStar : Moon;
   const toggle = () => {
     const done = state && !state.available ? ipc.openShell("do-not-disturb") : setDoNotDisturb(!on);
     done.catch(console.error);

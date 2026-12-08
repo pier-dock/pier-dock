@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { BellOff, BellRing, Check, CheckCheck, ListChecks, Trash2, X } from "lucide-react";
+import { BellOff, BellRing, Check, CheckCheck, ListChecks, Lock, Settings2, Trash2, X } from "lucide-react";
 import { ipc, type CenterItem } from "../lib/ipc";
 import { useNotifications } from "../hooks/useNotifications";
 import { useIcon } from "../hooks/useIcon";
+import { labels, os } from "../lib/platform";
 import { ActionFooter } from "../ui/ActionFooter";
 import { useT, type Dict } from "../i18n";
 
@@ -39,6 +40,9 @@ function NotificationRow({
 }) {
   const t = useT().notifications;
   const toggleMute = () => ipc.notificationMute(item.app, !item.muted).catch(() => {});
+  // No Windows o ícone é o próprio app no AppsFolder: o clique o abre. O checkbox seleciona.
+  const target = item.icon.startsWith("shell:AppsFolder\\") ? item.icon : null;
+  const open = () => ipc.launchApp(target!).catch(onSelect);
 
   return (
     <li className={`notif-item ${selected ? "selected" : ""}`}>
@@ -51,7 +55,7 @@ function NotificationRow({
       >
         {selected && <Check size={12} strokeWidth={3} aria-hidden />}
       </button>
-      <button className="notif-item-main" onClick={onSelect} aria-pressed={selected}>
+      <button className="notif-item-main" onClick={target ? open : onSelect} aria-pressed={target ? undefined : selected}>
         <span className="notif-avatar" aria-hidden>
           <AppAvatar app={item.app} icon={item.icon} />
         </span>
@@ -65,14 +69,24 @@ function NotificationRow({
         </span>
       </button>
       <span className="notif-actions">
-        <button
-          className="icon-button"
-          onClick={toggleMute}
-          aria-label={item.muted ? t.unmuteApp(item.app) : t.muteApp(item.app)}
-          aria-pressed={item.muted}
-        >
-          {item.muted ? <BellRing size={14} /> : <BellOff size={14} />}
-        </button>
+        {os === "macos" ? (
+          <button
+            className="icon-button"
+            onClick={() => ipc.notificationAppSettings(item.appId).catch(() => {})}
+            aria-label={t.appSettings(item.app)}
+          >
+            <Settings2 size={14} />
+          </button>
+        ) : (
+          <button
+            className="icon-button"
+            onClick={toggleMute}
+            aria-label={item.muted ? t.unmuteApp(item.app) : t.muteApp(item.app)}
+            aria-pressed={item.muted}
+          >
+            {item.muted ? <BellRing size={14} /> : <BellOff size={14} />}
+          </button>
+        )}
         <button className="icon-button" onClick={() => ipc.notificationDismiss(item.id).catch(() => {})} aria-label={t.dismiss}>
           <X size={15} />
         </button>
@@ -172,7 +186,20 @@ export function NotificationsPanel() {
             ))}
           </div>
         )}
-        {rows.length === 0 ? (
+        {!center ? null : center.needsAccess ? (
+          <div className="popover-empty">
+            <span className="empty-icon">
+              <Lock size={22} strokeWidth={1.8} />
+            </span>
+            <span className="empty-title">{os === "windows" ? t.needsAccessWindows : t.needsAccess}</span>
+            <span className="empty-sub">{os === "windows" ? t.needsAccessSubWindows : t.needsAccessSub}</span>
+            {os === "macos" && (
+              <button className="btn notif-empty-action" onClick={() => ipc.permissionAction("full-disk-access").catch(() => {})}>
+                {labels().openSettings}
+              </button>
+            )}
+          </div>
+        ) : rows.length === 0 ? (
           <div className="popover-empty">
             <span className="empty-icon">
               <CheckCheck size={22} strokeWidth={1.8} />
@@ -198,7 +225,7 @@ export function NotificationsPanel() {
           context={t.selected(selected.size)}
           actions={[
             { label: t.dismissSelected, onClick: dismissSelected },
-            { label: t.muteApps, onClick: muteSelected },
+            ...(os === "macos" ? [] : [{ label: t.muteApps, onClick: muteSelected }]),
             { label: t.clearSelection, onClick: () => setSelected(new Set()) },
           ]}
         />

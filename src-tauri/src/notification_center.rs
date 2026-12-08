@@ -1,6 +1,11 @@
 //! Centro de notificações: lê o JSONL alimentado pelo dunst (regra
 //! `[push_to_pier]`, script `pier-notify-feed`), serve o histórico agrupado
 //! por app ao painel e gerencia o mudo por app via bloco gerenciado no dunstrc.
+//! No macOS a fonte é o banco do sistema (ver `macos`); no Windows, a Central de Notificações
+//! (ver `win32`).
+
+// No Windows as partes do dunst/D-Bus ficam sem uso.
+#![cfg_attr(windows, allow(dead_code))]
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -13,6 +18,13 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
+
+use crate::util::ErrStr;
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(windows)]
+mod win32;
 
 /// Linhas lidas do fim do log a cada consulta; grupos mostram até isso por app.
 const READ_LINES: usize = 500;
@@ -94,6 +106,9 @@ struct FeedRecord {
     id: i64,
     #[serde(default)]
     app: String,
+    /// Bundle id no macOS, AUMID no Windows; vazio no Linux.
+    #[serde(default)]
+    app_id: String,
     #[serde(default)]
     title: String,
     #[serde(default)]
@@ -122,6 +137,7 @@ fn record_source(rec: &FeedRecord) -> Source {
 pub struct CenterItem {
     pub id: i64,
     pub app: String,
+    pub app_id: String,
     pub title: String,
     pub body: String,
     pub icon: String,
@@ -146,6 +162,8 @@ pub struct CenterState {
     pub groups: Vec<AppGroup>,
     pub unread: usize,
     pub muted: Vec<String>,
+    /// O sistema não deixa ler: falta o Acesso Total ao Disco (macOS) ou o acesso foi negado (Windows).
+    pub needs_access: bool,
 }
 
 #[derive(Deserialize, Serialize, Default)]
@@ -233,6 +251,7 @@ fn group_records(
             .map(|r| CenterItem {
                 id: r.id,
                 app: r.app,
+                app_id: r.app_id,
                 title: r.title,
                 body: r.body,
                 icon: r.icon,
@@ -692,32 +711,74 @@ fn ensure_feed_hook() {
 }
 
 #[tauri::command]
-pub fn notification_center() -> Result<CenterState, String> {
+pub async fn notification_center() -> Result<CenterState, String> {
+    tauri::async_runtime::spawn_blocking(center_state).await.err_str()
+}
+
+#[cfg(target_os = "linux")]
+fn current_records() -> Option<Vec<FeedRecord>> {
     backend();
+    Some(read_records())
+}
+
+#[cfg(target_os = "macos")]
+fn current_records() -> Option<Vec<FeedRecord>> {
+    macos::records()
+}
+
+#[cfg(windows)]
+fn current_records() -> Option<Vec<FeedRecord>> {
+    win32::current()
+}
+
+fn center_state() -> CenterState {
+    let records = current_records();
+    let needs_access = records.is_none();
     let state = read_state();
     let dismissed: HashSet<i64> = state.dismissed.into_iter().collect();
-    let muted: HashSet<String> = state.muted.iter().cloned().collect();
-    let (groups, unread) = group_records(read_records(), &dismissed, &muted);
+    // O mudo do Pier não existe no macOS: quem silencia são os Ajustes do sistema.
+    let muted: HashSet<String> = if cfg!(target_os = "macos") {
+        HashSet::new()
+    } else {
+        state.muted.into_iter().collect()
+    };
+    let mut records = records.unwrap_or_default();
+    // No Windows silenciar só esconde no Pier: o app some da lista e da contagem.
+    if cfg!(windows) {
+        records.retain(|r| !muted.contains(&r.app));
+    }
+    let (groups, unread) = group_records(records, &dismissed, &muted);
     let mut muted_list: Vec<String> = muted.into_iter().collect();
     muted_list.sort();
-    Ok(CenterState {
+    CenterState {
         groups,
         unread,
         muted: muted_list,
-    })
+        needs_access,
+    }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notification_dismiss(id: i64) {
-    let source = source_of(id, &read_records());
-    mark_dismissed(&[id]);
-    close_native(id, source);
+    notification_dismiss_many(vec![id]);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notification_dismiss_many(ids: Vec<i64>) {
-    let records = read_records();
+    // No Windows dispensar tira da própria Central: não há o que guardar.
+    #[cfg(windows)]
+    return win32::dismiss(&ids);
+    #[cfg(not(windows))]
+    dismiss_recorded(ids)
+}
+
+#[cfg(not(windows))]
+fn dismiss_recorded(ids: Vec<i64>) {
     mark_dismissed(&ids);
+    if cfg!(target_os = "macos") {
+        return;
+    }
+    let records = read_records();
     for id in ids {
         close_native(id, source_of(id, &records));
     }
@@ -740,11 +801,23 @@ fn mark_dismissed(ids: &[i64]) {
     write_state(&state);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notification_clear() {
-    let records = read_records();
+    // Limpa o que a lista mostra: as dos apps silenciados continuam na Central do Windows.
+    #[cfg(windows)]
+    return win32::dismiss(&center_state().groups.iter().flat_map(|g| g.items.iter().map(|i| i.id)).collect::<Vec<_>>());
+    #[cfg(not(windows))]
+    clear_recorded()
+}
+
+#[cfg(not(windows))]
+fn clear_recorded() {
+    let records = current_records().unwrap_or_default();
     let ids: Vec<i64> = records.iter().map(|r| r.id).collect();
     mark_dismissed(&ids);
+    if cfg!(target_os = "macos") {
+        return;
+    }
     let mut dunst = false;
     for rec in &records {
         match record_source(rec) {
@@ -757,8 +830,12 @@ pub fn notification_clear() {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn notification_mute(app: String, muted: bool) -> Result<CenterState, String> {
+    if cfg!(target_os = "macos") {
+        return Err(crate::i18n::tr("silencie pelos Ajustes do sistema", "mute it in System Settings").into());
+    }
+    #[cfg(not(windows))]
     let source = backend();
     let _guard = STATE_LOCK
         .lock()
@@ -770,11 +847,14 @@ pub fn notification_mute(app: String, muted: bool) -> Result<CenterState, String
             state.muted.push(app.clone());
         }
         // O que já chegou desse app sai do centro junto com o banner.
+        // No Windows nada é dispensado: silenciar só esconde.
+        #[cfg(not(windows))]
         let current: Vec<i64> = read_records()
             .iter()
             .filter(|r| r.app == app)
             .map(|r| r.id)
             .collect();
+        #[cfg(not(windows))]
         for id in current {
             if !state.dismissed.contains(&id) {
                 state.dismissed.push(id);
@@ -784,6 +864,7 @@ pub fn notification_mute(app: String, muted: bool) -> Result<CenterState, String
         state.muted.retain(|a| a != &app);
     }
     write_state(&state);
+    #[cfg(not(windows))]
     if source == Source::Dunst {
         if let Some(path) = dunstrc_path() {
             if let Ok(text) = fs::read_to_string(&path) {
@@ -795,7 +876,20 @@ pub fn notification_mute(app: String, muted: bool) -> Result<CenterState, String
             }
         }
     }
-    notification_center()
+    Ok(center_state())
+}
+
+#[tauri::command]
+pub fn notification_app_settings(app_id: String) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return macos::open_app_settings(&app_id);
+    #[cfg(not(target_os = "macos"))]
+    Err(format!("sem ajustes por app neste sistema: {app_id}"))
+}
+
+#[cfg(target_os = "macos")]
+pub fn has_full_disk_access() -> bool {
+    macos::has_access()
 }
 
 #[cfg(test)]
@@ -806,6 +900,7 @@ mod tests {
         FeedRecord {
             id,
             app: app.to_string(),
+            app_id: String::new(),
             title: format!("t{id}"),
             body: String::new(),
             icon: String::new(),
