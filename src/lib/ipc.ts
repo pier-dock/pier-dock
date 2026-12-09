@@ -480,6 +480,7 @@ export interface PlatformInfo {
   followCursor: boolean;
   /** A área reservada acompanha a dock fora do monitor principal (falso com a extensão do GNOME antiga). */
   reserveAnyMonitor: boolean;
+  fullscreenPerMonitor: boolean;
 }
 
 export interface UpdateInfo {

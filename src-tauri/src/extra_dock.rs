@@ -1,8 +1,8 @@
 //! Janelas extras da dock: uma por monitor adicional selecionado pelo usuário.
 //! Cada janela extra carrega o mesmo frontend da dock principal, é posicionada no monitor
-//! escolhido e registra sua própria AppBar. O layout é herdado da janela principal. A visibilidade
-//! também no Linux; no macOS, cada janela decide a sua pelo hover do próprio monitor, e no Windows
-//! ela soma esse hover à visibilidade da principal.
+//! escolhido e registra sua própria AppBar. O layout é herdado da janela principal. Já a
+//! visibilidade: no Linux segue a da principal, no Windows soma a ela o hover da própria janela (nos
+//! dois, a tela cheia é a do monitor dela) e no macOS cada janela decide a sua pelo hover.
 //!
 //! `ENTRIES` nunca fica travado enquanto uma janela é mexida: fora da thread principal, consultar
 //! os monitores espera a resposta dela, e os comandos síncronos do frontend, que rodam nela, também
@@ -164,19 +164,6 @@ pub fn monitor_id_of(label: &str) -> Option<String> {
 #[tauri::command]
 pub fn extra_dock_monitor(window: tauri::WebviewWindow) -> Option<String> {
     monitor_id_of(window.label())
-}
-
-/// Notifica todas as janelas extras sobre uma mudança de visibilidade da dock principal.
-/// Chamado por `dock_window::set_visible`. Só no Linux, onde as extras não têm thread de ponteiro.
-#[cfg(target_os = "linux")]
-pub fn on_visibility_changed(app: &AppHandle, visible: bool) {
-    use tauri::Emitter;
-    for entry in entries() {
-        if let Some(window) = app.get_webview_window(&entry.label) {
-            let _ = window.emit_to(&entry.label, "dock-visibility", visible);
-            crate::backdrop::set_hidden(&window, !visible);
-        }
-    }
 }
 
 /// Re-aplica o layout em todas as janelas extras. Chamado quando posição, auto-hide ou tamanho

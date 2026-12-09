@@ -2,17 +2,45 @@
 //! DEs, por EWMH.
 
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter};
 
 use super::{mark_dirty, WindowInfo, WindowsSnapshot};
-use crate::dock_window::DOCK_LABEL;
+use crate::dock_window::{Band, DOCK_LABEL};
 use crate::platform::linux::{dbus, desktop_entry, gnome_shell, is_x11_session, x11};
 
 /// Última janela de outro processo que esteve em foco.
 static LAST_FOREGROUND: AtomicI64 = AtomicI64::new(0);
 /// Um app (não o desktop, a visão geral ou a própria dock) está em foco.
 static APP_FOCUSED: AtomicBool = AtomicBool::new(false);
+
+enum Fullscreen {
+    Monitors(Vec<Band>),
+    Everywhere(bool),
+    Stack(Vec<(Band, bool)>),
+}
+
+impl Fullscreen {
+    fn at(&self, (x, y): (i32, i32)) -> bool {
+        let contains = |b: &Band| x >= b.left && x < b.right && y >= b.top && y < b.bottom;
+        match self {
+            Self::Monitors(monitors) => monitors.iter().any(contains),
+            Self::Everywhere(fullscreen) => *fullscreen,
+            Self::Stack(windows) => windows.iter().find(|(b, _)| contains(b)).is_some_and(|&(_, fullscreen)| fullscreen),
+        }
+    }
+}
+
+static FULLSCREEN: Mutex<Fullscreen> = Mutex::new(Fullscreen::Everywhere(false));
+
+fn note_fullscreen(state: Fullscreen) {
+    *FULLSCREEN.lock().unwrap() = state;
+}
+
+pub fn fullscreen_at(point: (i32, i32)) -> bool {
+    FULLSCREEN.lock().unwrap().at(point)
+}
 
 pub fn start(app: AppHandle) {
     gnome_shell::watch(mark_dirty, mark_dirty, move |index| {
@@ -46,6 +74,10 @@ pub fn snapshot() -> WindowsSnapshot {
             Some(f) => note_focus(f.id as i64, f.pid as u32, !snap.overview),
             None => APP_FOCUSED.store(false, Ordering::SeqCst),
         }
+        note_fullscreen(match &snap.fullscreen_monitors {
+            Some(m) => Fullscreen::Monitors(m.iter().map(|r| Band::new(r.x, r.y, r.x + r.width, r.y + r.height)).collect()),
+            None => Fullscreen::Everywhere(!snap.overview && snap.focus.is_some_and(|f| f.fullscreen)),
+        });
         snap.windows
             .into_iter()
             .filter(|w| w.pid != own)
@@ -64,6 +96,7 @@ pub fn snapshot() -> WindowsSnapshot {
             Some(active) => note_focus(active as i64, x.pid(active), true),
             None => APP_FOCUSED.store(false, Ordering::SeqCst),
         }
+        note_fullscreen(Fullscreen::Stack(x.stacking()));
         x.windows()
             .into_iter()
             .filter(|w| w.pid != own as u32)
@@ -78,6 +111,7 @@ pub fn snapshot() -> WindowsSnapshot {
             })
             .collect()
     } else {
+        note_fullscreen(Fullscreen::Everywhere(false));
         Vec::new()
     };
     WindowsSnapshot { windows, foreground: LAST_FOREGROUND.load(Ordering::SeqCst) }
@@ -153,4 +187,27 @@ pub fn thumbnail(id: i64) -> Option<Vec<u8>> {
         return None;
     }
     super::png_thumbnail(x11_session()?.thumbnail(id as u32)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LEFT: Band = Band { left: 0, top: 0, right: 1920, bottom: 1080 };
+    const RIGHT: Band = Band { left: 1920, top: 0, right: 3840, bottom: 1080 };
+
+    #[test]
+    fn fullscreen_belongs_to_its_monitor() {
+        let state = Fullscreen::Monitors(vec![RIGHT]);
+        assert!(state.at((2880, 540)));
+        assert!(!state.at((960, 540)));
+    }
+
+    #[test]
+    fn only_the_top_window_at_the_point_counts() {
+        let state = Fullscreen::Stack(vec![(LEFT, false), (RIGHT, true), (LEFT, true)]);
+        assert!(!state.at((960, 540)));
+        assert!(state.at((2880, 540)));
+        assert!(!state.at((5000, 540)));
+    }
 }

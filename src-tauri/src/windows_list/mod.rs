@@ -20,6 +20,8 @@ mod backend;
 
 #[cfg(not(windows))]
 pub use backend::app_has_focus;
+#[cfg(target_os = "linux")]
+pub use backend::fullscreen_at;
 #[cfg(windows)]
 pub(crate) use backend::{last_foreground, process_path};
 

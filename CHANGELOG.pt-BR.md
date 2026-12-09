@@ -2,6 +2,13 @@
 
 O que mudou em cada versão do Pier. O app mostra estas notas uma vez depois de se atualizar, então escreva para quem usa. Antes de criar a tag de uma release, adicione uma seção `## <versão>` aqui e no `CHANGELOG.md`.
 
+## Unreleased
+
+### Correções
+- **Linux:** a dock agora some enquanto um app está em tela cheia, como um vídeo no navegador ou um jogo. Com a dock em todas as telas, só a daquele monitor some. No KDE com Wayland a dock continua por cima.
+
+> **GNOME:** para sumir só a dock do monitor do app em tela cheia, a extensão precisa ser atualizada. Em **Mostrar a dock em**, selecione **Atualizar a extensão**, depois encerre a sessão e entre de novo.
+
 ## 0.28.0
 
 ### Widget de notificações (Windows e macOS)

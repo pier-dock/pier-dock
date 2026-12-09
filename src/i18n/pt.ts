@@ -811,6 +811,7 @@ export const pt = {
     monitorFallback: "Enquanto ele estiver desconectado, a dock fica no monitor principal.",
     allMonitors: "Todas as telas",
     gnomeReserve: "Com esta versão da extensão do GNOME, a área que as janelas maximizadas não ocupam continua no monitor principal.",
+    gnomeFullscreen: "Com esta versão da extensão do GNOME, um app em tela cheia esconde a dock de todas as telas.",
     updateExtension: "Atualizar a extensão",
     extensionUpdated: "Extensão atualizada. Entre de novo na sessão para ela valer.",
     system: "Sistema",
