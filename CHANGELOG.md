@@ -2,6 +2,13 @@
 
 What changed in each version of Pier. The app shows these notes once after it updates, so write them for users. Add a `## <version>` section before tagging a release, in this file and in `CHANGELOG.pt-BR.md`.
 
+## Unreleased
+
+### Fixes
+- **Linux:** the dock now hides while an app is full screen, such as a video in the browser or a game. With the dock on all displays, only the one on that monitor hides. On KDE with Wayland the dock still stays on top.
+
+> **GNOME:** to hide only the dock on the full-screen app's monitor, the extension needs an update. In **Show the dock on**, select **Update the extension**, and then log out and log back in.
+
 ## 0.28.0
 
 ### Notifications widget (Windows and macOS)

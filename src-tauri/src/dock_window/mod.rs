@@ -46,9 +46,9 @@ static MOVING: AtomicBool = AtomicBool::new(true);
 /// Um app ocupa a tela inteira do monitor da dock; ela some até ele sair, mesmo com o mouse na borda.
 #[allow(dead_code)]
 static FULLSCREEN_ACTIVE: AtomicBool = AtomicBool::new(false);
-/// Como `VISIBLE`, mas sem a regra de tela cheia da dock principal: as docks extras do Windows
-/// seguem esta e aplicam a tela cheia do próprio monitor.
-#[cfg(windows)]
+/// Como `VISIBLE`, mas sem a regra de tela cheia da dock principal: as docks extras do Windows e
+/// do Linux seguem esta e aplicam a tela cheia do próprio monitor.
+#[cfg(any(windows, target_os = "linux"))]
 static BASE_VISIBLE: AtomicBool = AtomicBool::new(false);
 /// Até quando a dock fica à mostra depois de chegar num monitor, mesmo com o "ocultar
 /// automaticamente": sem isso, numa tela com um app em foco ela chegaria escondida e a troca
@@ -359,8 +359,8 @@ static LAYOUT: Mutex<Layout> = Mutex::new(Layout { reserved: 72.0, window_size: 
 static HITS: Mutex<Option<HashMap<String, HitRect>>> = Mutex::new(None);
 /// A área do Clawd, por janela: cada dock tem o seu, em coordenadas da própria janela.
 static PET: Mutex<Option<HashMap<String, HitRect>>> = Mutex::new(None);
-/// Visibilidade das janelas extras que decidem a própria pelo hover do seu monitor (macOS). As que
-/// não estão aqui seguem `VISIBLE`.
+/// Visibilidade das janelas extras que não são a da principal: pelo hover do próprio monitor
+/// (macOS) ou pela tela cheia dele (Linux). As que não estão aqui seguem `VISIBLE`.
 static EXTRA_VISIBLE: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
 
 fn layout() -> Layout {
@@ -404,28 +404,26 @@ fn want_visible_base(hovering: bool, app_focused: impl FnOnce() -> bool) -> bool
 }
 
 /// Atualiza a visibilidade e avisa o frontend, que anima a dock para dentro/fora da tela; o vidro
-/// nativo acompanha. No Linux as janelas extras são notificadas junto; no Windows e no macOS cada
-/// uma tem a própria thread de ponteiro, que decide a visibilidade dela.
+/// nativo acompanha. Cada janela extra tem a própria visibilidade, decidida pela thread de
+/// visibilidade (Linux) ou pela thread de ponteiro dela (Windows e macOS).
 #[allow(dead_code)]
 fn set_visible(window: &WebviewWindow, visible: bool) {
     use tauri::Emitter;
     if VISIBLE.swap(visible, Ordering::SeqCst) != visible {
         let _ = window.emit_to(window.label(), "dock-visibility", visible);
         crate::backdrop::set_hidden(window, !visible);
-        #[cfg(target_os = "linux")]
-        crate::extra_dock::on_visibility_changed(window.app_handle(), visible);
     }
 }
 
 /// Grava a visibilidade de uma janela extra. Retorna se ela mudou.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg_attr(windows, allow(dead_code))]
 fn store_extra_visible(label: &str, visible: bool) -> bool {
     let mut states = EXTRA_VISIBLE.lock().unwrap();
     states.get_or_insert_with(HashMap::new).insert(label.to_string(), visible) != Some(visible)
 }
 
 /// Como `set_visible`, para uma janela extra que decide a própria visibilidade.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg_attr(windows, allow(dead_code))]
 fn set_extra_visible(window: &WebviewWindow, visible: bool) {
     use tauri::Emitter;
     if store_extra_visible(window.label(), visible) {

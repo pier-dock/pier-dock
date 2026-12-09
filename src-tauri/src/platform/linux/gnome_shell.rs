@@ -29,6 +29,8 @@ const RESERVED_ANY_EDGE_VERSION: u32 = 3;
 /// principal, e em que o Pier lê o cursor pelo Shell (`Pointer`).
 const ANY_MONITOR_VERSION: u32 = 4;
 
+const FULLSCREEN_MONITORS_VERSION: u32 = 5;
+
 #[zbus::proxy(
     interface = "dev.pier.Shell",
     default_service = "dev.pier.Shell",
@@ -83,13 +85,24 @@ pub struct ShellFocus {
     pub fullscreen: bool,
 }
 
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct ShellRect {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
 #[derive(Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct ShellSnapshot {
     /// Ordem de uso mais recente primeiro.
     pub windows: Vec<ShellWindow>,
     pub focus: Option<ShellFocus>,
     /// A visão geral (Atividades) está aberta.
     pub overview: bool,
+    #[serde(default)]
+    pub fullscreen_monitors: Option<Vec<ShellRect>>,
 }
 
 #[derive(Clone, Copy)]
@@ -170,6 +183,10 @@ pub fn set_reserved(edge: &str, height: u32, at: (i32, i32)) {
 /// A extensão reserva a área em qualquer monitor? Sem ela, os struts do X11 já reservam.
 pub fn reserves_any_monitor() -> bool {
     shell().is_none_or(|s| s.version().unwrap_or(0) >= ANY_MONITOR_VERSION)
+}
+
+pub fn fullscreen_per_monitor() -> bool {
+    shell().is_none_or(|s| s.version().unwrap_or(0) >= FULLSCREEN_MONITORS_VERSION)
 }
 
 /// O cursor pelo Shell, que o enxerga em qualquer janela (no XWayland o cursor global só se move
@@ -298,6 +315,10 @@ mod tests {
         assert_eq!(snap.focus.unwrap().pid, 42);
         let empty: ShellSnapshot = serde_json::from_str(r#"{"windows":[],"focus":null,"overview":true}"#).unwrap();
         assert!(empty.focus.is_none() && empty.overview);
+        assert!(snap.fullscreen_monitors.is_none());
+        let full: ShellSnapshot =
+            serde_json::from_str(r#"{"windows":[],"focus":null,"overview":false,"fullscreenMonitors":[{"x":0,"y":0,"width":1920,"height":1080}]}"#).unwrap();
+        assert_eq!(full.fullscreen_monitors, Some(vec![ShellRect { x: 0, y: 0, width: 1920, height: 1080 }]));
     }
 
     #[test]
