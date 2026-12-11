@@ -5,6 +5,7 @@ What changed in each version of Pier. The app shows these notes once after it up
 ## Unreleased
 
 ### Fixes
+- **macOS:** the dock now hides while an app is full screen, such as a video in the browser or a game, and no longer comes back when the mouse touches the screen edge. With the dock on all displays, only the one on that monitor hides.
 - **Linux:** the dock now hides while an app is full screen, such as a video in the browser or a game. With the dock on all displays, only the one on that monitor hides. On KDE with Wayland the dock still stays on top.
 
 > **GNOME:** to hide only the dock on the full-screen app's monitor, the extension needs an update. In **Show the dock on**, select **Update the extension**, and then log out and log back in.
