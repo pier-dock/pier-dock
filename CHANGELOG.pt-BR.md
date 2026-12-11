@@ -5,6 +5,7 @@ O que mudou em cada versão do Pier. O app mostra estas notas uma vez depois de 
 ## Unreleased
 
 ### Correções
+- **macOS:** a dock agora some enquanto um app está em tela cheia, como um vídeo no navegador ou um jogo, e não volta mais quando o mouse encosta na borda da tela. Com a dock em todas as telas, só a daquele monitor some.
 - **Linux:** a dock agora some enquanto um app está em tela cheia, como um vídeo no navegador ou um jogo. Com a dock em todas as telas, só a daquele monitor some. No KDE com Wayland a dock continua por cima.
 
 > **GNOME:** para sumir só a dock do monitor do app em tela cheia, a extensão precisa ser atualizada. Em **Mostrar a dock em**, selecione **Atualizar a extensão**, depois encerre a sessão e entre de novo.

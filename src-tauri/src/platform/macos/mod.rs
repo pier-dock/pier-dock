@@ -3,6 +3,7 @@
 
 pub mod ax;
 pub mod events;
+pub mod fullscreen;
 pub mod pointer;
 pub mod workspace;
 
