@@ -2,7 +2,18 @@
 
 What changed in each version of Pier. The app shows these notes once after it updates, so write them for users. Add a `## <version>` section before tagging a release, in this file and in `CHANGELOG.pt-BR.md`.
 
-## Unreleased
+## 0.29.0
+
+### Git widget
+- **New widget:** the **Git** widget shows the current branch and how many files have changes, in amber when there are changes and in red on conflicts. Click it to see your repositories, pin one or open its folder.
+- **Repositories:** add one, or pick a project folder to add every repository inside it. With none pinned, the widget follows your latest AI session. Turn it on in **Settings > Widgets**.
+
+### Local ports widget
+- **New widget:** the **Local ports** widget lists the dev servers and other processes listening on a port above 1024. Open `localhost` in the browser or stop the process from the list: stopping asks for a second click, and **Force** only shows up if the process keeps running.
+
+### Pipeline widget
+- **New widget:** the **Pipeline** widget shows the status and duration of the last GitHub Actions run of your repository, on its current branch. Click it to see the recent runs and open their logs on GitHub.
+- **Setup:** it uses the same repositories as the Git widget and the GitHub account you connected to Pier.
 
 ### Fixes
 - **macOS:** the dock now hides while an app is full screen, such as a video in the browser or a game, and no longer comes back when the mouse touches the screen edge. With the dock on all displays, only the one on that monitor hides.
