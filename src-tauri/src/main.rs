@@ -8,6 +8,8 @@ mod backdrop;
 mod calendar;
 mod agent_sessions;
 mod config;
+mod dev_repo;
+mod git_status;
 mod dock_window;
 mod extra_dock;
 mod github;
@@ -22,9 +24,11 @@ mod notifications;
 mod notification_center;
 mod panels;
 mod permissions;
+mod pipeline;
 mod platform;
 mod pokemon;
 mod pomodoro;
+mod ports;
 mod power;
 mod report;
 mod system;
@@ -273,6 +277,14 @@ fn main() {
             usage::system_usage,
             usage::top_apps_usage,
             usage::quit_app_processes,
+            git_status::git_overview,
+            git_status::pick_dev_repos,
+            git_status::open_dev_repo,
+            ports::local_ports,
+            ports::open_local_port,
+            ports::stop_local_port,
+            pipeline::pipeline_status,
+            pipeline::open_pipeline_run,
             calendar::calendar_fetch,
             calendar::calendar_cached,
             calendar::calendar_set_url,

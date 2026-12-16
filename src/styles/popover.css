@@ -2175,3 +2175,122 @@ html[data-liquid="true"] :is(.popover, .dock-root:not([data-pos="left"], [data-p
   color: var(--text);
   background: var(--fill-active);
 }
+
+.git-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 10px;
+  border-radius: var(--radius-card);
+}
+
+.git-row.focused {
+  background: var(--fill-track);
+}
+
+.git-row-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.git-row .list-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.git-row .list-sub.git-danger {
+  color: #ff5f57;
+}
+
+.git-row .icon-button[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.ports-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 10px;
+  border-radius: var(--radius-card);
+}
+
+.ports-row:is(:hover, [data-hover]) {
+  background: var(--fill-track);
+}
+
+.ports-row-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ports-row-main .list-title {
+  font-variant-numeric: tabular-nums;
+}
+
+.ports-row-name {
+  margin-left: 6px;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.ports-row .list-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ports-row .list-sub.ports-error {
+  color: #ff5f57;
+}
+
+.ports-action {
+  flex-shrink: 0;
+}
+
+.pipeline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.pipeline-row:is(:hover, [data-hover], :focus-visible) {
+  background: var(--fill-track);
+}
+
+.pipeline-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pipeline-row-title,
+.pipeline-row .list-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pipeline-repo {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pipeline-error {
+  overflow-wrap: anywhere;
+}

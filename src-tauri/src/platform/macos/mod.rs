@@ -3,6 +3,7 @@
 
 pub mod ax;
 pub mod events;
+pub mod fullscreen;
 pub mod pointer;
 pub mod workspace;
 
@@ -10,7 +11,7 @@ use super::PlatformInfo;
 
 pub fn info() -> PlatformInfo {
     let window_list = if ax::is_trusted() { "ok" } else { "needs-accessibility" };
-    PlatformInfo { os: "macos", window_list, hide_native: true, shortcuts: true, glass: true, liquid_glass: crate::backdrop::liquid(), follow_cursor: true, reserve_any_monitor: true }
+    PlatformInfo { os: "macos", window_list, hide_native: true, shortcuts: true, glass: true, liquid_glass: crate::backdrop::liquid(), follow_cursor: true, reserve_any_monitor: true, fullscreen_per_monitor: true }
 }
 
 /// Roda um AppleScript e devolve o resultado (sem a quebra de linha final).

@@ -14,7 +14,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const VERSION = 4;
+const VERSION = 5;
 const APP_NAME = 'dev.pier.App';
 const BUS_NAME = 'dev.pier.Shell';
 const OBJECT_PATH = '/dev/pier/Shell';
@@ -278,6 +278,9 @@ class PierService {
             windows,
             focus: focus ? {id: focus.get_id(), pid: focus.get_pid(), fullscreen: focus.is_fullscreen()} : null,
             overview: Main.overview.visible,
+            fullscreenMonitors: Main.overview.visible ? [] : Main.layoutManager.monitors
+                .filter((_m, i) => global.display.get_monitor_in_fullscreen(i))
+                .map(m => ({x: m.x, y: m.y, width: m.width, height: m.height})),
         };
     }
 

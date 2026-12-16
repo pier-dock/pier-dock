@@ -7,7 +7,8 @@
 //! a magnificação enquanto o mouse está nela) ou, escondida, uma faixa de 2px na borda da tela. O
 //! hover vem do próprio WebView (`set_dock_hover`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::Ordering;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -15,14 +16,16 @@ use gtk::prelude::*;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::{
-    auto_hide, clickable_area_with, edge_name, hit_rect_for, is_dock_bar, layout, pet_rect_for, place_window, place_window_on, position, reveal_strip, set_visible,
-    want_visible, Placement, AUTO_HIDE_NEVER, HOVER_GRACE_MS, LEFT, RIGHT, TOP,
+    auto_hide, clickable_area_with, edge_name, hit_rect_for, is_dock_bar, layout, pet_rect_for, place_window, place_window_on, position, reveal_strip,
+    set_extra_visible, set_visible, visible_for, want_visible, want_visible_base, Band, Placement, AUTO_HIDE_NEVER, BASE_VISIBLE, DOCK_LABEL,
+    FULLSCREEN_ACTIVE, HOVER_GRACE_MS, LEFT, RIGHT, TOP,
 };
 use crate::platform::linux::{gnome_shell, x11};
 
 /// As docks com o mouse em cima, por rótulo: a folga de hover só vale na janela do cursor, mas
 /// qualquer uma delas revela todas.
 static HOVER: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+static CENTERS: Mutex<BTreeMap<String, (i32, i32)>> = Mutex::new(BTreeMap::new());
 
 pub fn init(window: &WebviewWindow) {
     prepare_window(window);
@@ -33,8 +36,8 @@ pub fn init(window: &WebviewWindow) {
     start_visibility_thread(window.clone());
 }
 
-/// Uma dock extra recebe a mesma preparação da principal. Só a visibilidade é decidida pela thread
-/// da principal, e só a principal reserva área de trabalho.
+/// Uma dock extra recebe a mesma preparação da principal. A visibilidade dela também é decidida
+/// pela thread da principal, e só a principal reserva área de trabalho.
 pub fn init_extra(window: &WebviewWindow, monitor_id: &str) {
     prepare_window(window);
     apply_layout_extra(window, monitor_id);
@@ -81,7 +84,7 @@ fn prepare_window(window: &WebviewWindow) {
 pub fn apply_layout(window: &WebviewWindow) {
     let Some(p) = place_window(window) else { return };
     let reserve = auto_hide() == AUTO_HIDE_NEVER;
-    let center = ((p.monitor.left + p.monitor.right) / 2, (p.monitor.top + p.monitor.bottom) / 2);
+    let center = note_center(window, p.monitor);
     gnome_shell::set_reserved(edge_name(), if reserve { layout().reserved.round() as u32 } else { 0 }, center);
     // Com a extensão, quem reserva é o Shell; struts num cliente XWayland nem sempre valem.
     let strut = if reserve && !gnome_shell::available() { Some(x11_edge()) } else { None };
@@ -91,7 +94,14 @@ pub fn apply_layout(window: &WebviewWindow) {
 /// Posiciona uma dock extra no monitor dela, sem reservar área de trabalho.
 pub fn apply_layout_extra(window: &WebviewWindow, monitor_id: &str) {
     let Some(p) = place_window_on(window, monitor_id) else { return };
+    note_center(window, p.monitor);
     apply_geometry(window, p, None);
+}
+
+fn note_center(window: &WebviewWindow, monitor: Band) -> (i32, i32) {
+    let center = ((monitor.left + monitor.right) / 2, (monitor.top + monitor.bottom) / 2);
+    CENTERS.lock().unwrap().insert(window.label().to_string(), center);
+    center
 }
 
 /// Faz a janela assumir a posição e o tamanho calculados e recorta a região que recebe o mouse.
@@ -142,7 +152,8 @@ fn update_input_region(window: &WebviewWindow) {
         let Some(gdk_window) = w.gtk_window().ok().and_then(|g| g.window()) else { return };
         let label = w.label();
         let size = (gdk_window.width() as f64, gdk_window.height() as f64);
-        let (x0, y0, x1, y1) = if super::dock_visible() {
+        let visible = visible_for(label);
+        let (x0, y0, x1, y1) = if visible {
             let headroom = if is_hovered(label) { layout().hover_headroom } else { 0.0 };
             clickable_area_with(hit_rect_for(label), size, headroom)
         } else {
@@ -150,7 +161,7 @@ fn update_input_region(window: &WebviewWindow) {
         };
         let rect = gtk::cairo::RectangleInt::new(x0 as i32, y0 as i32, ((x1 - x0) as i32).max(1), ((y1 - y0) as i32).max(1));
         let region = gtk::cairo::Region::create_rectangle(&rect);
-        if let Some(pet) = pet_rect_for(label).filter(|_| super::dock_visible()) {
+        if let Some(pet) = pet_rect_for(label).filter(|_| visible) {
             let pet = gtk::cairo::RectangleInt::new(pet.x as i32, pet.y as i32, pet.width as i32, pet.height as i32);
             let _ = region.union_rectangle(&pet);
         }
@@ -167,12 +178,32 @@ fn update_all_input_regions(app: &AppHandle) {
     }
 }
 
-/// Decide quando as docks aparecem ou somem (ocultar automaticamente) e mantém a região de input
-/// delas coerente com isso.
+fn fullscreen_for(label: &str) -> bool {
+    let center = CENTERS.lock().unwrap().get(label).copied();
+    center.is_some_and(crate::windows_list::fullscreen_at)
+}
+
+fn cover(window: &WebviewWindow, covered: bool) {
+    if covered {
+        let _ = window.hide();
+        set_hover(window.label(), false);
+        return;
+    }
+    let _ = window.show();
+    let _ = window.set_visible_on_all_workspaces(true);
+    match crate::extra_dock::monitor_id_of(window.label()) {
+        Some(monitor_id) => apply_layout_extra(window, &monitor_id),
+        None => apply_layout(window),
+    }
+}
+
+/// Decide quando as docks aparecem ou somem (ocultar automaticamente e tela cheia) e mantém a
+/// região de input delas coerente com isso.
 fn start_visibility_thread(window: WebviewWindow) {
     std::thread::spawn(move || {
         let mut hover_until = Instant::now();
-        let mut last = (super::dock_visible(), BTreeSet::new());
+        let mut covered_extras = BTreeSet::new();
+        let mut last = (Vec::new(), BTreeSet::new());
         loop {
             std::thread::sleep(Duration::from_millis(100));
             let now = Instant::now();
@@ -180,8 +211,34 @@ fn start_visibility_thread(window: WebviewWindow) {
             if !hovered.is_empty() {
                 hover_until = now + Duration::from_millis(HOVER_GRACE_MS);
             }
-            set_visible(&window, want_visible(now < hover_until, crate::windows_list::app_has_focus));
-            let state = (super::dock_visible(), hovered);
+            let hovering = now < hover_until;
+            let base = want_visible_base(hovering, crate::windows_list::app_has_focus);
+            BASE_VISIBLE.store(base, Ordering::SeqCst);
+
+            let fullscreen = fullscreen_for(DOCK_LABEL);
+            if fullscreen != FULLSCREEN_ACTIVE.swap(fullscreen, Ordering::SeqCst) {
+                cover(&window, fullscreen);
+            }
+            set_visible(&window, want_visible(hovering, crate::windows_list::app_has_focus));
+
+            let mut visibility = Vec::new();
+            for (label, dock) in window.app_handle().webview_windows() {
+                if !is_dock_bar(&label) {
+                    continue;
+                }
+                if label != DOCK_LABEL {
+                    let fullscreen = fullscreen_for(&label);
+                    let changed = if fullscreen { covered_extras.insert(label.clone()) } else { covered_extras.remove(&label) };
+                    if changed {
+                        cover(&dock, fullscreen);
+                    }
+                    set_extra_visible(&dock, BASE_VISIBLE.load(Ordering::SeqCst) && !fullscreen);
+                }
+                let visible = visible_for(&label);
+                visibility.push((label, visible));
+            }
+            visibility.sort();
+            let state = (visibility, hovered);
             if state != last {
                 last = state;
                 update_all_input_regions(window.app_handle());

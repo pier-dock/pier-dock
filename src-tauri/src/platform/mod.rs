@@ -28,6 +28,7 @@ pub struct PlatformInfo {
     /// A área reservada acompanha a dock fora do monitor principal? Falso só com a extensão do
     /// GNOME anterior à versão 4.
     pub reserve_any_monitor: bool,
+    pub fullscreen_per_monitor: bool,
 }
 
 #[tauri::command]
@@ -44,7 +45,7 @@ pub async fn platform_info(window: tauri::WebviewWindow) -> Result<PlatformInfo,
 
 #[cfg(windows)]
 fn info() -> PlatformInfo {
-    PlatformInfo { os: "windows", window_list: "ok", hide_native: true, shortcuts: true, glass: crate::backdrop::supported(), liquid_glass: false, follow_cursor: true, reserve_any_monitor: true }
+    PlatformInfo { os: "windows", window_list: "ok", hide_native: true, shortcuts: true, glass: crate::backdrop::supported(), liquid_glass: false, follow_cursor: true, reserve_any_monitor: true, fullscreen_per_monitor: true }
 }
 
 #[cfg(target_os = "linux")]

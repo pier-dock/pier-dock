@@ -181,6 +181,10 @@ pub struct AgentIntegration {
 
 static CACHE: Mutex<Vec<AgentSession>> = Mutex::new(Vec::new());
 
+pub fn recent_cwds() -> Vec<String> {
+    CACHE.lock().unwrap().iter().rev().map(|s| s.cwd.clone()).filter(|cwd| !cwd.is_empty()).collect()
+}
+
 fn read_dir_sessions(dir: &Path, forced_provider: Option<&str>) -> Vec<(PathBuf, RawStatus)> {
     let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
     entries

@@ -13,6 +13,8 @@ use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
+use crate::dock_window::Band;
+
 const XK_SUPER_L: Keysym = 0xffeb;
 
 x11rb::atom_manager! {
@@ -25,6 +27,9 @@ x11rb::atom_manager! {
         _NET_WM_STATE,
         _NET_WM_STATE_HIDDEN,
         _NET_WM_STATE_SKIP_TASKBAR,
+        _NET_WM_STATE_FULLSCREEN,
+        _NET_WM_DESKTOP,
+        _NET_CURRENT_DESKTOP,
         _NET_WM_WINDOW_TYPE,
         _NET_WM_WINDOW_TYPE_NORMAL,
         _NET_WM_WINDOW_TYPE_DIALOG,
@@ -134,6 +139,27 @@ impl X11 {
                 minimized: self.is_minimized(w),
             })
             .filter(|w| !w.title.is_empty())
+            .collect()
+    }
+
+    pub fn stacking(&self) -> Vec<(Band, bool)> {
+        let current = self.property32(self.root, self.atoms._NET_CURRENT_DESKTOP, AtomEnum::CARDINAL).first().copied();
+        let mut list = self.property32(self.root, self.atoms._NET_CLIENT_LIST_STACKING, AtomEnum::WINDOW);
+        list.reverse();
+        list.into_iter()
+            .filter_map(|w| {
+                let states = self.property32(w, self.atoms._NET_WM_STATE, AtomEnum::ATOM);
+                let desktop = self.property32(w, self.atoms._NET_WM_DESKTOP, AtomEnum::CARDINAL).first().copied();
+                let elsewhere = matches!((desktop, current), (Some(d), Some(c)) if d != c && d != u32::MAX);
+                if elsewhere || states.contains(&self.atoms._NET_WM_STATE_HIDDEN) || self.pid(w) == std::process::id() {
+                    return None;
+                }
+                let size = self.conn.get_geometry(w).ok()?.reply().ok()?;
+                let origin = self.conn.translate_coordinates(w, self.root, 0, 0).ok()?.reply().ok()?;
+                let (left, top) = (origin.dst_x as i32, origin.dst_y as i32);
+                let band = Band::new(left, top, left + size.width as i32, top + size.height as i32);
+                Some((band, states.contains(&self.atoms._NET_WM_STATE_FULLSCREEN)))
+            })
             .collect()
     }
 
@@ -412,7 +438,7 @@ pub fn watch(on_change: fn()) {
                 if e.window == x.root && e.atom == x.atoms._NET_CLIENT_LIST {
                     subscribe_clients(&x);
                 }
-                let relevant = [x.atoms._NET_CLIENT_LIST, x.atoms._NET_ACTIVE_WINDOW, x.atoms._NET_WM_NAME, x.atoms._NET_WM_STATE];
+                let relevant = [x.atoms._NET_CLIENT_LIST, x.atoms._NET_ACTIVE_WINDOW, x.atoms._NET_WM_NAME, x.atoms._NET_WM_STATE, x.atoms._NET_CURRENT_DESKTOP];
                 if relevant.contains(&e.atom) || e.atom == u32::from(AtomEnum::WM_NAME) {
                     on_change();
                 }

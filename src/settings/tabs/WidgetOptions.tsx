@@ -450,6 +450,55 @@ function AgentAlertSoundOptions({ config, update }: OptionsProps) {
   );
 }
 
+export function GitStatusOptions({ config, update }: OptionsProps) {
+  const [status, setStatus] = useState<string | null>(null);
+  const { git: t, common } = useT();
+
+  const add = async () => {
+    setStatus(null);
+    try {
+      const paths = await ipc.pickDevRepos();
+      if (paths.length) update((c) => ({ devRepos: [...new Set([...c.devRepos, ...paths])] }));
+    } catch (e) {
+      setStatus(common.error(String(e)));
+    }
+  };
+
+  return (
+    <>
+      <Row label={t.repositories} description={t.repositoriesHint}>
+        <button className="btn" onClick={add}>
+          {t.add}
+        </button>
+      </Row>
+      {(config.devRepos.length > 0 || status) && (
+        <div className="row row-stack">
+          {config.devRepos.map((path) => (
+            <div key={path} className="list-item static">
+              <span className="list-item-name git-repo-path" title={path}>
+                {path}
+              </span>
+              <button
+                className="icon-button"
+                aria-label={t.remove(path)}
+                title={t.remove(path)}
+                onClick={() => update((c) => ({ devRepos: c.devRepos.filter((p) => p !== path), devRepoPinned: c.devRepoPinned === path ? null : c.devRepoPinned }))}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          ))}
+          {status && (
+            <p className="field-hint" role="status">
+              {status}
+            </p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function CalendarOptions() {
   const data = useCalendar(true);
   const [editing, setEditing] = useState(false);

@@ -79,6 +79,7 @@ pub fn info() -> PlatformInfo {
         // No XWayland o cursor global só é atualizado sobre janelas X11; a extensão 4 o lê pelo Shell.
         follow_cursor: is_x11_session() || gnome_shell::pointer().is_some(),
         reserve_any_monitor: gnome_shell::reserves_any_monitor(),
+        fullscreen_per_monitor: gnome_shell::fullscreen_per_monitor(),
     }
 }
 

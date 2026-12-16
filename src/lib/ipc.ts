@@ -34,7 +34,10 @@ export type WidgetKind =
   | "ai-agents"
   | "market"
   | "notes"
-  | "pokemon";
+  | "pokemon"
+  | "git-status"
+  | "local-ports"
+  | "pipeline";
 
 export interface WidgetConfig {
   kind: WidgetKind;
@@ -133,6 +136,8 @@ export interface Config {
   /** De quantos em quantos minutos o widget de mercado relê as cotações. */
   marketPollMinutes: number;
   pomodoro: PomodoroConfig;
+  devRepos: string[];
+  devRepoPinned: string | null;
   language: LanguageSetting;
   /** Instala sozinho a atualização encontrada logo depois de abrir. */
   autoUpdate: boolean;
@@ -361,6 +366,49 @@ export interface SystemUsage {
   memHistory: number[];
 }
 
+export interface RepoStatus {
+  path: string;
+  name: string;
+  branch: string;
+  ahead: number;
+  behind: number;
+  files: number;
+  staged: number;
+  changed: number;
+  untracked: number;
+  conflicts: number;
+  error: string | null;
+}
+
+export interface GitOverview {
+  focused: string | null;
+  repos: RepoStatus[];
+}
+
+export interface LocalPort {
+  port: number;
+  pid: number | null;
+  name: string;
+}
+
+export interface PipelineRun {
+  id: number;
+  workflow: string;
+  title: string;
+  branch: string;
+  state: "running" | "success" | "failed" | "other";
+  startedAt: string;
+  updatedAt: string;
+  url: string;
+}
+
+export interface PipelineData {
+  status: "ok" | "no-repo" | "no-github" | "no-token" | "error";
+  repo: string;
+  runs: PipelineRun[];
+  error: string | null;
+}
+
 export interface AppUsage {
   name: string;
   cpu: number;
@@ -480,6 +528,7 @@ export interface PlatformInfo {
   followCursor: boolean;
   /** A área reservada acompanha a dock fora do monitor principal (falso com a extensão do GNOME antiga). */
   reserveAnyMonitor: boolean;
+  fullscreenPerMonitor: boolean;
 }
 
 export interface UpdateInfo {
@@ -679,6 +728,17 @@ export const ipc = {
   systemUsage: () => invoke<SystemUsage>("system_usage"),
   topApps: () => invoke<AppUsage[]>("top_apps_usage"),
   quitAppProcesses: (name: string) => invoke<number>("quit_app_processes", { name }),
+
+  gitOverview: () => invoke<GitOverview>("git_overview"),
+  pickDevRepos: () => invoke<string[]>("pick_dev_repos"),
+  openDevRepo: (path: string) => invoke<void>("open_dev_repo", { path }),
+
+  localPorts: () => invoke<LocalPort[]>("local_ports"),
+  openLocalPort: (port: number) => invoke<void>("open_local_port", { port }),
+  stopLocalPort: (port: number, pid: number, force: boolean) => invoke<boolean>("stop_local_port", { port, pid, force }),
+
+  pipelineStatus: () => invoke<PipelineData>("pipeline_status"),
+  openPipelineRun: (url: string) => invoke<void>("open_pipeline_run", { url }),
 
   calendarFetch: () => invoke<CalendarData>("calendar_fetch"),
   calendarCached: () => invoke<CalendarData | null>("calendar_cached"),

@@ -2,8 +2,9 @@
 //! com click-through fora da barra (thread que acompanha o cursor, como no Windows). O macOS não
 //! tem API pública para reservar área da tela, então a dock fica por cima das janelas.
 //!
-//! Sem `FullScreenAuxiliary` a janela não entra nos Spaces de apps em tela cheia: lá a dock some
-//! sozinha, como o Windows faz com a thread de tela cheia.
+//! Deixar `FullScreenAuxiliary` de fora não basta para ela ficar fora dos Spaces de apps em tela
+//! cheia (o app é `Accessory`), então a thread de ponteiro detecta a tela cheia do próprio monitor
+//! e some com a janela.
 
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
@@ -14,9 +15,11 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 
 use super::{
     at_dock_edge, clickable_area_with, hit_rect_for, layout, over_pet_for, place_window, place_window_on, set_extra_visible, set_visible,
-    store_extra_visible, visible_for, want_visible, Band, HOVER_GRACE_MS,
+    store_extra_visible, visible_for, want_visible_base, Band, HOVER_GRACE_MS,
 };
-use crate::platform::macos::pointer;
+use crate::platform::macos::{fullscreen, pointer};
+
+const FULLSCREEN_CHECK: Duration = Duration::from_millis(250);
 
 /// Altura da barra de menus de cada tela, em pixels físicos, pelo canto de cima à esquerda da
 /// tela. A dock no topo ficaria atrás dela (nem o macOS nem nós reservamos essa faixa).
@@ -63,11 +66,16 @@ fn refresh_insets(window: &WebviewWindow) {
     *TOP_INSETS.lock().unwrap() = insets;
 }
 
-fn set_collection_behavior(window: &WebviewWindow) {
+fn with_ns_window(window: &WebviewWindow, f: impl FnOnce(&NSWindow) + Send + 'static) {
     let w = window.clone();
     let _ = window.run_on_main_thread(move || {
         let Ok(ptr) = w.ns_window() else { return };
-        let ns_window = unsafe { &*(ptr as *const NSWindow) };
+        f(unsafe { &*(ptr as *const NSWindow) });
+    });
+}
+
+fn set_collection_behavior(window: &WebviewWindow) {
+    with_ns_window(window, |ns_window| {
         ns_window.setCollectionBehavior(
             NSWindowCollectionBehavior::CanJoinAllSpaces
                 | NSWindowCollectionBehavior::Stationary
@@ -115,6 +123,8 @@ fn start_pointer_thread(window: &WebviewWindow, update: impl Fn(&WebviewWindow, 
         let mut hover_until = Instant::now();
         let mut frame: Option<(PhysicalPosition<i32>, PhysicalSize<u32>, f64)> = None;
         let mut frame_read = Instant::now();
+        let mut covered = false;
+        let mut covered_checked = Instant::now();
         loop {
             std::thread::sleep(Duration::from_millis(if ignoring { 30 } else { 16 }));
             let Some(window) = app.get_webview_window(&label) else { return };
@@ -126,6 +136,19 @@ fn start_pointer_thread(window: &WebviewWindow, update: impl Fn(&WebviewWindow, 
                 frame_read = Instant::now();
             }
             let Some((pos, size, scale)) = frame else { continue };
+            if covered_checked.elapsed() >= FULLSCREEN_CHECK {
+                covered_checked = Instant::now();
+                let center = ((pos.x as f64 + size.width as f64 / 2.0) / scale, (pos.y as f64 + size.height as f64 / 2.0) / scale);
+                let now = fullscreen::active(center, |(x, y)| {
+                    let (x, y) = ((x * scale).round() as i32, (y * scale).round() as i32);
+                    top_inset(Band::new(x, y, x, y)) > 0
+                });
+                if now != covered {
+                    covered = now;
+                    // Transparente em vez de `hide`: o `show` do tao tomaria o foco do app em uso.
+                    with_ns_window(&window, move |ns_window| ns_window.setAlphaValue(if now { 0.0 } else { 1.0 }));
+                }
+            }
             let Some(cursor) = pointer::cursor_points() else { continue };
             let hit = hit_rect_for(&label);
             if hit.width <= 0.0 {
@@ -154,7 +177,7 @@ fn start_pointer_thread(window: &WebviewWindow, update: impl Fn(&WebviewWindow, 
             }
             // A dock fica à mostra com o próprio painel aberto, mesmo com o cursor fora dela.
             let app_focused = || crate::windows_list::app_has_focus() && !crate::panels::owns_open_panel(&label);
-            update(&window, want_visible(now < hover_until, app_focused));
+            update(&window, !covered && want_visible_base(now < hover_until, app_focused));
 
             if over_dock == ignoring {
                 ignoring = !over_dock;

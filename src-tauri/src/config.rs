@@ -186,6 +186,8 @@ pub struct Config {
     /// De quantos em quantos minutos as cotações do mercado são relidas.
     pub market_poll_minutes: u32,
     pub pomodoro: PomodoroConfig,
+    pub dev_repos: Vec<String>,
+    pub dev_repo_pinned: Option<String>,
     /// Idioma da interface: "system", "pt" ou "en".
     pub language: String,
     /// Instala sozinho a atualização encontrada logo depois de abrir.
@@ -285,6 +287,9 @@ impl Default for Config {
                 disabled("market", "wide"),
                 disabled("notes", "wide"),
                 disabled("notifications", "small"),
+                disabled("git-status", "wide"),
+                disabled("local-ports", "wide"),
+                disabled("pipeline", "wide"),
             ],
             material: "glass".into(),
             reduced_effects: false,
@@ -312,6 +317,8 @@ impl Default for Config {
             market_coins: Vec::new(),
             market_poll_minutes: 5,
             pomodoro: PomodoroConfig::default(),
+            dev_repos: Vec::new(),
+            dev_repo_pinned: None,
             language: "system".into(),
             auto_update: true,
             claude_pet_enabled: false,
@@ -459,6 +466,15 @@ fn normalize(mut config: Config) -> Config {
     }
     config.pokemon_pet_ids = seen;
     config.agent_alert_sound = crate::alert_sound::normalize(config.agent_alert_sound);
+
+    let mut repos: Vec<String> = Vec::new();
+    for path in config.dev_repos {
+        if !path.trim().is_empty() && !repos.contains(&path) {
+            repos.push(path);
+        }
+    }
+    config.dev_repo_pinned = config.dev_repo_pinned.filter(|pinned| repos.contains(pinned));
+    config.dev_repos = repos;
 
     normalize_profiles(config)
 }
@@ -979,6 +995,15 @@ mod tests {
         assert_eq!(sound(r#"{"agentAlertSound":"off"}"#), "off");
         assert_ne!(sound(r#"{"agentAlertSound":"not-a-sound"}"#), "off");
         assert_ne!(sound(r#"{"agentAlertSound":"not-a-sound"}"#), "not-a-sound");
+    }
+
+    #[test]
+    fn dev_repos_are_deduped_and_a_stale_pin_is_dropped() {
+        let config = normalize(serde_json::from_str(r#"{"devRepos":["/a","","/b","/a"],"devRepoPinned":"/gone"}"#).unwrap());
+        assert_eq!(config.dev_repos, vec!["/a", "/b"]);
+        assert_eq!(config.dev_repo_pinned, None);
+        let config = normalize(serde_json::from_str(r#"{"devRepos":["/a","/b"],"devRepoPinned":"/b"}"#).unwrap());
+        assert_eq!(config.dev_repo_pinned.as_deref(), Some("/b"));
     }
 
     #[test]
