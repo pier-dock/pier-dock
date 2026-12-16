@@ -24,6 +24,7 @@ export const PANEL_SIZES: Record<string, [number, number]> = {
   battery: [340, 280],
   "keyboard-layout": [320, 300],
   notifications: [400, 560],
+  "git-status": [360, 380],
 };
 
 /** Tamanho do painel de um grupo; a altura cresce com a lista de widgets. */

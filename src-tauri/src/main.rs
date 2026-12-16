@@ -8,6 +8,8 @@ mod backdrop;
 mod calendar;
 mod agent_sessions;
 mod config;
+mod dev_repo;
+mod git_status;
 mod dock_window;
 mod extra_dock;
 mod github;
@@ -273,6 +275,9 @@ fn main() {
             usage::system_usage,
             usage::top_apps_usage,
             usage::quit_app_processes,
+            git_status::git_overview,
+            git_status::pick_dev_repo,
+            git_status::open_dev_repo,
             calendar::calendar_fetch,
             calendar::calendar_cached,
             calendar::calendar_set_url,

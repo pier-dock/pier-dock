@@ -25,6 +25,7 @@ const SystemUsage = lazyNamed(() => import("./SystemUsage"), "SystemUsage");
 const Weather = lazyNamed(() => import("./Weather"), "Weather");
 const WifiPanel = lazyNamed(() => import("./Wifi"), "WifiPanel");
 const WidgetGroupPanel = lazyNamed(() => import("./WidgetGroupPanel"), "WidgetGroupPanel");
+const GitStatusPanel = lazyNamed(() => import("./GitStatus"), "GitStatusPanel");
 const NotificationsPanel = lazyNamed(() => import("./Notifications"), "NotificationsPanel");
 
 function Content({ kind }: { kind: string }) {
@@ -70,6 +71,8 @@ function Content({ kind }: { kind: string }) {
       return <Launcher />;
     case "volume":
       return <SoundPanel />;
+    case "git-status":
+      return <GitStatusPanel />;
     case "network":
       return <WifiPanel />;
     default:

@@ -2175,3 +2175,36 @@ html[data-liquid="true"] :is(.popover, .dock-root:not([data-pos="left"], [data-p
   color: var(--text);
   background: var(--fill-active);
 }
+
+.git-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 10px;
+  border-radius: var(--radius-card);
+}
+
+.git-row.focused {
+  background: var(--fill-track);
+}
+
+.git-row-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.git-row .list-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.git-row .list-sub.git-danger {
+  color: #ff5f57;
+}
+
+.git-row .icon-button[aria-pressed="true"] {
+  color: var(--accent);
+}
