@@ -35,7 +35,8 @@ export type WidgetKind =
   | "market"
   | "notes"
   | "pokemon"
-  | "git-status";
+  | "git-status"
+  | "local-ports";
 
 export interface WidgetConfig {
   kind: WidgetKind;
@@ -383,6 +384,12 @@ export interface GitOverview {
   repos: RepoStatus[];
 }
 
+export interface LocalPort {
+  port: number;
+  pid: number | null;
+  name: string;
+}
+
 export interface AppUsage {
   name: string;
   cpu: number;
@@ -706,6 +713,10 @@ export const ipc = {
   gitOverview: () => invoke<GitOverview>("git_overview"),
   pickDevRepo: () => invoke<string | null>("pick_dev_repo"),
   openDevRepo: (path: string) => invoke<void>("open_dev_repo", { path }),
+
+  localPorts: () => invoke<LocalPort[]>("local_ports"),
+  openLocalPort: (port: number) => invoke<void>("open_local_port", { port }),
+  stopLocalPort: (port: number, pid: number, force: boolean) => invoke<boolean>("stop_local_port", { port, pid, force }),
 
   calendarFetch: () => invoke<CalendarData>("calendar_fetch"),
   calendarCached: () => invoke<CalendarData | null>("calendar_cached"),

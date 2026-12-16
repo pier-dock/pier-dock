@@ -26,6 +26,7 @@ const Weather = lazyNamed(() => import("./Weather"), "Weather");
 const WifiPanel = lazyNamed(() => import("./Wifi"), "WifiPanel");
 const WidgetGroupPanel = lazyNamed(() => import("./WidgetGroupPanel"), "WidgetGroupPanel");
 const GitStatusPanel = lazyNamed(() => import("./GitStatus"), "GitStatusPanel");
+const LocalPortsPanel = lazyNamed(() => import("./LocalPorts"), "LocalPortsPanel");
 const NotificationsPanel = lazyNamed(() => import("./Notifications"), "NotificationsPanel");
 
 function Content({ kind }: { kind: string }) {
@@ -73,6 +74,8 @@ function Content({ kind }: { kind: string }) {
       return <SoundPanel />;
     case "git-status":
       return <GitStatusPanel />;
+    case "local-ports":
+      return <LocalPortsPanel />;
     case "network":
       return <WifiPanel />;
     default:

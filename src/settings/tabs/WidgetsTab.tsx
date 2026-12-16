@@ -54,6 +54,7 @@ const WIDGETS: Record<WidgetKind, { group: Group; tint: [string, string] }> = {
   pokemon: { group: "fun", tint: ["#3A3A12", "#1E2A4A"] },
   notifications: { group: "system", tint: ["#3A1E2A", "#20242C"] },
   "git-status": { group: "productivity", tint: ["#4A2418", "#20242C"] },
+  "local-ports": { group: "productivity", tint: ["#123A3A", "#20242C"] },
 };
 
 const isWidget = (key: string) => key.startsWith("widget:");

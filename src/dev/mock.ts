@@ -78,6 +78,7 @@ const config: Config = {
     { kind: "notifications", enabled: params.has("new"), size: params.has("notif-wide") ? "wide" : "small" },
     { kind: "show-desktop", enabled: params.has("new"), size: "small" },
     { kind: "git-status", enabled: params.has("dev"), size: "wide" },
+    { kind: "local-ports", enabled: params.has("dev"), size: "wide" },
     { kind: "do-not-disturb", enabled: params.has("new"), size: "small" },
     { kind: "keyboard-layout", enabled: params.has("new"), size: "small" },
     { kind: "pokemon", enabled: false, size: "small" },
@@ -621,6 +622,13 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     })),
   }),
   open_dev_repo: () => null,
+  local_ports: () => [
+    { port: 3000, pid: 4812, name: "node" },
+    { port: 5173, pid: 5120, name: "node" },
+    { port: 5432, pid: null, name: "" },
+  ],
+  open_local_port: () => null,
+  stop_local_port: () => true,
   system_usage: () => usage,
   top_apps_usage: () => [
     { name: "Brave Browser", cpu: 18 },
