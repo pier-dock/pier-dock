@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, LayoutGrid, Minus, Plus, Search, Trash2 } from "lucide-react";
 import { ipc, type AppEntry, type Config } from "../../lib/ipc";
 import { keys, labels } from "../../lib/platform";
-import { useIcon } from "../../hooks/useIcon";
+import { useAppIcon } from "../../hooks/useIcon";
 import { iconKeyForEntry } from "../../dock/apps";
 import { appKey, isDivider, LAUNCHER_KEY, moveAmong, removeItem, resolveOrder, START_KEY } from "../../dock/order";
 import { Card, Row, SectionLabel } from "../../ui/Card";
@@ -11,7 +11,7 @@ import type { TabProps } from "../shared";
 import { useT } from "../../i18n";
 
 function AppIconImg({ entry, size }: { entry: AppEntry; size: number }) {
-  const src = useIcon(iconKeyForEntry(entry), size <= 40);
+  const src = useAppIcon(entry, iconKeyForEntry(entry), size <= 40);
   const style = { width: size, height: size };
   return src ? <img className="row-icon" style={style} src={src} alt="" /> : <span className="row-icon placeholder" style={style} />;
 }

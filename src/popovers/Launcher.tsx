@@ -4,7 +4,7 @@ import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Search } from "lucide-react";
 import { ipc, type AppEntry } from "../lib/ipc";
 import { iconKeyForEntry } from "../dock/apps";
-import { useIcon } from "../hooks/useIcon";
+import { useAppIcon } from "../hooks/useIcon";
 import { useConfig } from "../store/config";
 import { useT } from "../i18n";
 import { keys, os } from "../lib/platform";
@@ -17,7 +17,7 @@ import { filterApps, matchesQuery } from "./launcherSearch";
 const COLUMNS = 6;
 
 function AppIcon({ app, large = false }: { app: AppEntry; large?: boolean }) {
-  const src = useIcon(iconKeyForEntry(app), true);
+  const src = useAppIcon(app, iconKeyForEntry(app), true);
   const className = `launcher-icon${large ? " lg" : ""}`;
   return src ? <img className={className} src={src} alt="" /> : <span className={`${className} fallback`}>{app.name[0]}</span>;
 }

@@ -2,14 +2,14 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, 
 import { LayoutGrid, Search } from "lucide-react";
 import type { AppEntry, Config, WidgetConfig } from "../lib/ipc";
 import { widgetSupported } from "../lib/platform";
-import { useIcon } from "../hooks/useIcon";
+import { useAppIcon } from "../hooks/useIcon";
 import { iconKeyForEntry } from "./apps";
 import { activeGroups, appKey, groupKey, isDivider, LAUNCHER_KEY, resolveOrder, START_KEY, widgetKey } from "./order";
 import { profileView } from "./profiles";
 import { WidgetGroupSlot } from "./WidgetGroupSlot";
 
 function PeekApp({ entry }: { entry: AppEntry }) {
-  const src = useIcon(iconKeyForEntry(entry));
+  const src = useAppIcon(entry, iconKeyForEntry(entry));
   return <span className="dock-profile-peek-app">{src ? <img src={src} alt="" /> : <span className="placeholder" />}</span>;
 }
 

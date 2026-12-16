@@ -97,6 +97,7 @@ export interface Config {
   pinnedApps: AppEntry[];
   widgets: WidgetConfig[];
   material: "glass" | "solid";
+  iconPack: "system" | "pier";
   /** Disable native blur and decorative dock/icon shadows without changing the chosen material. */
   reducedEffects: boolean;
   /** Opacidade da tinta sobre o vidro da dock (0 a 1). */
@@ -522,6 +523,8 @@ export interface PlatformInfo {
   shortcuts: boolean;
   /** O sistema desenha o vidro; sem ele o material é sempre sólido. */
   glass: boolean;
+  /** A extensão do GNOME carregada é antiga e não desenha o vidro. */
+  glassNeedsExtension: boolean;
   /** O vidro é o Liquid Glass do macOS 26. */
   liquidGlass: boolean;
   /** Dá para ler o cursor em qualquer monitor (a dock pode seguir o cursor). */

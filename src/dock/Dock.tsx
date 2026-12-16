@@ -20,6 +20,7 @@ import { buildDockApps, type DockApp } from "./apps";
 import { stableOpenApps } from "./runningOrder";
 import { PREVIEW_GAP, barRect, dockMetrics, isVertical, previewSpace } from "./layout";
 import { useFitIcon } from "./useFitIcon";
+import { MIN_FIT_ICON } from "./fit";
 import { WindowPreview } from "./WindowPreview";
 import { AgentPet } from "./AgentPet";
 import { PokemonPet } from "./PokemonPet";
@@ -255,8 +256,16 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     // deslocar a área clicável.
     const sender = latestSender(ipc.setHitRect, sameHitRect, console.error);
     let frame: number | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const report = () => {
-      frame = null;
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+        frame = null;
+      }
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
       const rect = barRect(position, full, metrics.margin, { width: bar.offsetWidth, height: bar.offsetHeight }, {
         width: window.innerWidth,
         height: window.innerHeight,
@@ -265,7 +274,11 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
       sender.submit({ x: rect.x, y: rect.y, width: rect.width, height: rect.height, radius });
     };
     const schedule = () => {
-      if (frame === null) frame = requestAnimationFrame(report);
+      if (frame !== null || timer !== null) return;
+      frame = requestAnimationFrame(report);
+      // No Wayland (layer surface sem foco de teclado) o relógio de frames pode nunca disparar
+      // com a janela parada; o relatório não pode depender só dele.
+      timer = setTimeout(report, 100);
     };
     const observer = new ResizeObserver(schedule);
     observer.observe(bar);
@@ -279,6 +292,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
       material.disconnect();
       window.removeEventListener("resize", schedule);
       if (frame !== null) cancelAnimationFrame(frame);
+      if (timer !== null) clearTimeout(timer);
       sender.dispose();
     };
   }, [position, full, metrics.margin]);
@@ -573,6 +587,60 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     return null;
   };
 
+  // Numa barra em pé, conteúdo maior que a tela quebra em colunas em vez de sair pelas duas
+  // pontas. A largura precisa ser explícita: `max-content` não conta as colunas que o wrap cria.
+  const [dockColumns, setDockColumns] = useState(1);
+  useEffect(() => {
+    if (!vertical || full) {
+      setDockColumns(1);
+      return;
+    }
+    const measure = () => {
+      const bar = barRef.current;
+      if (!bar) return;
+      const style = getComputedStyle(bar);
+      const gap = parseFloat(style.rowGap) || 0;
+      const edges = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0)
+        + (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+      let total = edges;
+      let minTotal = edges;
+      let count = 0;
+      for (const child of Array.from(bar.children) as HTMLElement[]) {
+        if (child.classList.contains("tooltip") || child.offsetParent === null) continue;
+        const margin = parseFloat(getComputedStyle(child).marginTop) || 0;
+        total += child.offsetHeight + margin;
+        const slot = child.querySelector<HTMLElement>(".magnify");
+        minTotal += (slot ? child.offsetHeight - slot.offsetHeight + MIN_FIT_ICON : child.offsetHeight) + margin;
+        count++;
+      }
+      total += gap * Math.max(0, count - 1);
+      minTotal += gap * Math.max(0, count - 1);
+      const viewport = bar.parentElement?.clientHeight || window.innerHeight;
+      const capacity = Math.max(1, viewport - 2 * metrics.margin);
+      // Primeiro os ícones encolhem até o tamanho mínimo; só quando nem assim a coluna cabe na
+      // tela é que a barra quebra em colunas. As duas medidas somam os itens, então não mudam com
+      // o wrap e não há vai-e-vem entre encolher e quebrar.
+      const columns = total > viewport && minTotal > viewport
+        ? Math.ceil(total / capacity)
+        : 1;
+      setDockColumns(columns);
+    };
+    measure();
+    const bar = barRef.current;
+    const observer = bar ? new ResizeObserver(measure) : null;
+    if (bar) {
+      observer?.observe(bar);
+      // Os ícones animam de tamanho sem mudar a altura da barra quando ela já está em colunas.
+      for (const child of Array.from(bar.children))
+        observer?.observe(child);
+    }
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [vertical, full, position, order, apps, config.widgets, config.iconSize, config.dockHeight, metrics.barThickness, metrics.margin, fit.icon]);
+
   // Clicar em qualquer outro lugar da dock fecha o painel aberto; o próprio tile alterna o dele.
   const onPointerDown = (e: React.PointerEvent) => {
     if (!(e.target as Element).closest("[data-widget]")) ipc.closePanel();
@@ -589,7 +657,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   };
   if (vertical) {
     barStyle[position === "left" ? "left" : "right"] = full ? 0 : metrics.margin;
-    barStyle.width = metrics.barThickness;
+    barStyle.width = metrics.barThickness * dockColumns;
     barStyle.padding = `${metrics.padding}px 0`;
   } else {
     barStyle[position === "top" ? "top" : "bottom"] = full ? 0 : metrics.margin;
@@ -610,7 +678,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     >
       <div
         ref={barRef}
-        className={`dock-bar ${full ? "dock-full" : ""} ${visible ? "" : "dock-hidden"}`}
+        className={`dock-bar ${full ? "dock-full" : ""} ${dockColumns > 1 ? "dock-wrapped" : ""} ${visible ? "" : "dock-hidden"}`}
         data-glass
         style={barStyle}
         onMouseMove={(e) => mouse.set(vertical ? e.clientY : e.clientX)}

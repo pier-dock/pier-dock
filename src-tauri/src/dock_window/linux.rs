@@ -17,20 +17,49 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::{
     auto_hide, clickable_area_with, edge_name, hit_rect_for, is_dock_bar, layout, pet_rect_for, place_window, place_window_on, position, reveal_strip,
-    set_extra_visible, set_visible, visible_for, want_visible, want_visible_base, Band, Placement, AUTO_HIDE_NEVER, BASE_VISIBLE, DOCK_LABEL,
+    set_extra_visible, set_visible, visible_for, want_visible, want_visible_base, Band, Placement, AUTO_HIDE_NEVER, BASE_VISIBLE, BOTTOM, DOCK_LABEL,
     FULLSCREEN_ACTIVE, HOVER_GRACE_MS, LEFT, RIGHT, TOP,
 };
-use crate::platform::linux::{gnome_shell, x11};
+use crate::platform::linux::{gnome_shell, layer_shell, x11};
 
 /// As docks com o mouse em cima, por rótulo: a folga de hover só vale na janela do cursor, mas
 /// qualquer uma delas revela todas.
 static HOVER: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 static CENTERS: Mutex<BTreeMap<String, (i32, i32)>> = Mutex::new(BTreeMap::new());
 
+/// Wayland nativo: âncoras, margens e zona exclusiva do layer-shell no lugar da posição e do
+/// strut X11. A geometria vem do mesmo `Placement`: cada margem é a distância da janela à
+/// borda correspondente do monitor (o compositor usa a da âncora e a do eixo livre).
+fn apply_layer(label: &str, window: &gtk::ApplicationWindow, p: &Placement, scale: i32) {
+    let zone = if auto_hide() == AUTO_HIDE_NEVER {
+        match position() {
+            TOP | BOTTOM => p.band.height(),
+            _ => p.band.width(),
+        }
+    } else {
+        0
+    };
+    layer_shell::apply_dock(label, window, position(), p, zone, scale);
+    // Por último: o script do KWin reposiciona a janela (as âncoras acima recentralizam no KWin).
+    crate::windows_list::kwin_place_update(p.x, p.y, p.width, p.height);
+}
+
+fn activate_wayland(window: &WebviewWindow) {
+    if crate::platform::linux::is_native_wayland() {
+        let w = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            if let Ok(gw) = w.gtk_window() {
+                gw.activate();
+            }
+        });
+    }
+}
+
 pub fn init(window: &WebviewWindow) {
     prepare_window(window);
     apply_layout(window);
     let _ = window.show();
+    activate_wayland(window);
     let _ = window.set_visible_on_all_workspaces(true);
     update_input_region(window);
     start_visibility_thread(window.clone());
@@ -42,6 +71,7 @@ pub fn init_extra(window: &WebviewWindow, monitor_id: &str) {
     prepare_window(window);
     apply_layout_extra(window, monitor_id);
     let _ = window.show();
+    activate_wayland(window);
     let _ = window.set_visible_on_all_workspaces(true);
 }
 
@@ -51,14 +81,24 @@ fn prepare_window(window: &WebviewWindow) {
     let label = window.label().to_string();
     let _ = window.run_on_main_thread(move || {
         let Ok(gtk_window) = w.gtk_window() else { return };
-        gtk_window.set_type_hint(gtk::gdk::WindowTypeHint::Dock);
+        if crate::platform::linux::is_native_wayland() {
+            layer_shell::init_dock(&gtk_window, position());
+        } else {
+            gtk_window.set_type_hint(gtk::gdk::WindowTypeHint::Dock);
+        }
         // Hover pelo GTK, independente do WebView: entrar na faixa de 2px da dock escondida
         // nem sempre gera um mouseenter na página. Sair para um filho (o próprio WebView) chega
         // como `Inferior` e não conta.
         gtk_window.add_events(gtk::gdk::EventMask::ENTER_NOTIFY_MASK | gtk::gdk::EventMask::LEAVE_NOTIFY_MASK);
         let enter_label = label.clone();
+        let enter_window = gtk_window.clone();
         gtk_window.connect_enter_notify_event(move |_, _| {
             set_hover(&enter_label, true);
+            if crate::platform::linux::is_native_wayland() {
+                // Com o cursor aqui, pedir o foco: sem ele o relógio de frames do webview não
+                // roda e rAF/animações (amplificação, molas) ficam congelados.
+                layer_shell::focus_window(&enter_window);
+            }
             gtk::glib::Propagation::Proceed
         });
         gtk_window.connect_leave_notify_event(move |_, event| {
@@ -106,6 +146,14 @@ fn note_center(window: &WebviewWindow, monitor: Band) -> (i32, i32) {
 
 /// Faz a janela assumir a posição e o tamanho calculados e recorta a região que recebe o mouse.
 fn apply_geometry(window: &WebviewWindow, p: Placement, strut: Option<x11::Edge>) {
+    if crate::platform::linux::is_native_wayland() {
+        // No Wayland o tao não emite Resized para layer surface, então o autoresize do webview
+        // nunca roda e ele fica com o tamanho inicial errado; forçar os bounds a cada layout.
+        let _ = window.as_ref().set_bounds(tauri::Rect {
+            position: tauri::Position::Physical(tauri::PhysicalPosition::new(0, 0)),
+            size: tauri::Size::Physical(tauri::PhysicalSize::new(p.width, p.height)),
+        });
+    }
     let band = [p.band.left, p.band.top, p.band.right, p.band.bottom];
     let w = window.clone();
     let _ = window.run_on_main_thread(move || {
@@ -114,12 +162,18 @@ fn apply_geometry(window: &WebviewWindow, p: Placement, strut: Option<x11::Edge>
         // que a dock, e ela sobra para baixo da tela. (O tao reaplica o `resizable: false` da
         // config no primeiro configure, por isso isto roda a cada layout.)
         gtk_window.set_resizable(true);
+        let scale = gtk_window.scale_factor().max(1) as u32;
+        if crate::platform::linux::is_native_wayland() {
+            // Sem decoração: no Wayland a sombra CSD come ~90px da alocação e encolhe o webview.
+            gtk_window.set_decorated(false);
+            apply_layer(w.label(), &gtk_window, &p, scale as i32);
+            return;
+        }
         // Redimensionável e sem decoração, o tao transforma os 5px da borda em alças de
         // redimensionar (cursor de resize, arrastar muda o tamanho) — justamente onde fica a faixa
         // que revela a dock escondida. "Decorada" desliga isso, e o Mutter nunca desenha moldura
         // em janelas tipo dock.
         gtk_window.set_decorated(true);
-        let scale = gtk_window.scale_factor().max(1) as u32;
         gtk_window.resize((p.width / scale) as i32, (p.height / scale) as i32);
         // A janela só tem XID depois de realizada, e o pedido direto ao gerenciador de janelas
         // garante a posição mesmo quando o GTK ainda guarda a altura antiga.
@@ -202,10 +256,14 @@ fn cover(window: &WebviewWindow, covered: bool) {
 fn start_visibility_thread(window: WebviewWindow) {
     std::thread::spawn(move || {
         let mut hover_until = Instant::now();
+        // O frontend monta segundos depois da thread subir; cobrir a entrada dele também.
+        let mut wake_until = Instant::now();
+        let mut was_ready = false;
         let mut covered_extras = BTreeSet::new();
         let mut last = (Vec::new(), BTreeSet::new());
+        let mut tick_ms = 100u64;
         loop {
-            std::thread::sleep(Duration::from_millis(100));
+            std::thread::sleep(Duration::from_millis(tick_ms));
             let now = Instant::now();
             let hovered = HOVER.lock().unwrap().clone();
             if !hovered.is_empty() {
@@ -238,10 +296,35 @@ fn start_visibility_thread(window: WebviewWindow) {
                 visibility.push((label, visible));
             }
             visibility.sort();
-            let state = (visibility, hovered);
+            let state = (visibility, hovered.clone());
             if state != last {
                 last = state;
+                // A animação de entrar/sair é dirigida pelo relógio de frames do webview.
+                wake_until = Instant::now() + Duration::from_millis(700);
                 update_all_input_regions(window.app_handle());
+            }
+            // No Wayland nativo a layer surface nunca tem foco de teclado e o relógio de frames
+            // do GTK não dispara parado — sem estas batidas, rAF/animações congelam na dock.
+            // Mas desenhar antes de a página carregar quebra a superfície do webview: só depois
+            // que o frontend respondeu (e cobrindo a animação de entrada dele).
+            if super::frontend_ready() && !was_ready {
+                was_ready = true;
+                wake_until = Instant::now() + Duration::from_millis(700);
+            }
+            let waking = crate::platform::linux::is_native_wayland() && super::frontend_ready() && (!hovered.is_empty() || Instant::now() < wake_until);
+            tick_ms = if waking { 16 } else { 100 };
+            if waking {
+                for (label, dock) in window.app_handle().webview_windows() {
+                    if !is_dock_bar(&label) {
+                        continue;
+                    }
+                    let d = dock.clone();
+                    let _ = dock.run_on_main_thread(move || {
+                        if let Ok(gw) = d.gtk_window() {
+                            gw.queue_draw();
+                        }
+                    });
+                }
             }
         }
     });
@@ -268,6 +351,9 @@ pub fn hit_rect_changed(app: &AppHandle) {
 /// janelas X11).
 pub fn cursor(app: &AppHandle) -> Option<(f64, f64)> {
     if let Some((x, y)) = gnome_shell::pointer() {
+        return Some((x as f64, y as f64));
+    }
+    if let Some((x, y)) = crate::platform::linux::kwin::pointer() {
         return Some((x as f64, y as f64));
     }
     app.cursor_position().ok().map(|c| (c.x, c.y))

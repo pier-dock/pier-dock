@@ -64,11 +64,12 @@ pub fn data_dirs() -> Vec<PathBuf> {
     let system = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
     let system = if system.is_empty() { "/usr/local/share:/usr/share".to_string() } else { system };
     dirs.extend(system.split(':').filter(|s| !s.is_empty()).map(PathBuf::from));
-    // Apps Flatpak, caso a sessão não tenha posto as pastas de export no XDG_DATA_DIRS.
+    // Apps Flatpak e Snap, caso a sessão não tenha posto essas pastas no XDG_DATA_DIRS.
     if let Some(home) = dirs::data_dir() {
         dirs.push(home.join("flatpak/exports/share"));
     }
     dirs.push("/var/lib/flatpak/exports/share".into());
+    dirs.push("/var/lib/snapd/desktop".into());
     let mut seen = HashSet::new();
     dirs.retain(|d| seen.insert(d.clone()));
     dirs
@@ -98,13 +99,22 @@ fn locales() -> Vec<String> {
 pub fn parse(id: &str, path: &Path, text: &str, locales: &[String], desktops: &[String]) -> Option<DesktopEntry> {
     let mut in_group = false;
     let mut entry = DesktopEntry { id: id.to_string(), path: path.to_path_buf(), ..Default::default() };
-    // (prioridade, nome): 0 = nome localizado mais específico.
+    // (prioridade, nome): 0 = nome localizado mais específico; fallback para qualquer `Name[...]`.
     let mut name: Option<(usize, String)> = None;
+    let mut any_localized_name: Option<String> = None;
     let mut kind = None;
     let mut only_show_in: Option<Vec<String>> = None;
     let mut not_show_in: Vec<String> = Vec::new();
+    let strip_quotes = |v: &str| {
+        let t = v.trim();
+        if (t.starts_with('"') && t.ends_with('"') && t.len() >= 2) || (t.starts_with('\'') && t.ends_with('\'') && t.len() >= 2) {
+            t[1..t.len() - 1].to_string()
+        } else {
+            t.to_string()
+        }
+    };
     for line in text.lines() {
-        let line = line.trim();
+        let line = line.trim().trim_start_matches('\u{feff}');
         if line.starts_with('[') {
             if in_group {
                 break;
@@ -112,7 +122,7 @@ pub fn parse(id: &str, path: &Path, text: &str, locales: &[String], desktops: &[
             in_group = line == "[Desktop Entry]";
             continue;
         }
-        if !in_group || line.starts_with('#') {
+        if !in_group || line.starts_with('#') || line.is_empty() {
             continue;
         }
         let Some((key, value)) = line.split_once('=') else { continue };
@@ -126,13 +136,26 @@ pub fn parse(id: &str, path: &Path, text: &str, locales: &[String], desktops: &[
                 }
             }
             "Exec" => entry.exec = Some(value),
-            "Icon" => entry.icon = Some(value),
-            "StartupWMClass" => entry.wm_class = Some(value),
-            "NoDisplay" | "Hidden" if value == "true" => entry.hidden = true,
+            "Icon" => {
+                let icon = strip_quotes(&value);
+                if !icon.is_empty() {
+                    entry.icon = Some(icon);
+                }
+            }
+            "StartupWMClass" => {
+                let class = strip_quotes(&value);
+                if !class.is_empty() {
+                    entry.wm_class = Some(class);
+                }
+            }
+            "NoDisplay" | "Hidden" if value.eq_ignore_ascii_case("true") => entry.hidden = true,
             "OnlyShowIn" => only_show_in = Some(list(&value)),
             "NotShowIn" => not_show_in = list(&value),
             _ => {
                 if let Some(locale) = key.strip_prefix("Name[").and_then(|k| k.strip_suffix(']')) {
+                    if any_localized_name.is_none() && !value.is_empty() {
+                        any_localized_name = Some(value.clone());
+                    }
                     if let Some(rank) = locales.iter().position(|l| l == locale) {
                         if name.as_ref().map(|(r, _)| rank < *r).unwrap_or(true) {
                             name = Some((rank, value));
@@ -145,7 +168,7 @@ pub fn parse(id: &str, path: &Path, text: &str, locales: &[String], desktops: &[
     if !in_group && kind.is_none() {
         return None;
     }
-    entry.name = name.map(|(_, n)| n).filter(|n| !n.is_empty())?;
+    entry.name = name.map(|(_, n)| n).filter(|n| !n.is_empty()).or(any_localized_name)?;
     let shown_here = only_show_in.map(|only| only.iter().any(|d| desktops.contains(d))).unwrap_or(true)
         && !not_show_in.iter().any(|d| desktops.contains(d));
     entry.hidden |= kind.as_deref() != Some("Application") || !shown_here;
@@ -201,7 +224,20 @@ pub fn all() -> Arc<Vec<DesktopEntry>> {
 }
 
 pub fn by_id(id: &str) -> Option<DesktopEntry> {
-    all().iter().find(|e| e.id == id).cloned()
+    let entries = all();
+    entries
+        .iter()
+        .find(|e| e.id == id)
+        .or_else(|| entries.iter().find(|e| e.id.eq_ignore_ascii_case(id)))
+        .or_else(|| {
+            entries.iter().find(|e| {
+                e.path
+                    .file_name()
+                    .and_then(|f| f.to_str())
+                    .is_some_and(|f| f.eq_ignore_ascii_case(id))
+            })
+        })
+        .cloned()
 }
 
 pub fn read_file(path: &Path) -> Option<DesktopEntry> {
@@ -270,5 +306,15 @@ mod tests {
     fn exec_program_handles_quotes() {
         assert_eq!(exec_program("\"/opt/My App/app\" %F").as_deref(), Some("/opt/My App/app"));
         assert_eq!(exec_program("/usr/bin/code --unity-launch %F").as_deref(), Some("/usr/bin/code"));
+    }
+
+    #[test]
+    fn parses_bom_and_quoted_icon() {
+        let bom_file = "\u{feff}[Desktop Entry]\nType=Application\nName[en_US]=Custom\nIcon=\"my-app.png\"\nStartupWMClass=\"MyApp\"\nNoDisplay=True\n";
+        let e = parse("custom.desktop", Path::new("/x"), bom_file, &[], &[]).unwrap();
+        assert_eq!(e.name, "Custom");
+        assert_eq!(e.icon.as_deref(), Some("my-app.png"));
+        assert_eq!(e.wm_class.as_deref(), Some("MyApp"));
+        assert!(e.hidden);
     }
 }

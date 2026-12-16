@@ -31,6 +31,9 @@ const ANY_MONITOR_VERSION: u32 = 4;
 
 const FULLSCREEN_MONITORS_VERSION: u32 = 5;
 
+/// Versão da extensão em que o Shell desenha o vidro atrás das janelas do Pier (`SetGlass`).
+const GLASS_VERSION: u32 = 6;
+
 #[zbus::proxy(
     interface = "dev.pier.Shell",
     default_service = "dev.pier.Shell",
@@ -56,6 +59,9 @@ pub trait Shell {
     /// Extensões da versão 4 em diante: o cursor em coordenadas do Shell.
     fn pointer(&self) -> zbus::Result<(i32, i32)>;
     fn set_shortcuts_enabled(&self, enabled: bool) -> zbus::Result<()>;
+    /// Extensões da versão 6 em diante: o Shell consegue desenhar o vidro atrás das janelas.
+    fn supports_glass(&self) -> zbus::Result<bool>;
+    fn set_glass(&self, json: &str) -> zbus::Result<()>;
 
     #[zbus(signal)]
     fn windows_changed(&self) -> zbus::Result<()>;
@@ -201,6 +207,23 @@ pub fn pointer() -> Option<(i32, i32)> {
 
 pub fn set_shortcuts_enabled(enabled: bool) {
     update(|d| d.shortcuts = enabled);
+}
+
+/// A extensão carregada desenha o vidro atrás das janelas do Pier?
+pub fn glass_supported() -> bool {
+    shell().is_some_and(|s| s.version().unwrap_or(0) >= GLASS_VERSION && s.supports_glass().unwrap_or(false))
+}
+
+/// A extensão está rodando numa versão anterior à que desenha o vidro.
+pub fn glass_needs_extension() -> bool {
+    shell().is_some_and(|s| s.version().unwrap_or(0) < GLASS_VERSION)
+}
+
+/// Manda para a extensão a lista atual de retângulos que devem ser desfocados.
+pub fn set_glass(json: &str) {
+    if let Some(shell) = shell() {
+        let _ = shell.set_glass(json);
+    }
 }
 
 /// Acompanha a extensão: a cada (re)aparição reaplica o estado e chama `on_available`; enquanto
