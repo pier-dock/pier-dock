@@ -2,6 +2,26 @@
 
 O que mudou em cada versão do Pier. O app mostra estas notas uma vez depois de se atualizar, então escreva para quem usa. Antes de criar a tag de uma release, adicione uma seção `## <versão>` aqui e no `CHANGELOG.md`.
 
+## 0.30.0
+
+### Pacote de ícones do Pier
+- **Novo conjunto de ícones:** **Configurações > Aparência > Pacote de ícones** agora oferece o **Pier** além dos ícones do sistema. Ele substitui os ícones dos apps compatíveis por glifos em squircle escuro, incluindo VS Code, Spotify, Terminal, Brave, navegadores, editores, arquivos, apps de comunicação e outros. Apps sem glifo do Pier mantêm o ícone do sistema.
+- **Aparência:** você pode voltar aos ícones do **Sistema** a qualquer momento em **Configurações > Aparência**.
+
+### Vidro líquido no GNOME
+- **GNOME:** a dock e os painéis dos widgets agora desenham o material de vidro desfocado atrás deles, com cantos arredondados, em vez de caírem para o material sólido. Escolha **Vidro líquido** em **Configurações > Aparência**.
+- **Extensão:** isso precisa da versão 6 da extensão do GNOME Shell do Pier. Se **Configurações > Geral** oferecer a atualização, clique em **Atualizar a extensão** e depois encerre a sessão e entre de novo.
+- **GNOME 50 e 51:** a extensão agora instala e roda no GNOME Shell 50 e 51.
+
+### Wayland nativo e Linux
+- **Wayland nativo:** no KDE Plasma 6 e em compositors wlroots (Sway, Hyprland), a dock agora roda como layer surface nativa do Wayland. No Plasma 6 ela também lista e controla janelas, reserva espaço na tela, some em apps em tela cheia, acompanha o cursor e registra atalhos via script do KWin; em compositors wlroots lista e controla janelas e reserva espaço na tela.
+- **Instalador:** adicionado o instalador Linux por usuário `install.sh`, que instala ou atualiza o AppImage, o lançador e a entrada no menu sem sudo nem FUSE, e configura o início automático para extrair e rodar sem FUSE.
+- **Memória de janelas e mídia:** os caches de ícones e miniaturas de mídia agora têm limite, para liberar imagens não usadas em sessões longas.
+
+### Correções
+- **Ícones no Linux:** arquivos `.desktop` em diretórios XDG e do Snap adicionais, com BOM UTF-8, valores entre aspas ou nomes localizados, agora são reconhecidos, e apps abertos por arquivos `.desktop` personalizados não perdem mais o ícone na dock. As configurações de tema de ícones do KDE e do GTK são lidas junto com o gsettings, e ícones webp/jpg/ico/bmp são decodificados.
+- **Dock vertical:** uma dock vertical que transborda agora quebra em colunas em vez de cortar, e o espaçamento da barra superior em layouts verticais foi corrigido.
+
 ## 0.29.0
 
 ### Widget de Git

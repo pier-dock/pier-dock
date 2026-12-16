@@ -12,6 +12,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  linux-installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sh -n scripts/install.sh
+      - run: python3 -B -m unittest discover -s scripts/tests -v
+
   frontend:
     runs-on: ubuntu-latest
     steps:
