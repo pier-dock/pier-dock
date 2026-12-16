@@ -111,7 +111,7 @@ export const pt = {
     empty: "Nenhum repositório.",
     emptyHint: "Adicione em Configurações > Widgets > Git.",
     repositories: "Repositórios",
-    repositoriesHint: "O widget mostra aquele em que a sua última sessão de IA está trabalhando, ou o primeiro. Fixe um no painel para mantê-lo.",
+    repositoriesHint: "Escolha um repositório ou a pasta de um projeto, para adicionar todos os que estão dentro dela. O widget mostra aquele em que a sua última sessão de IA está trabalhando, ou o primeiro.",
     add: "Adicionar pasta",
     remove: (path: string) => `Remover ${path}`,
   },

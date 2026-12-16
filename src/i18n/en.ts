@@ -113,7 +113,7 @@ export const en: Dict = {
     empty: "No repositories.",
     emptyHint: "Add them in Settings > Widgets > Git.",
     repositories: "Repositories",
-    repositoriesHint: "The widget shows the one your latest AI session is working in, or the first. Pin one in the panel to keep it.",
+    repositoriesHint: "Pick a repository, or a project folder to add every repository inside it. The widget shows the one your latest AI session is working in, or the first.",
     add: "Add folder",
     remove: (path) => `Remove ${path}`,
   },

@@ -278,7 +278,7 @@ fn main() {
             usage::top_apps_usage,
             usage::quit_app_processes,
             git_status::git_overview,
-            git_status::pick_dev_repo,
+            git_status::pick_dev_repos,
             git_status::open_dev_repo,
             ports::local_ports,
             ports::open_local_port,

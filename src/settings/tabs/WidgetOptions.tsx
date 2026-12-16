@@ -457,8 +457,8 @@ export function GitStatusOptions({ config, update }: OptionsProps) {
   const add = async () => {
     setStatus(null);
     try {
-      const path = await ipc.pickDevRepo();
-      if (path) update((c) => ({ devRepos: c.devRepos.includes(path) ? c.devRepos : [...c.devRepos, path] }));
+      const paths = await ipc.pickDevRepos();
+      if (paths.length) update((c) => ({ devRepos: [...new Set([...c.devRepos, ...paths])] }));
     } catch (e) {
       setStatus(common.error(String(e)));
     }

@@ -730,7 +730,7 @@ export const ipc = {
   quitAppProcesses: (name: string) => invoke<number>("quit_app_processes", { name }),
 
   gitOverview: () => invoke<GitOverview>("git_overview"),
-  pickDevRepo: () => invoke<string | null>("pick_dev_repo"),
+  pickDevRepos: () => invoke<string[]>("pick_dev_repos"),
   openDevRepo: (path: string) => invoke<void>("open_dev_repo", { path }),
 
   localPorts: () => invoke<LocalPort[]>("local_ports"),
