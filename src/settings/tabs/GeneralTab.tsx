@@ -119,13 +119,15 @@ export function GeneralTab({ config, update, platform }: TabProps) {
       .catch(console.error);
   const oldExtension = platform && !platform.reserveAnyMonitor && config.dockMonitor !== "primary";
   const oldFullscreen = platform && !platform.fullscreenPerMonitor && config.dockMonitor === "all";
+  const oldGlass = platform?.glassNeedsExtension === true;
+  const extensionHint = oldGlass ? t.gnomeGlass : oldExtension ? t.gnomeReserve : t.gnomeFullscreen;
   const monitorHint = chosenMissing ? (
     t.monitorFallback
   ) : extensionUpdated ? (
     t.extensionUpdated
-  ) : oldExtension || oldFullscreen ? (
+  ) : oldExtension || oldFullscreen || oldGlass ? (
     <>
-      {oldExtension ? t.gnomeReserve : t.gnomeFullscreen}{" "}
+      {extensionHint}{" "}
       <button className="btn-text" onClick={updateExtension}>
         {t.updateExtension}
       </button>

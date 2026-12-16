@@ -95,8 +95,11 @@ fn create_extra(app: &AppHandle, monitor_id: &str) -> Option<ExtraEntry> {
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
     let label = format!("{}{n}", crate::dock_window::EXTRA_LABEL_PREFIX);
 
+    // No GNOME a extensão casa a janela pelo título para pôr o vidro atrás dela; docks são
+    // skipTaskbar, então o sufixo fica só na janela.
+    let title = if cfg!(target_os = "linux") { format!("Pier {label}") } else { "Pier".to_string() };
     let window = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
-        .title("Pier")
+        .title(title)
         .decorations(false)
         .transparent(true)
         .shadow(false)

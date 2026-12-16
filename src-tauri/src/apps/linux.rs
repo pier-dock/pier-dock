@@ -35,26 +35,59 @@ fn is_executable(path: &Path) -> bool {
     path.metadata().map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
 }
 
+fn normalize_drop_path(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let Some(rest) = trimmed.strip_prefix("file://") else {
+        return trimmed.to_string();
+    };
+    let bytes = rest.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Some(b) = std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// Transforma um arquivo arrastado para a dock (.desktop, executável, pasta…) num app fixável.
 pub fn resolve_path(path: &str) -> AppEntry {
-    let p = Path::new(path);
-    if path.ends_with(".desktop") {
+    let normalized = normalize_drop_path(path);
+    let p = Path::new(&normalized);
+    if normalized.to_ascii_lowercase().ends_with(".desktop") {
         if let Some(entry) = desktop_entry::read_file(p) {
-            // O mesmo app já instalado (ex.: arrastado de /usr/share/applications) mantém o id oficial.
-            return entry_to_app(&desktop_entry::by_id(&entry.id).unwrap_or(entry));
+            if let Some(official) = desktop_entry::by_id(&entry.id).filter(|o| o.path == p) {
+                return entry_to_app(&official);
+            }
+            // .desktop fora das pastas XDG (ex.: Área de Trabalho): manter o caminho em `target`
+            // sem `aumid` para o `get_icon` ler direto desse arquivo.
+            return AppEntry {
+                id: app_id(&normalized),
+                name: entry.name.clone(),
+                target: normalized,
+                exe: entry.executable(),
+                aumid: None,
+            };
         }
     }
     if is_executable(p) {
-        if let Some(entry) = desktop_entry::all().iter().find(|e| e.executable().as_deref() == Some(path)) {
+        if let Some(entry) = desktop_entry::all().iter().find(|e| e.executable().as_deref() == Some(normalized.as_str())) {
             return entry_to_app(entry);
         }
     }
-    let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string());
+    let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| normalized.clone());
     AppEntry {
-        id: app_id(path),
+        id: app_id(&normalized),
         name,
-        target: path.to_string(),
-        exe: is_executable(p).then(|| path.to_string()),
+        target: normalized.clone(),
+        exe: is_executable(p).then_some(normalized),
         aumid: None,
     }
 }
@@ -80,6 +113,23 @@ pub fn launch(target: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_path_keeps_custom_desktop_target_for_icon_lookup() {
+        let dir = std::env::temp_dir().join(format!("pier-desktop-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let desktop = dir.join("My%20App.desktop");
+        let real = dir.join("My App.desktop");
+        let _ = std::fs::write(&real, "[Desktop Entry]\nType=Application\nName=My App\nExec=/bin/true\nIcon=utilities-terminal\n");
+        let uri = format!("file://{}", desktop.to_string_lossy());
+        let resolved = resolve_path(&uri);
+        assert_eq!(resolved.name, "My App");
+        assert_eq!(resolved.target, real.to_string_lossy());
+        assert_eq!(resolved.aumid, None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     #[ignore = "smoke test: depende dos apps instalados"]
     fn lists_installed_apps_and_icons() {

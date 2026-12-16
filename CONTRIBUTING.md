@@ -74,6 +74,10 @@ The report includes frame interval median/95th percentile/max, counts over 16.7m
 
 To inspect a native build, paste `scripts/profile-hover.js` into that build's WebView inspector and call the same API. Inspector availability depends on how the build was packaged. The script sends no data and makes no persistent configuration changes. Browser mock results do not measure native blur, IPC processing time or GPU/compositor work: use the platform/WebView profiler alongside the script for those. Compare frame-time traces and native bounds request counts before claiming a performance improvement.
 
+### Memory profiling on Linux
+
+With a release build running, use `python3 scripts/profile-memory.py` (or pass `--pid PID`) to measure Pier and its WebKit helper processes together. Compare the same widget configuration and open windows before and after a change. RSS counts shared pages in each process; PSS apportions them, and USS counts private pages. Record `SwapPSS` as well: a lower resident set caused by swapping is not a memory improvement. The mapping categories identify library and anonymous memory, not individual JavaScript objects or GPU allocations.
+
 ### Icons
 
 All platform icons come from `app-icon.svg` and `src-tauri/icons/source/`. To regenerate them, run `./scripts/icons.sh` on macOS (it requires `iconutil`).

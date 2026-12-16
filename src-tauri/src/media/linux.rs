@@ -2,6 +2,7 @@
 //! publica `org.mpris.MediaPlayer2.<nome>` no session bus. O id da sessão é esse nome.
 
 use std::collections::HashMap;
+use std::io::Read;
 use std::time::Duration;
 
 use tauri::AppHandle;
@@ -74,7 +75,12 @@ fn track_id(metadata: &Metadata) -> Option<OwnedObjectPath> {
 fn read_art(url: &str) -> Option<String> {
     if let Some(path) = url.strip_prefix("file://") {
         let path = percent_decode(path);
-        let bytes = std::fs::read(&path).ok().filter(|b| b.len() <= MAX_ART_BYTES)?;
+        let file = std::fs::File::open(&path).ok()?;
+        let mut bytes = Vec::new();
+        file.take(MAX_ART_BYTES as u64 + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() > MAX_ART_BYTES {
+            return None;
+        }
         let ext = path.rsplit('.').next().unwrap_or_default().to_ascii_lowercase();
         return Some(image_data_url(&format!("image/{ext}"), &bytes));
     }

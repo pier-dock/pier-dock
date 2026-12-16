@@ -21,6 +21,8 @@ pub struct PlatformInfo {
     pub shortcuts: bool,
     /// O sistema desenha o vidro (blur atrás da janela)? Sem ele o material é sempre sólido.
     pub glass: bool,
+    /// A extensão do GNOME carregada é antiga e não desenha o vidro; atualizar e entrar de novo.
+    pub glass_needs_extension: bool,
     /// O vidro é o Liquid Glass do macOS 26, que já vem fosco: a página quase não tinge por cima.
     pub liquid_glass: bool,
     /// Dá para ler o cursor em qualquer monitor (a dock pode seguir o cursor)?
@@ -45,7 +47,7 @@ pub async fn platform_info(window: tauri::WebviewWindow) -> Result<PlatformInfo,
 
 #[cfg(windows)]
 fn info() -> PlatformInfo {
-    PlatformInfo { os: "windows", window_list: "ok", hide_native: true, shortcuts: true, glass: crate::backdrop::supported(), liquid_glass: false, follow_cursor: true, reserve_any_monitor: true, fullscreen_per_monitor: true }
+    PlatformInfo { os: "windows", window_list: "ok", hide_native: true, shortcuts: true, glass: crate::backdrop::supported(), glass_needs_extension: false, liquid_glass: false, follow_cursor: true, reserve_any_monitor: true, fullscreen_per_monitor: true }
 }
 
 #[cfg(target_os = "linux")]

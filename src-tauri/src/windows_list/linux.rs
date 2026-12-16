@@ -8,7 +8,9 @@ use tauri::{AppHandle, Emitter};
 
 use super::{mark_dirty, WindowInfo, WindowsSnapshot};
 use crate::dock_window::{Band, DOCK_LABEL};
-use crate::platform::linux::{dbus, desktop_entry, gnome_shell, is_x11_session, x11};
+use crate::platform::linux::{dbus, desktop_entry, foreign_toplevel, gnome_shell, is_native_wayland, is_x11_session, kwin, x11};
+
+pub use crate::platform::linux::kwin::place_update as kwin_place_update;
 
 /// Última janela de outro processo que esteve em foco.
 static LAST_FOREGROUND: AtomicI64 = AtomicI64::new(0);
@@ -43,11 +45,20 @@ pub fn fullscreen_at(point: (i32, i32)) -> bool {
 }
 
 pub fn start(app: AppHandle) {
-    gnome_shell::watch(mark_dirty, mark_dirty, move |index| {
-        let _ = app.emit_to(DOCK_LABEL, "shortcut-app", index as usize);
+    gnome_shell::watch(mark_dirty, mark_dirty, {
+        let app = app.clone();
+        move |index| {
+            let _ = app.emit_to(DOCK_LABEL, "shortcut-app", index as usize);
+        }
     });
     if is_x11_session() {
         x11::watch(mark_dirty);
+    } else if kwin::available() {
+        kwin::start(mark_dirty, move |index| {
+            let _ = app.emit_to(DOCK_LABEL, "shortcut-app", index);
+        });
+    } else if is_native_wayland() {
+        foreign_toplevel::start(mark_dirty);
     }
 }
 
@@ -56,11 +67,27 @@ fn x11_session() -> Option<&'static x11::X11> {
 }
 
 fn exe_of(pid: u32) -> String {
+    if pid == 0 {
+        return String::new();
+    }
     std::fs::read_link(format!("/proc/{pid}/exe")).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
+fn resolve_aumid(primary: &str, secondary: &str) -> Option<String> {
+    for candidate in [primary, secondary] {
+        let trimmed = candidate.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if let Some(entry) = desktop_entry::by_id(trimmed).or_else(|| desktop_entry::by_wm_class(trimmed)) {
+            return Some(entry.id);
+        }
+    }
+    (!primary.is_empty()).then(|| primary.to_string())
+}
+
 fn note_focus(id: i64, pid: u32, is_app: bool) {
-    let own = pid == std::process::id();
+    let own = pid != 0 && pid == std::process::id();
     if !own {
         LAST_FOREGROUND.store(id, Ordering::SeqCst);
     }
@@ -89,6 +116,47 @@ pub fn snapshot() -> WindowsSnapshot {
                 minimized: w.minimized,
                 pid: w.pid as u32,
                 badge: 0,
+            })
+            .collect()
+    } else if let Some(snap) = kwin::list_windows() {
+        if let Some(active_id) = snap.active_id {
+            LAST_FOREGROUND.store(active_id, Ordering::SeqCst);
+        }
+        APP_FOCUSED.store(snap.app_focused, Ordering::SeqCst);
+        note_fullscreen(Fullscreen::Stack(
+            snap.windows
+                .iter()
+                .filter(|w| !w.minimized && w.width > 0 && w.height > 0)
+                .map(|w| (Band::new(w.x, w.y, w.x + w.width, w.y + w.height), w.fullscreen))
+                .collect(),
+        ));
+        snap.windows
+            .into_iter()
+            .filter(|w| w.pid as i32 != own)
+            .map(|w| WindowInfo {
+                id: w.id,
+                exe: exe_of(w.pid),
+                aumid: resolve_aumid(&w.desktop_file, &w.resource_class),
+                title: w.title,
+                minimized: w.minimized,
+                pid: w.pid,
+                badge: 0,
+            })
+            .collect()
+    } else if let Some(list) = foreign_toplevel::list_windows() {
+        if let Some(active) = list.iter().find(|w| w.activated) {
+            LAST_FOREGROUND.store(active.id, Ordering::SeqCst);
+            APP_FOCUSED.store(true, Ordering::SeqCst);
+        } else {
+            APP_FOCUSED.store(false, Ordering::SeqCst);
+        }
+        note_fullscreen(Fullscreen::Everywhere(list.iter().any(|w| w.activated && w.fullscreen)));
+        list.into_iter()
+            .map(|w| {
+                let entry = (!w.app_id.is_empty()).then(|| desktop_entry::by_wm_class(&w.app_id)).flatten();
+                let exe = entry.as_ref().and_then(|e| e.executable()).unwrap_or_default();
+                let aumid = entry.map(|e| e.id).or_else(|| (!w.app_id.is_empty()).then_some(w.app_id));
+                WindowInfo { id: w.id, exe, aumid, title: w.title, minimized: w.minimized, pid: 0, badge: 0 }
             })
             .collect()
     } else if let Some(x) = x11_session() {
@@ -129,12 +197,22 @@ pub fn is_minimized(id: i64) -> bool {
     if let Some(snap) = gnome_shell::list_windows() {
         return snap.windows.iter().any(|w| w.id as i64 == id && w.minimized);
     }
+    if let Some(snap) = kwin::list_windows() {
+        return snap.windows.iter().any(|w| w.id == id && w.minimized);
+    }
+    if let Some(list) = foreign_toplevel::list_windows() {
+        return list.iter().any(|w| w.id == id && w.minimized);
+    }
     x11_session().is_some_and(|x| x.is_minimized(id as u32))
 }
 
 pub fn activate(id: i64) {
     if let Some(shell) = gnome_shell::shell() {
         let _ = shell.activate(id as u64);
+    } else if kwin::available() {
+        kwin::activate(id);
+    } else if foreign_toplevel::available() {
+        foreign_toplevel::activate(id);
     } else if let Some(x) = x11_session() {
         x.activate(id as u32);
     }
@@ -144,6 +222,10 @@ pub fn activate(id: i64) {
 pub fn minimize(id: i64) {
     if let Some(shell) = gnome_shell::shell() {
         let _ = shell.minimize(id as u64);
+    } else if kwin::available() {
+        kwin::minimize(id);
+    } else if foreign_toplevel::available() {
+        foreign_toplevel::minimize(id);
     } else if let Some(x) = x11_session() {
         x.minimize(id as u32);
     }
@@ -152,6 +234,10 @@ pub fn minimize(id: i64) {
 pub fn close(id: i64) {
     if let Some(shell) = gnome_shell::shell() {
         let _ = shell.close(id as u64);
+    } else if kwin::available() {
+        kwin::close(id);
+    } else if foreign_toplevel::available() {
+        foreign_toplevel::close_window(id);
     } else if let Some(x) = x11_session() {
         x.close(id as u32);
     }

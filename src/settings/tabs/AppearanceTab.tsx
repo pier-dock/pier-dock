@@ -1,7 +1,8 @@
 import type { AppEntry, Config } from "../../lib/ipc";
 import { labels } from "../../lib/platform";
 import { shortDate } from "../../lib/format";
-import { useIcon } from "../../hooks/useIcon";
+import { useAppIcon } from "../../hooks/useIcon";
+import { normalizePack } from "../../lib/iconPack";
 import { useNow } from "../../hooks/useSystem";
 import { iconKeyForEntry } from "../../dock/apps";
 import { isVertical } from "../../dock/layout";
@@ -46,7 +47,7 @@ function Slider({
 }
 
 function PreviewIcon({ entry, size, active, scale }: { entry: AppEntry; size: number; active: boolean; scale: number }) {
-  const src = useIcon(iconKeyForEntry(entry));
+  const src = useAppIcon(entry, iconKeyForEntry(entry));
   return (
     <span className="preview-app" style={scale > 1 ? { transform: `scale(${scale})` } : undefined}>
       {src ? <img src={src} alt="" style={{ width: size, height: size }} /> : <span className="preview-fallback" style={{ width: size, height: size }} />}
@@ -134,6 +135,15 @@ export function AppearanceTab({ config, update, platform }: TabProps) {
             />
           )}
           <Toggle label={t.reducedEffects} checked={config.reducedEffects} onChange={(reducedEffects) => update({ reducedEffects })} />
+          <Segmented
+            label={t.iconPack}
+            value={normalizePack(config.iconPack)}
+            onChange={(iconPack) => update({ iconPack })}
+            options={[
+              { value: "system", label: t.iconPackSystem },
+              { value: "pier", label: t.iconPackPier },
+            ]}
+          />
           <Slider id="icon-size" label={t.iconSize} value={config.iconSize} display={`${config.iconSize} px`} min={32} max={72} step={2} onChange={(iconSize) => update({ iconSize })} />
           <div className="field">
             <span className="field-label" id="accent-label">

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { ipc, type DockPosition, type WindowInfo } from "../lib/ipc";
-import { useIcon } from "../hooks/useIcon";
+import { useAppIcon } from "../hooks/useIcon";
 import { useT } from "../i18n";
 import { PREVIEW_HEIGHT, isVertical, previewAlong } from "./layout";
 import type { DockApp } from "./apps";
@@ -69,7 +69,7 @@ function PreviewCard({ info, thumbnail, icon, onActivate, onClose }: CardProps) 
  */
 export function WindowPreview({ app, anchor, position, onClose, onHoverChange }: Props) {
   const t = useT().preview;
-  const icon = useIcon(app.iconKey);
+  const icon = useAppIcon(app, app.iconKey);
   const stripRef = useRef<HTMLDivElement>(null);
   const vertical = isVertical(position);
   const [box, setBox] = useState({ width: 0, height: 0 });

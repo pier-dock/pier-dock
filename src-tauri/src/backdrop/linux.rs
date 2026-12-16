@@ -9,10 +9,10 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use gtk::prelude::*;
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 
 use super::Rect;
-use crate::platform::linux::x11;
+use crate::platform::linux::{gnome_shell, x11};
 
 #[derive(Clone, Copy, Default)]
 struct Backdrop {
@@ -28,8 +28,15 @@ fn with_backdrops<T>(f: impl FnOnce(&mut HashMap<String, Backdrop>) -> T) -> T {
 }
 
 pub fn supported() -> bool {
-    static SUPPORTED: OnceLock<bool> = OnceLock::new();
-    *SUPPORTED.get_or_init(|| x11::get().map(|x| x.blur_supported()).unwrap_or(false))
+    // No Wayland nativo não há XID para o `_KDE_NET_WM_BLUR_BEHIND_REGION`; o vidro vira só tinta.
+    if crate::platform::linux::is_native_wayland() {
+        return false;
+    }
+    if gnome_shell::glass_supported() {
+        return true;
+    }
+    static KWIN: OnceLock<bool> = OnceLock::new();
+    *KWIN.get_or_init(|| x11::get().map(|x| x.blur_supported()).unwrap_or(false))
 }
 
 /// Faixas `[x, y, largura, altura]` que cobrem um retângulo de cantos arredondados (pixels).
@@ -81,6 +88,55 @@ fn apply(window: &WebviewWindow, backdrops: &[Backdrop]) {
     x11.set_blur_region(xid, &bands);
 }
 
+static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+
+/// Manda para a extensão do GNOME Shell todos os retângulos visíveis de todas as janelas do Pier.
+/// O Shell desenha o desfoque atrás de cada um com cantos arredondados; o KWin continua usando a
+/// região X11 acima.
+fn sync_gnome(app: &tauri::AppHandle) {
+    if !gnome_shell::glass_supported() {
+        return;
+    }
+    APP.get_or_init(|| app.clone());
+    let entries = if super::active() {
+        let windows = app.webview_windows();
+        let guard = BACKDROPS.lock().unwrap();
+        guard
+            .as_ref()
+            .map(|backdrops| {
+                backdrops
+                    .iter()
+                    .filter_map(|(key, b)| {
+                        if b.rect.width <= 0.0 || b.rect.height <= 0.0 || b.radius < 0.0 {
+                            return None;
+                        }
+                        let window = windows.get(owner(key))?;
+                        if !window.is_visible().unwrap_or(true) {
+                            return None;
+                        }
+                        let title = window.title().unwrap_or_default();
+                        Some(serde_json::json!({
+                            "id": key,
+                            "window": title,
+                            "pid": std::process::id(),
+                            "x": b.rect.x,
+                            "y": b.rect.y,
+                            "width": b.rect.width,
+                            "height": b.rect.height,
+                            "radius": b.radius,
+                            "hidden": b.hidden,
+                        }))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let json = serde_json::to_string(&entries).unwrap_or_else(|_| "[]".into());
+    gnome_shell::set_glass(&json);
+}
+
 /// Chave do vidro principal de uma janela (`label`) ou de um vidro com nome (`label#nome`).
 fn key(label: &str, name: Option<&str>) -> String {
     name.map_or_else(|| label.to_string(), |name| format!("{label}#{name}"))
@@ -95,6 +151,7 @@ fn owner(key: &str) -> &str {
 fn update(window: &WebviewWindow, only: Option<String>, create: bool, change: impl Fn(&mut Backdrop) + Send + 'static) {
     let label = window.label().to_string();
     let w = window.clone();
+    let app = window.app_handle().clone();
     let _ = window.run_on_main_thread(move || {
         let shapes = with_backdrops(|backdrops| {
             if let Some(key) = only.as_ref().filter(|key| create && !backdrops.contains_key(*key)) {
@@ -109,6 +166,7 @@ fn update(window: &WebviewWindow, only: Option<String>, create: bool, change: im
         });
         if let Some(shapes) = shapes {
             apply(&w, &shapes);
+            sync_gnome(&app);
         }
     });
 }
@@ -131,6 +189,7 @@ fn set_frame_key(window: &WebviewWindow, key: String, rect: Rect, radius: f64) {
 pub fn remove_named(window: &WebviewWindow, name: &str) {
     let (label, key) = (window.label().to_string(), key(window.label(), Some(name)));
     let w = window.clone();
+    let app = window.app_handle().clone();
     let _ = window.run_on_main_thread(move || {
         let rest = with_backdrops(|backdrops| {
             backdrops.remove(&key)?;
@@ -138,6 +197,7 @@ pub fn remove_named(window: &WebviewWindow, name: &str) {
         });
         if let Some(rest) = rest {
             apply(&w, &rest);
+            sync_gnome(&app);
         }
     });
 }
@@ -152,6 +212,9 @@ pub fn refresh(window: &WebviewWindow) {
 
 pub fn forget(label: &str) {
     with_backdrops(|backdrops| backdrops.retain(|key, _| owner(key) != label));
+    if let Some(app) = APP.get() {
+        sync_gnome(app);
+    }
 }
 
 #[cfg(test)]

@@ -5,8 +5,11 @@
 // `dev.pier.Shell`. Só o processo dono de `dev.pier.App` (o Pier) pode chamar os
 // métodos; quando ele some (inclusive num crash), tudo o que foi alterado é desfeito.
 
+import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
+import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -14,7 +17,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const VERSION = 5;
+const VERSION = 6;
 const APP_NAME = 'dev.pier.App';
 const BUS_NAME = 'dev.pier.Shell';
 const OBJECT_PATH = '/dev/pier/Shell';
@@ -25,6 +28,8 @@ const DOCK_EXTENSIONS = [
     'dash2dock-lite@icedman.github.com',
     'dash2dock-animated@icedman.github.com',
 ];
+
+const BLUR_RADIUS = 24;
 
 const IFACE = `
 <node>
@@ -43,11 +48,241 @@ const IFACE = `
     <method name="SetReservedAt"><arg type="s" direction="in" name="edge"/><arg type="u" direction="in" name="height"/><arg type="i" direction="in" name="x"/><arg type="i" direction="in" name="y"/></method>
     <method name="Pointer"><arg type="i" direction="out" name="x"/><arg type="i" direction="out" name="y"/></method>
     <method name="SetShortcutsEnabled"><arg type="b" direction="in" name="enabled"/></method>
+    <method name="SupportsGlass"><arg type="b" direction="out" name="supported"/></method>
+    <method name="SetGlass"><arg type="s" direction="in" name="json"/></method>
     <signal name="WindowsChanged"/>
     <signal name="ShortcutActivated"><arg type="u" name="index"/></signal>
     <property name="Version" type="u" access="read"/>
   </interface>
 </node>`;
+
+// The stage view being painted. `Shell.BlurEffect` reads the pixels beneath the actor from it;
+// its rounded mask is applied in our own pipeline instead.
+let paintedView = null;
+
+const BLUR_WEIGHTS = [0.2504, 0.2061, 0.1147, 0.0431, 0.0110];
+
+function blurBody(axis) {
+    const first = axis === 'x' ? 'step_x' : 'step_y';
+    const terms = [`texture2D(cogl_sampler0, uv) * ${BLUR_WEIGHTS[0].toFixed(4)}`];
+    for (let i = 1; i <= 4; i++) {
+        const offset = `vec2(${axis === 'x' ? `${first} * ${i}.0` : '0.0'}, ${axis === 'y' ? `${first} * ${i}.0` : '0.0'})`;
+        terms.push(`(texture2D(cogl_sampler0, uv + ${offset}) + texture2D(cogl_sampler0, uv - ${offset})) * ${(BLUR_WEIGHTS[i] / 2).toFixed(4)}`);
+    }
+    return terms.join('\n    + ');
+}
+
+const HORIZONTAL_DECLARATIONS = `
+uniform float step_x;
+`;
+
+const HORIZONTAL_CODE = `
+vec2 uv = cogl_tex_coord_in[0].xy;
+vec4 color = ${blurBody('x')};
+cogl_color_out = color;
+`;
+
+const VERTICAL_DECLARATIONS = `
+uniform float step_y;
+uniform float corner_radius;
+uniform float actor_width;
+uniform float actor_height;
+
+float rounded_box_distance(vec2 point, vec2 half_size, float radius) {
+    vec2 q = abs(point) - half_size + vec2(radius);
+    return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
+}
+`;
+
+const VERTICAL_CODE = `
+vec2 uv = cogl_tex_coord_in[0].xy;
+vec4 color = ${blurBody('y')};
+vec2 size = vec2(max(1.0, actor_width), max(1.0, actor_height));
+float radius = min(corner_radius, min(size.x, size.y) * 0.5);
+float distance = rounded_box_distance(uv * size - size * 0.5, size * 0.5, radius);
+float coverage = clamp(0.5 - distance, 0.0, 1.0);
+cogl_color_out = color * coverage;
+`;
+
+function supportsGlass() {
+    try {
+        return typeof Cogl.Snippet?.new === 'function'
+            && typeof Cogl.Pipeline?.new === 'function'
+            && typeof Cogl.Texture2D?.new_with_size === 'function'
+            && typeof Cogl.Offscreen?.new_with_texture === 'function'
+            && typeof Clutter.LayerNode?.new_to_framebuffer === 'function'
+            && typeof Clutter.PipelineNode === 'function'
+            && typeof Clutter.Effect === 'function'
+            && typeof GObject?.registerClass === 'function';
+    } catch (_e) {
+        return false;
+    }
+}
+
+function makePipeline(context, texture, declarations, code) {
+    const pipeline = Cogl.Pipeline.new(context);
+    pipeline.set_layer_texture(0, texture);
+    pipeline.set_layer_filters(0, Cogl.PipelineFilter.LINEAR, Cogl.PipelineFilter.LINEAR);
+    pipeline.set_layer_wrap_mode(0, Cogl.PipelineWrapMode.CLAMP_TO_EDGE);
+    const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, declarations, null);
+    snippet.set_replace(code);
+    pipeline.add_snippet(snippet);
+    return pipeline;
+}
+
+const GlassBlurEffect = supportsGlass() ? GObject.registerClass({
+    GTypeName: 'PierGlassBlurEffect',
+}, class GlassBlurEffect extends Clutter.Effect {
+    _init(radius) {
+        super._init();
+        this.cornerRadius = radius;
+        this.target = null;
+    }
+
+    setGeometry(width, height, radius) {
+        if (this.cornerRadius === radius
+            && (!this.target || (this.target.width === width && this.target.height === height)))
+            return;
+        this.cornerRadius = radius;
+        if (this.target) {
+            this.target.cornerRadius = radius;
+            this.target.actorWidth = width;
+            this.target.actorHeight = height;
+            this.updateUniforms();
+        }
+        this.queue_repaint();
+    }
+
+    updateUniforms() {
+        const target = this.target;
+        if (!target)
+            return;
+        const scale = target.scale;
+        const blur = Math.max(1, BLUR_RADIUS * scale);
+        const step = blur / 4.0;
+        const set = (pipeline, name, value) => {
+            const location = pipeline.get_uniform_location(name);
+            if (location >= 0)
+                pipeline.set_uniform_1f(location, value);
+        };
+        set(target.horizontal, 'step_x', step / target.texWidth);
+        set(target.vertical, 'step_y', step / target.texHeight);
+        set(target.vertical, 'corner_radius', target.cornerRadius);
+        set(target.vertical, 'actor_width', target.actorWidth);
+        set(target.vertical, 'actor_height', target.actorHeight);
+    }
+
+    releaseTargets() {
+        this.target = null;
+    }
+
+    ensureTarget(context, width, height, scale, radius) {
+        const texWidth = Math.max(1, Math.ceil(width * scale));
+        const texHeight = Math.max(1, Math.ceil(height * scale));
+        const current = this.target;
+        if (current
+            && current.context === context
+            && current.width === width
+            && current.height === height
+            && current.texWidth === texWidth
+            && current.texHeight === texHeight
+            && current.scale === scale)
+            return current;
+
+        const makeTarget = (textureWidth, textureHeight) => {
+            const texture = Cogl.Texture2D.new_with_size(context, textureWidth, textureHeight);
+            texture.set_components(Cogl.TextureComponents.RGBA);
+            texture.allocate();
+            const framebuffer = Cogl.Offscreen.new_with_texture(texture);
+            framebuffer.allocate();
+            return {texture, framebuffer};
+        };
+        const capture = makeTarget(texWidth, texHeight);
+        const intermediate = makeTarget(texWidth, texHeight);
+        intermediate.framebuffer.set_viewport(0, 0, texWidth, texHeight);
+        intermediate.framebuffer.orthographic(0, 0, width, height, -1, 1);
+
+        const layerPipeline = Cogl.Pipeline.new(context);
+        layerPipeline.set_layer_texture(0, intermediate.texture);
+        const horizontal = makePipeline(context, capture.texture, HORIZONTAL_DECLARATIONS, HORIZONTAL_CODE);
+        const vertical = makePipeline(context, intermediate.texture, VERTICAL_DECLARATIONS, VERTICAL_CODE);
+
+        this.target = {
+            context, width, height, scale, radius, cornerRadius: radius, texWidth, texHeight,
+            capture, intermediate, layerPipeline, horizontal, vertical,
+            actorWidth: width, actorHeight: height,
+        };
+        this.updateUniforms();
+        return this.target;
+    }
+
+    vfunc_paint_node(node, paintContext, _flags) {
+        try {
+            this.paintGlass(node, paintContext);
+        } catch (e) {
+            if (!this.failed) {
+                this.failed = true;
+                console.error(`Pier: falha ao desenhar o vidro: ${e}\n${e.stack ?? ''}`);
+            }
+            this.releaseTargets();
+        }
+    }
+
+    paintGlass(node, paintContext) {
+        const actor = this.get_actor();
+        const view = paintedView;
+        if (!actor || !view || actor.width <= 0 || actor.height <= 0)
+            return;
+        const framebuffer = paintContext?.get_framebuffer
+            ? paintContext.get_framebuffer()
+            : view.get_framebuffer();
+        if (!framebuffer)
+            return;
+        const layout = view.layout ?? view.get_layout();
+        const scale = view.get_scale();
+        if (!layout)
+            return;
+
+        const target = this.ensureTarget(
+            framebuffer.get_context(),
+            actor.width,
+            actor.height,
+            scale,
+            this.cornerRadius);
+        if (!target)
+            return;
+        const blit = Cogl.Framebuffer.prototype?.blit
+            ? (source, ...args) => source.blit(...args)
+            : Cogl.blit_framebuffer;
+
+        const [stageX, stageY] = actor.get_transformed_position();
+        const sourceX = Math.round((stageX - layout.x) * scale);
+        const sourceY = Math.round((stageY - layout.y) * scale);
+        if (sourceX < 0 || sourceY < 0)
+            return;
+        blit(framebuffer, target.capture.framebuffer,
+            sourceX, sourceY, 0, 0, target.texWidth, target.texHeight);
+
+        // Horizontal pass into the intermediate framebuffer, then the vertical pass with the
+        // rounded-rectangle mask to the stage.
+        const pass = Clutter.LayerNode.new_to_framebuffer(
+            target.intermediate.framebuffer,
+            target.layerPipeline);
+        pass.set_name('PierGlass horizontal');
+        node.add_child(pass);
+        const passNode = new Clutter.PipelineNode(target.horizontal);
+        passNode.set_name('PierGlass horizontal sample');
+        const box = new Clutter.ActorBox();
+        box.init(0, 0, actor.width, actor.height);
+        passNode.add_rectangle(box);
+        pass.add_child(passNode);
+
+        const output = new Clutter.PipelineNode(target.vertical);
+        output.set_name('PierGlass output');
+        output.add_rectangle(box);
+        node.add_child(output);
+    }
+}) : null;
 
 class PierService {
     constructor() {
@@ -55,6 +290,7 @@ class PierService {
         this._windowSignals = new Map();
         this._displaySignals = [];
         this._otherSignals = [];
+        this._stageSignals = [];
         this._changedSource = 0;
         this._reserve = null;
         this._reservedHeight = 0;
@@ -64,9 +300,13 @@ class PierService {
         this._accelerators = new Map();
         this._acceleratorSignal = 0;
         this._desktopWindows = new Set();
+        this._glassSupported = supportsGlass();
+        this._glassGroup = null;
+        this._glassItems = new Map();
     }
 
     enable() {
+        this._glassSupported = supportsGlass();
         this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
         this._dbus.export(Gio.DBus.session, OBJECT_PATH);
         this._ownId = Gio.bus_own_name(Gio.BusType.SESSION, BUS_NAME, Gio.BusNameOwnerFlags.NONE, null, null, null);
@@ -82,6 +322,14 @@ class PierService {
                 this._reset();
             }
         );
+        this._stageSignals = [
+            [global.stage, global.stage.connect('before-paint', (_stage, view) => {
+                paintedView = view;
+            })],
+            [global.stage, global.stage.connect('after-paint', () => {
+                paintedView = null;
+            })],
+        ];
 
         const display = global.display;
         this._displaySignals = [
@@ -96,7 +344,10 @@ class PierService {
             [Main.overview, Main.overview.connect('showing', () => this._changed())],
             [Main.overview, Main.overview.connect('hidden', () => this._changed())],
             [Shell.WindowTracker.get_default(), Shell.WindowTracker.get_default().connect('tracked-windows-changed', () => this._changed())],
-            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this._placeReserve())],
+            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => {
+                this._placeReserve();
+                this._resizeGlassGroup();
+            })],
         ];
         for (const actor of global.get_window_actors())
             this._trackWindow(actor.meta_window);
@@ -113,6 +364,10 @@ class PierService {
         for (const [obj, id] of this._otherSignals)
             obj.disconnect(id);
         this._otherSignals = [];
+        for (const [obj, id] of this._stageSignals)
+            obj.disconnect(id);
+        this._stageSignals = [];
+        paintedView = null;
         for (const [win, ids] of this._windowSignals)
             ids.forEach(id => win.disconnect(id));
         this._windowSignals.clear();
@@ -218,6 +473,138 @@ class PierService {
 
     SetShortcutsEnabledAsync([enabled], invocation) {
         this._handle(invocation, () => this._setShortcuts(enabled));
+    }
+
+    SupportsGlassAsync(_params, invocation) {
+        this._handle(invocation, () => new GLib.Variant('(b)', [this._glassSupported]));
+    }
+
+    SetGlassAsync([json], invocation) {
+        this._handle(invocation, () => this._syncGlass(JSON.parse(json)));
+    }
+
+    // ---- Vidro líquido atrás das janelas do Pier ----
+
+    _findGlassSource(pid, title) {
+        for (const actor of global.get_window_actors()) {
+            const win = actor.meta_window;
+            if (win && win.get_pid() === pid && win.get_title() === title)
+                return actor;
+        }
+        return null;
+    }
+
+    _resizeGlassGroup() {
+        if (!this._glassGroup)
+            return;
+        const [width, height] = global.stage.get_size();
+        this._glassGroup.set_size(width, height);
+    }
+
+    _placeGlassItem(item) {
+        const source = item.source;
+        const entry = item.entry;
+        if (!source || !entry)
+            return;
+        const [x, y] = source.get_position();
+        item.actor.set_position(x + entry.x, y + entry.y);
+        item.actor.set_size(entry.width, entry.height);
+        item.actor.visible = !entry.hidden && source.visible;
+    }
+
+    _removeGlassItem(key) {
+        const item = this._glassItems.get(key);
+        if (!item)
+            return;
+        for (const [obj, id] of item.signalIds)
+            obj.disconnect(id);
+        item.signalIds = [];
+        if (item.actor) {
+            item.actor.destroy();
+            item.actor = null;
+        }
+        this._glassItems.delete(key);
+    }
+
+    _clearGlass() {
+        for (const key of [...this._glassItems.keys()])
+            this._removeGlassItem(key);
+        if (this._glassGroup) {
+            this._glassGroup.destroy();
+            this._glassGroup = null;
+        }
+    }
+
+    _syncGlass(entries) {
+        if (!this._glassSupported || !Array.isArray(entries))
+            return;
+        if (!this._glassGroup) {
+            this._glassGroup = new St.Widget({name: 'pier-glass-group', reactive: false});
+            this._glassGroup.set_position(0, 0);
+            this._resizeGlassGroup();
+            global.window_group.add_child(this._glassGroup);
+        }
+        this._resizeGlassGroup();
+
+        const desired = new Set();
+        let lowestSource = null;
+        let lowestIndex = Infinity;
+        const children = global.window_group.get_children();
+        const indexOf = new Map(children.map((child, index) => [child, index]));
+
+        for (const entry of entries) {
+            if (!entry || typeof entry.id !== 'string'
+                || !(entry.width > 0) || !(entry.height > 0))
+                continue;
+            const key = entry.id;
+            desired.add(key);
+            const source = this._findGlassSource(entry.pid, entry.window);
+            if (!source) {
+                this._removeGlassItem(key);
+                continue;
+            }
+            const sourceIndex = indexOf.get(source) ?? Infinity;
+            if (sourceIndex < lowestIndex) {
+                lowestIndex = sourceIndex;
+                lowestSource = source;
+            }
+
+            let item = this._glassItems.get(key);
+            if (!item) {
+                const effect = new GlassBlurEffect(entry.radius || 0);
+                const actor = new St.Widget({name: `pier-glass-${key}`, reactive: false});
+                actor.add_effect(effect);
+                this._glassGroup.add_child(actor);
+                item = {actor, effect, source: null, entry: null, signalIds: []};
+                this._glassItems.set(key, item);
+            }
+            if (item.source !== source) {
+                for (const [obj, id] of item.signalIds)
+                    obj.disconnect(id);
+                item.signalIds = [];
+                const update = () => this._placeGlassItem(item);
+                for (const signal of ['notify::x', 'notify::y', 'notify::width', 'notify::height', 'notify::visible']) {
+                    try {
+                        item.signalIds.push([source, source.connect(signal, update)]);
+                    } catch (_e) {
+                        // Some Clutter versions do not expose every property notification.
+                    }
+                }
+                item.source = source;
+            }
+            item.entry = entry;
+            item.effect.setGeometry(entry.width, entry.height, entry.radius || 0);
+            this._placeGlassItem(item);
+        }
+
+        for (const key of [...this._glassItems.keys()]) {
+            if (!desired.has(key))
+                this._removeGlassItem(key);
+        }
+        if (lowestSource)
+            global.window_group.set_child_below_sibling(this._glassGroup, lowestSource);
+        else if (this._glassGroup.get_parent())
+            global.window_group.set_child_above_sibling(this._glassGroup, null);
     }
 
     // ---- Janelas ----
@@ -434,6 +821,7 @@ class PierService {
         this._setHideNative(false);
         this._setReserved('bottom', 0);
         this._setShortcuts(false);
+        this._clearGlass();
     }
 }
 

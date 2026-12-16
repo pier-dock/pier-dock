@@ -9,8 +9,8 @@
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 mod backend;
+mod cache;
 
-use std::collections::HashMap;
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -44,24 +44,14 @@ pub struct MediaState {
 }
 
 static STATE: Mutex<Option<MediaState>> = Mutex::new(None);
-static THUMBNAILS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+static THUMBNAILS: Mutex<cache::ThumbnailCache> = Mutex::new(cache::ThumbnailCache::new(8, 8 * 1024 * 1024));
 
 /// Guarda a capa da faixa (`id|título|artista`) e devolve a chave que o frontend usa para pedi-la.
 /// `fetch` só roda se a capa ainda não está no cache; sem capa, tenta de novo no próximo ciclo
 /// (navegadores às vezes publicam a capa um pouco depois do título).
 fn thumbnail_key(id: &str, title: &str, artist: &str, fetch: impl FnOnce() -> Option<String>) -> Option<String> {
     let key = format!("{id}|{title}|{artist}");
-    let mut cache = THUMBNAILS.lock().unwrap();
-    let cache = cache.get_or_insert_with(HashMap::new);
-    if !cache.contains_key(&key) {
-        if let Some(data) = fetch() {
-            if cache.len() > 50 {
-                cache.clear();
-            }
-            cache.insert(key.clone(), data);
-        }
-    }
-    cache.contains_key(&key).then_some(key)
+    cache::get_or_fetch(&THUMBNAILS, key, fetch)
 }
 
 /// O content type vem do app que publica a sessão de mídia e acaba dentro de um `url()` CSS no
@@ -81,7 +71,6 @@ fn image_data_url(content_type: &str, bytes: &[u8]) -> String {
     format!("data:{};base64,{}", safe_image_mime(content_type), base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
-#[cfg(unix)]
 const MAX_ART_BYTES: usize = 5 * 1024 * 1024;
 
 /// Capa da faixa por HTTPS (o Spotify usa i.scdn.co), como data URL.
@@ -93,14 +82,23 @@ fn fetch_image(url: &str) -> Option<String> {
     let url = url.to_string();
     tauri::async_runtime::block_on(async move {
         let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(5)).build().ok()?;
-        let response = client.get(&url).send().await.ok()?.error_for_status().ok()?;
+        let mut response = client.get(&url).send().await.ok()?.error_for_status().ok()?;
+        if response.content_length().is_some_and(|size| size > MAX_ART_BYTES as u64) {
+            return None;
+        }
         let content_type = response
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok())
             .unwrap_or_default()
             .to_string();
-        let bytes = response.bytes().await.ok().filter(|b| b.len() <= MAX_ART_BYTES)?;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.ok()? {
+            if chunk.len() > MAX_ART_BYTES - bytes.len() {
+                return None;
+            }
+            bytes.extend_from_slice(&chunk);
+        }
         Some(image_data_url(&content_type, &bytes))
     })
 }
@@ -148,7 +146,7 @@ pub fn media_state() -> MediaState {
 
 #[tauri::command]
 pub fn media_thumbnail(key: String) -> Option<String> {
-    THUMBNAILS.lock().unwrap().as_ref().and_then(|c| c.get(&key).cloned())
+    THUMBNAILS.lock().unwrap().get(&key).map(str::to_owned)
 }
 
 #[tauri::command]

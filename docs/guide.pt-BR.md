@@ -20,7 +20,39 @@ Baixe o instalador da sua plataforma na [versão mais recente](https://github.co
 | --- | --- | --- |
 | Windows 10 e 11 | `Pier_x.y.z_x64-setup.exe` | Instala em `%LOCALAPPDATA%\Pier`, sem pedir administrador. |
 | macOS 12 ou mais recente | `Pier_x.y.z_universal.dmg` | Roda nativamente em Macs com Apple Silicon e Intel. |
-| Linux (GNOME 45 a 49, KDE Plasma 6) | `Pier_x.y.z_amd64.deb` ou `Pier_x.y.z_amd64.AppImage` | Instale o `.deb` com `sudo apt install ./Pier_x.y.z_amd64.deb`, ou torne o AppImage executável com `chmod +x` e rode-o. No KDE Plasma não é preciso mais nada; no GNOME, instale a extensão pelas configurações do Pier. |
+| Linux (GNOME 45 a 51, KDE Plasma 6) | `install.sh` (recomendado), `Pier_x.y.z_amd64.deb` ou `Pier_x.y.z_amd64.AppImage` | O instalador configura o AppImage, o comando e a entrada no menu, sem sudo ou FUSE. Instale o `.deb` com `sudo apt install ./Pier_x.y.z_amd64.deb`, ou torne o AppImage executável com `chmod +x` e rode-o. No KDE Plasma não é preciso mais nada; no GNOME, instale a extensão pelas configurações do Pier. |
+
+#### Instalador para Linux
+
+Execute este comando com seu usuário normal:
+
+```sh
+curl -fsSL https://github.com/pier-dock/pier-dock/releases/latest/download/install.sh | sh
+```
+
+Ou baixe `install.sh` da última release e execute o arquivo localmente:
+
+```sh
+sh ~/Downloads/install.sh
+```
+
+Ele baixa o AppImage x86_64 mais recente, verifica o checksum SHA-256 e instala o Pier em `~/.local/share/pier`, com ícone, entrada no menu de aplicativos e comando `~/.local/bin/pier`. Não é preciso configurar permissões de execução nem o FUSE. O comando funciona no terminal se `~/.local/bin` estiver no `PATH`; a entrada no menu funciona independentemente disso. O download precisa de `curl` ou `wget` e `sha256sum`.
+
+Para instalar sem internet, baixe também o AppImage:
+
+```sh
+sh ~/Downloads/install.sh --appimage ~/Downloads/Pier_x.y.z_amd64.AppImage
+```
+
+Feche o Pier antes de reinstalar ou remover. Para desinstalar mantendo suas configurações:
+
+```sh
+sh ~/Downloads/install.sh --uninstall
+```
+
+O instalador respeita `XDG_DATA_HOME` e `XDG_BIN_HOME`; use os mesmos valores ao desinstalar. As atualizações automáticas continuam disponíveis. Extrair o AppImage ao abrir evita o FUSE, mas aumenta o tempo de inicialização e precisa de espaço temporário em disco.
+
+O instalador não usa o gerenciador de pacotes da distro, mas o aplicativo não roda em todo sistema Linux. As builds oficiais exigem **x86_64 e glibc 2.35 ou mais recente** (compiladas no Ubuntu 22.04), sessão gráfica e bibliotecas de sistema e vídeo compatíveis. O ambiente musl do Alpine e uma instalação padrão do NixOS precisam de suporte de compatibilidade separado. Ainda não há build para Linux ARM. As limitações descritas nas [notas sobre Linux](#linux) continuam valendo, incluindo a extensão do GNOME.
 
 ### Primeira abertura
 
@@ -32,13 +64,13 @@ Os instaladores ainda não têm assinatura de código, então o sistema avisa na
 
 - **Windows:** quando o SmartScreen aparecer, clique em **Mais informações** e depois em **Executar assim mesmo**.
 - **macOS:** arraste o Pier para **Aplicativos** e abra. Quando o macOS disser que não pôde verificar o app, vá em **Ajustes do Sistema** > **Privacidade e Segurança** e clique em **Abrir Mesmo Assim**. Se preferir, rode `xattr -dr com.apple.quarantine /Applications/Pier.app` no Terminal.
-- **Linux:** no GNOME, abra as configurações do Pier, clique em **Instalar extensão** e depois encerre a sessão e entre de novo. A extensão permite que o Pier veja e foque janelas, reserve espaço na tela, esconda o Dash, mostre a área de trabalho e registre os atalhos. No KDE Plasma não há nada para instalar: numa sessão X11 a dock lista as janelas, reserva o espaço na tela e aplica o blur do KWin.
+- **Linux:** no GNOME, abra as configurações do Pier, clique em **Instalar extensão** e depois encerre a sessão e entre de novo. A extensão permite que o Pier veja e foque janelas, reserve espaço na tela, desenhe o vidro atrás da dock e dos painéis, esconda o Dash, mostre a área de trabalho e registre os atalhos. No KDE Plasma não há nada para instalar: numa sessão X11 a dock lista as janelas, reserva o espaço na tela e aplica o blur do KWin.
 
 ### Atualizações
 
 O Pier procura atualizações logo depois de abrir e a cada 12 horas, e nunca reinicia sozinho. Quando houver uma versão nova, aparece um ponto no lançador de apps. Clique nele (ou em **Atualizar para x.y.z** no menu da bandeja) e depois em **Instalar e reiniciar** em **Configurações** > **Geral**. Para parar de procurar, desligue **Procurar atualizações automaticamente** ali.
 
-A atualização pelo app funciona com o instalador do Windows, com o app do macOS e com o AppImage. Se você instalou o pacote `.deb`, baixe e instale cada versão nova pela página de releases.
+A atualização pelo app funciona com o instalador do Windows, com o app do macOS e com o AppImage (incluindo instalações feitas com o `install.sh`). Se você instalou o pacote `.deb`, baixe e instale cada versão nova pela página de releases.
 
 ## Uso
 
@@ -76,9 +108,9 @@ O macOS tem algumas limitações em relação ao Windows:
 
 ### Linux
 
-O Pier tem suporte completo ao GNOME 45 a 49, em Wayland e X11, pela extensão do GNOME Shell. No KDE Plasma 6 não precisa de extensão: numa sessão X11 ele lista as janelas, reserva o espaço na tela e desenha o vidro com o blur do KWin, e no Wayland lista só as janelas dos apps X11. Em outros ambientes de desktop, o Pier só lista janelas em sessões X11 e não consegue esconder o painel nativo. Apps fixados e widgets funcionam em todos.
+O Pier oferece suporte ao GNOME 45 a 51, em Wayland e X11, pela extensão do GNOME Shell. A extensão também desenha o material de vidro desfocado atrás da dock e dos painéis, com cantos arredondados, no GNOME. Em compositors Wayland com `zwlr_layer_shell_v1` e `libgtk-layer-shell` instalados (como KDE Plasma 6 e compositors wlroots como Sway ou Hyprland), o Pier roda nativamente como layer surface: no KDE Plasma 6 ele lista e controla janelas, reserva espaço na tela, oculta em tela cheia, acompanha o cursor e registra atalhos via script do KWin; em compositors wlroots com `zwlr_foreign_toplevel_manager_v1` ele lista e controla janelas e reserva espaço na tela. Em sessões X11, lista janelas e reserva espaço via EWMH (e aplica o blur do KWin no KDE). Sem layer-shell no Wayland, ele cai para o XWayland. Apps fixados e widgets funcionam em todos.
 
-Para deixar a dock em outro monitor, ou fazer ela seguir o cursor, o GNOME precisa da versão 4 da extensão. Se **Configurações** > **Geral** > **Mostrar a dock em** oferecer a atualização, clique em **Atualizar a extensão** e depois encerre a sessão e entre de novo.
+Para usar o material de vidro, deixar a dock em outro monitor ou fazer ela seguir o cursor no GNOME, você precisa da versão 6 da extensão. Se **Configurações** > **Geral** oferecer a atualização, clique em **Atualizar a extensão** e depois encerre a sessão e entre de novo.
 
 Rodando como AppImage, o Pier cadastra a própria entrada de menu e os ícones em `~/.local/share` na primeira execução, então a dock aparece no menu de aplicativos sem nenhum ajuste manual.
 

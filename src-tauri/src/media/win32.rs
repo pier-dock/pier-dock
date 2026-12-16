@@ -12,7 +12,7 @@ use windows::Media::Control::{
 use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
-use super::{image_data_url, publish, thumbnail_key, MediaSession, MediaState};
+use super::{image_data_url, publish, thumbnail_key, MediaSession, MediaState, MAX_ART_BYTES};
 use crate::util::ErrStr;
 
 /// Diferença entre a época do FILETIME (1601) e a do Unix, em unidades de 100ns.
@@ -20,10 +20,11 @@ const FILETIME_UNIX_OFFSET: i64 = 116_444_736_000_000_000;
 
 fn read_thumbnail(reference: IRandomAccessStreamReference) -> Option<String> {
     let stream = reference.OpenReadAsync().ok()?.get().ok()?;
-    let size = stream.Size().ok()? as u32;
-    if size == 0 {
+    let size = stream.Size().ok()?;
+    if size == 0 || size > MAX_ART_BYTES as u64 {
         return None;
     }
+    let size = size as u32;
     let content_type = stream.ContentType().map(|s| s.to_string()).unwrap_or_default();
     let reader = DataReader::CreateDataReader(&stream).ok()?;
     reader.LoadAsync(size).ok()?.get().ok()?;

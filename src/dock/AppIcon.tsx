@@ -5,7 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Menu } from "@tauri-apps/api/menu";
 import { ipc, type DockPosition } from "../lib/ipc";
 import { keys } from "../lib/platform";
-import { useIcon } from "../hooks/useIcon";
+import { useAppIcon } from "../hooks/useIcon";
 import { useDockUpdate } from "./dockUpdate";
 import { Tooltip } from "../ui/Tooltip";
 import { useDockHoverReset } from "./hoverReset";
@@ -44,7 +44,7 @@ interface Props {
 }
 
 export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, onPreview, onHoverChange }: Props) {
-  const src = useIcon(app.iconKey);
+  const src = useAppIcon(app, app.iconKey);
   const bounce = useAnimationControls();
   const { mouse, position } = useContext(MagnifyCtx)!;
   const [hover, setHover] = useState(false);
