@@ -573,6 +573,36 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     return null;
   };
 
+  // Numa barra em pé, conteúdo maior que a tela quebra em colunas em vez de sair pelas duas
+  // pontas. A largura precisa ser explícita: `max-content` não conta as colunas que o wrap cria.
+  const [dockColumns, setDockColumns] = useState(1);
+  useEffect(() => {
+    if (!vertical || full) {
+      setDockColumns(1);
+      return;
+    }
+    const measure = () => {
+      const bar = barRef.current;
+      if (!bar) return;
+      const style = getComputedStyle(bar);
+      const gap = parseFloat(style.rowGap) || 0;
+      const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+      let total = padding;
+      let count = 0;
+      for (const child of Array.from(bar.children) as HTMLElement[]) {
+        if (child.classList.contains("tooltip") || child.offsetParent === null) continue;
+        total += child.offsetHeight;
+        count++;
+      }
+      total += gap * Math.max(0, count - 1);
+      const available = (bar.parentElement?.clientHeight || window.innerHeight) - 2 * metrics.margin;
+      setDockColumns(Math.max(1, Math.ceil(total / Math.max(1, available))));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [vertical, full, position, order, apps, config.widgets, config.iconSize, config.dockHeight, metrics.barThickness, metrics.margin]);
+
   // Clicar em qualquer outro lugar da dock fecha o painel aberto; o próprio tile alterna o dele.
   const onPointerDown = (e: React.PointerEvent) => {
     if (!(e.target as Element).closest("[data-widget]")) ipc.closePanel();
@@ -589,7 +619,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   };
   if (vertical) {
     barStyle[position === "left" ? "left" : "right"] = full ? 0 : metrics.margin;
-    barStyle.width = metrics.barThickness;
+    barStyle.width = metrics.barThickness * dockColumns;
     barStyle.padding = `${metrics.padding}px 0`;
   } else {
     barStyle[position === "top" ? "top" : "bottom"] = full ? 0 : metrics.margin;
@@ -610,7 +640,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     >
       <div
         ref={barRef}
-        className={`dock-bar ${full ? "dock-full" : ""} ${visible ? "" : "dock-hidden"}`}
+        className={`dock-bar ${full ? "dock-full" : ""} ${dockColumns > 1 ? "dock-wrapped" : ""} ${visible ? "" : "dock-hidden"}`}
         data-glass
         style={barStyle}
         onMouseMove={(e) => mouse.set(vertical ? e.clientY : e.clientX)}

@@ -74,6 +74,7 @@
   }
 }
 
+
 /* Largura total: a barra vai de ponta a ponta com as quinas retas e sem a borda do lado que
    encosta na tela, como um painel. */
 .dock-bar.dock-full {
@@ -103,8 +104,25 @@
   top: 0;
   bottom: 0;
   height: fit-content;
+  max-height: calc(100% - 16px);
   margin: auto 0;
   flex-direction: column;
+  /* Conteúdo maior que a tela: em vez de estourar para fora nas duas pontas, quebra em colunas
+     para dentro da tela. A primeira coluna fica na borda; as seguintes crescem para o centro. */
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+}
+
+/* A largura vem do número de colunas calculado no Dock; com mais de uma, a altura precisa ser
+   definida para o flex quebrar as linhas. */
+.dock-root[data-pos="left"] .dock-bar.dock-wrapped,
+.dock-root[data-pos="right"] .dock-bar.dock-wrapped {
+  height: calc(100% - 16px);
+}
+
+.dock-root[data-pos="right"] .dock-bar {
+  flex-wrap: wrap-reverse;
 }
 
 .dock-root[data-pos="left"] .dock-bar.dock-full {
@@ -163,15 +181,14 @@ html[data-reduced-effects="true"] .dock-bar {
   margin-right: var(--dock-item-offset, 3px);
 }
 
-/* Na vertical os itens se encostam pelo topo, não pela esquerda. O recuo do lado de dentro da
-   barra (o `--dock-item-offset` do eixo da espessura) continua valendo em todos eles. */
-.dock-root[data-pos="top"] .dock-item + .dock-item,
+/* Numa barra em pé os itens se encostam pelo topo, não pela esquerda — só nas laterais: numa
+   barra de cima os itens ficam lado a lado, e um `margin-top` aqui sobrescreveria o recuo
+   (`--dock-item-offset`) de todos menos o primeiro, deixando os ícones desalinhados. */
 .dock-root[data-pos="left"] .dock-item + .dock-item,
 .dock-root[data-pos="right"] .dock-item + .dock-item {
   margin-top: -2px;
 }
 
-.dock-root[data-pos="top"] .widget-slot + .widget-slot,
 .dock-root[data-pos="left"] .widget-slot + .widget-slot,
 .dock-root[data-pos="right"] .widget-slot + .widget-slot {
   margin-left: 0;
