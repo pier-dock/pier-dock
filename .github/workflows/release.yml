@@ -166,3 +166,27 @@ jobs:
           app=$(find src-tauri/target -path '*/bundle/macos/*.app' -maxdepth 6 | head -1)
           codesign -dv "$app" 2>&1 | grep -E '^(Authority|Signature|Identifier)'
           codesign -dr - "$app"
+
+      - name: Package the Linux installer
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p linux-installer
+          images=(src-tauri/target/release/bundle/appimage/*.AppImage)
+          test "${#images[@]}" -eq 1
+          cp "${images[0]}" linux-installer/Pier-linux-x86_64.AppImage
+          cp scripts/install.sh linux-installer/install.sh
+          cd linux-installer
+          sha256sum Pier-linux-x86_64.AppImage > Pier-linux-x86_64.AppImage.sha256
+
+      - name: Attach Linux installer to release
+        if: runner.os == 'Linux' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" linux-installer/* --clobber
+
+      - name: Upload Linux installer for manual builds
+        if: runner.os == 'Linux' && github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pier-linux-installer
+          path: linux-installer/*
