@@ -12,12 +12,14 @@ import { MarketWidget } from "./MarketWidget";
 import { NotesWidget } from "./NotesWidget";
 import { PokemonWidget } from "./PokemonWidget";
 import { NotificationsWidget } from "./NotificationsWidget";
+import { GitStatusWidget } from "./GitStatusWidget";
+import { LocalPortsWidget } from "./LocalPortsWidget";
 
 import type { WidgetData } from "./widgetData";
 export type { WidgetData } from "./widgetData";
 
 /** Widgets com formato largo e compacto. */
-export const RESIZABLE = new Set<WidgetKind>(["media", "github-review", "github-mine", "github-contrib", "weather", "pomodoro", "system-usage", "calendar", "ai-usage", "market", "notes", "notifications"]);
+export const RESIZABLE = new Set<WidgetKind>(["media", "github-review", "github-mine", "github-contrib", "weather", "pomodoro", "system-usage", "calendar", "ai-usage", "market", "notes", "notifications", "git-status", "local-ports"]);
 
 /** Formatos de um widget redimensionável, na ordem do seletor. */
 export function formatsOf(kind: WidgetKind): WidgetSize[] {
@@ -77,5 +79,9 @@ export function WidgetView({ kind, size, data }: { kind: WidgetKind; size: Widge
       return <PokemonWidget />;
     case "notifications":
       return <NotificationsWidget wide={wide} />;
+    case "git-status":
+      return <GitStatusWidget wide={wide} />;
+    case "local-ports":
+      return <LocalPortsWidget wide={wide} />;
   }
 }

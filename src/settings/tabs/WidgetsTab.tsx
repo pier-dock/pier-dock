@@ -14,7 +14,7 @@ import { useMarket } from "../../hooks/useMarket";
 import { useNotes } from "../../hooks/useNotes";
 import { RESIZABLE, WidgetView, formatsOf, type WidgetData } from "../../widgets/WidgetView";
 import { FitScale } from "../../widgets/FitScale";
-import { AgentSessionsOptions, AiUsageOptions, CalendarOptions, MarketOptions, PokemonOptions, PomodoroOptions, WeatherOptions } from "./WidgetOptions";
+import { AgentSessionsOptions, AiUsageOptions, CalendarOptions, GitStatusOptions, MarketOptions, PokemonOptions, PomodoroOptions, WeatherOptions } from "./WidgetOptions";
 import { Card, Row } from "../../ui/Card";
 import { Segmented } from "../../ui/Segmented";
 import { Switch } from "../../ui/Switch";
@@ -53,6 +53,8 @@ const WIDGETS: Record<WidgetKind, { group: Group; tint: [string, string] }> = {
   "ai-agents": { group: "productivity", tint: ["#3A2E1E", "#20242C"] },
   pokemon: { group: "fun", tint: ["#3A3A12", "#1E2A4A"] },
   notifications: { group: "system", tint: ["#3A1E2A", "#20242C"] },
+  "git-status": { group: "productivity", tint: ["#4A2418", "#20242C"] },
+  "local-ports": { group: "productivity", tint: ["#123A3A", "#20242C"] },
 };
 
 const isWidget = (key: string) => key.startsWith("widget:");
@@ -215,6 +217,7 @@ function WidgetDialog({
             {widget.kind === "market" && <MarketOptions config={config} update={update} />}
             {widget.kind === "pomodoro" && <PomodoroOptions config={config} update={update} />}
             {widget.kind === "calendar" && <CalendarOptions />}
+            {widget.kind === "git-status" && <GitStatusOptions config={config} update={update} />}
             {widget.kind === "ai-usage" && <AiUsageOptions config={config} update={update} />}
             {widget.kind === "ai-agents" && <AgentSessionsOptions config={config} update={update} />}
             {widget.kind === "pokemon" && <PokemonOptions config={config} update={update} />}

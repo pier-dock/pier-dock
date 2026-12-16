@@ -77,6 +77,8 @@ const config: Config = {
     { kind: "notes", enabled: params.has("new"), size: "wide" },
     { kind: "notifications", enabled: params.has("new"), size: params.has("notif-wide") ? "wide" : "small" },
     { kind: "show-desktop", enabled: params.has("new"), size: "small" },
+    { kind: "git-status", enabled: params.has("dev"), size: "wide" },
+    { kind: "local-ports", enabled: params.has("dev"), size: "wide" },
     { kind: "do-not-disturb", enabled: params.has("new"), size: "small" },
     { kind: "keyboard-layout", enabled: params.has("new"), size: "small" },
     { kind: "pokemon", enabled: false, size: "small" },
@@ -107,6 +109,8 @@ const config: Config = {
   marketCoins: ["BTC"],
   marketPollMinutes: 5,
   pomodoro: { preset: "25-5", focusMinutes: 25, breakMinutes: 5 },
+  devRepos: ["/home/ana/code/pier-dock", "/home/ana/code/site"],
+  devRepoPinned: null,
   language: "system",
   autoUpdate: true,
   claudePetEnabled: true,
@@ -601,6 +605,30 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     }
     return pomodoro;
   },
+  git_overview: () => ({
+    focused: config.devRepoPinned ?? config.devRepos[0] ?? null,
+    repos: config.devRepos.map((path, i) => ({
+      path,
+      name: path.split("/").pop(),
+      branch: i ? "main" : "feature/git-status-widget",
+      ahead: i ? 0 : 2,
+      behind: 0,
+      files: i ? 0 : 3,
+      staged: i ? 0 : 1,
+      changed: i ? 0 : 1,
+      untracked: i ? 0 : 1,
+      conflicts: 0,
+      error: null,
+    })),
+  }),
+  open_dev_repo: () => null,
+  local_ports: () => [
+    { port: 3000, pid: 4812, name: "node" },
+    { port: 5173, pid: 5120, name: "node" },
+    { port: 5432, pid: null, name: "" },
+  ],
+  open_local_port: () => null,
+  stop_local_port: () => true,
   system_usage: () => usage,
   top_apps_usage: () => [
     { name: "Brave Browser", cpu: 18 },
