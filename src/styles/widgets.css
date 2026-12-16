@@ -1407,7 +1407,8 @@
 }
 
 .git-tile.wide {
-  width: 176px;
+  width: auto;
+  max-width: 140px;
   height: 48px;
   gap: 9px;
   padding: 0 10px;

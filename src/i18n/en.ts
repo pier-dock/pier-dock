@@ -99,7 +99,7 @@ export const en: Dict = {
     tileError: (name) => `${name}: couldn't read Git`,
     tileLabel: (name, branch, summary) => `${name}, branch ${branch}, ${summary}`,
     clean: "clean",
-    files: (n) => (n === 1 ? "1 file changed" : `${n} files changed`),
+    files: (n) => `${n} changed`,
     conflicts: (n) => (n === 1 ? "1 conflict" : `${n} conflicts`),
     staged: (n) => `${n} staged`,
     changed: (n) => `${n} modified`,

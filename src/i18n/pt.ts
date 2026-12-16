@@ -97,7 +97,7 @@ export const pt = {
     tileError: (name: string) => `${name}: não deu para ler o Git`,
     tileLabel: (name: string, branch: string, summary: string) => `${name}, branch ${branch}, ${summary}`,
     clean: "limpo",
-    files: (n: number) => (n === 1 ? "1 arquivo alterado" : `${n} arquivos alterados`),
+    files: (n: number) => (n === 1 ? "1 alterado" : `${n} alterados`),
     conflicts: (n: number) => (n === 1 ? "1 conflito" : `${n} conflitos`),
     staged: (n: number) => (n === 1 ? "1 no stage" : `${n} no stage`),
     changed: (n: number) => (n === 1 ? "1 modificado" : `${n} modificados`),

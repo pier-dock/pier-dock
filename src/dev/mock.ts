@@ -77,7 +77,7 @@ const config: Config = {
     { kind: "notes", enabled: params.has("new"), size: "wide" },
     { kind: "notifications", enabled: params.has("new"), size: params.has("notif-wide") ? "wide" : "small" },
     { kind: "show-desktop", enabled: params.has("new"), size: "small" },
-    { kind: "git-status", enabled: params.has("new"), size: "wide" },
+    { kind: "git-status", enabled: params.has("dev"), size: "wide" },
     { kind: "do-not-disturb", enabled: params.has("new"), size: "small" },
     { kind: "keyboard-layout", enabled: params.has("new"), size: "small" },
     { kind: "pokemon", enabled: false, size: "small" },
