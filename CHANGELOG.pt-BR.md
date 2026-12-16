@@ -2,7 +2,18 @@
 
 O que mudou em cada versão do Pier. O app mostra estas notas uma vez depois de se atualizar, então escreva para quem usa. Antes de criar a tag de uma release, adicione uma seção `## <versão>` aqui e no `CHANGELOG.md`.
 
-## Unreleased
+## 0.29.0
+
+### Widget de Git
+- **Novo widget:** o widget **Git** mostra a branch atual e quantos arquivos têm mudanças, em âmbar quando há mudanças e em vermelho com conflitos. Clique para ver seus repositórios, fixar um ou abrir a pasta dele.
+- **Repositórios:** adicione um, ou escolha a pasta de um projeto para adicionar todos os que estão dentro dela. Sem nenhum fixado, o widget acompanha a sua última sessão de IA. Ligue em **Configurações > Widgets**.
+
+### Widget de portas locais
+- **Novo widget:** o widget **Portas locais** lista os servidores de desenvolvimento e outros processos escutando em uma porta acima de 1024. Pela lista, abra o `localhost` no navegador ou encerre o processo: encerrar pede um segundo clique, e **Forçar** só aparece se o processo continuar rodando.
+
+### Widget de Pipeline
+- **Novo widget:** o widget **Pipeline** mostra o status e a duração do último run do GitHub Actions do seu repositório, na branch atual. Clique para ver os runs recentes e abrir os logs no GitHub.
+- **Configuração:** ele usa os mesmos repositórios do widget de Git e a conta do GitHub que você conectou ao Pier.
 
 ### Correções
 - **macOS:** a dock agora some enquanto um app está em tela cheia, como um vídeo no navegador ou um jogo, e não volta mais quando o mouse encosta na borda da tela. Com a dock em todas as telas, só a daquele monitor some.
