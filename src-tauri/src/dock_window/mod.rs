@@ -41,6 +41,13 @@ static POSITION: AtomicU8 = AtomicU8::new(BOTTOM);
 /// A dock está à mostra (ou escondida pelo "ocultar automaticamente"). Começa escondida: ela entra
 /// na tela quando a página já desenhou a barra (`start_monitor_watch`).
 static VISIBLE: AtomicBool = AtomicBool::new(false);
+/// O frontend já respondeu via IPC (hit-rect/layout): a página carregou. No Wayland nativo o
+/// wake de frames só pode começar daí — desenhar durante o load quebra a superfície do webview.
+static FRONTEND_READY: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn frontend_ready() -> bool {
+    FRONTEND_READY.load(Ordering::SeqCst)
+}
 /// A dock está fora da tela de propósito: abrindo o Pier ou trocando de monitor.
 static MOVING: AtomicBool = AtomicBool::new(true);
 /// Um app ocupa a tela inteira do monitor da dock; ela some até ele sair, mesmo com o mouse na borda.
@@ -179,7 +186,13 @@ fn target_monitor(window: &WebviewWindow) -> Option<Monitor> {
             }
         }
     }
-    window.primary_monitor().ok().flatten()
+    // No Wayland o tao nem sempre sabe o monitor primário (wl_output não tem esse conceito);
+    // sem ele, o primeiro monitor da lista é o alvo.
+    window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.available_monitors().ok().and_then(|mut m| if m.is_empty() { None } else { Some(m.remove(0)) }))
 }
 
 #[derive(Serialize)]
@@ -359,6 +372,9 @@ static LAYOUT: Mutex<Layout> = Mutex::new(Layout { reserved: 72.0, window_size: 
 static HITS: Mutex<Option<HashMap<String, HitRect>>> = Mutex::new(None);
 /// A área do Clawd, por janela: cada dock tem o seu, em coordenadas da própria janela.
 static PET: Mutex<Option<HashMap<String, HitRect>>> = Mutex::new(None);
+/// Última posição física calculada para cada dock, usada pelos painéis no Wayland onde
+/// `outer_position()` não devolve coordenadas globais de tela.
+static PLACEMENTS: Mutex<Option<HashMap<String, (i32, i32)>>> = Mutex::new(None);
 /// Visibilidade das janelas extras que não são a da principal: pelo hover do próprio monitor
 /// (macOS) ou pela tela cheia dele (Linux). As que não estão aqui seguem `VISIBLE`.
 static EXTRA_VISIBLE: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
@@ -537,6 +553,7 @@ pub fn set_dock_hover(window: WebviewWindow, hovering: bool) {
 /// dela e o vidro é posicionado na janela que mediu.
 #[tauri::command]
 pub fn set_hit_rect(window: WebviewWindow, rect: HitRect) {
+    FRONTEND_READY.store(true, Ordering::SeqCst);
     let label = window.label().to_string();
     {
         let mut hits = HITS.lock().unwrap();
@@ -557,6 +574,9 @@ pub fn forget_window(label: &str) {
         m.remove(label);
     }
     store_pet(label, None);
+    if let Some(m) = PLACEMENTS.lock().unwrap().as_mut() {
+        m.remove(label);
+    }
     if let Some(m) = EXTRA_VISIBLE.lock().unwrap().as_mut() {
         m.remove(label);
     }
@@ -619,6 +639,14 @@ fn reserved_band(monitor: Band, reserved: i32) -> Band {
         RIGHT => Band::new(monitor.right - reserved, monitor.top, monitor.right, monitor.bottom),
         _ => Band::new(monitor.left, monitor.bottom - reserved, monitor.right, monitor.bottom),
     }
+}
+
+/// Posição física global da janela da dock (pixels de tela).
+pub fn dock_position(window: &WebviewWindow) -> Option<(i32, i32)> {
+    if let Some(pos) = PLACEMENTS.lock().unwrap().as_ref().and_then(|m| m.get(window.label()).copied()) {
+        return Some(pos);
+    }
+    window.outer_position().ok().map(|p| (p.x, p.y))
 }
 
 /// Faixa reservada no monitor da dock `window`, em pixels físicos de tela.
@@ -702,15 +730,15 @@ pub fn at_dock_edge(cx: f64, cy: f64, window: Band, scale: f64) -> bool {
 // O macOS não reserva área de trabalho, então só posiciona a janela; o Windows usa só a faixa.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) struct Placement {
-    x: i32,
-    y: i32,
-    width: u32,
-    height: u32,
+    pub(crate) x: i32,
+    pub(crate) y: i32,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
     /// Faixa que janelas maximizadas não devem ocupar.
     band: Band,
     /// Limites do monitor onde a janela ficou.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
-    monitor: Band,
+    pub(crate) monitor: Band,
 }
 
 /// Retângulo `(x, y, largura, altura)` da janela na borda dada. `inset` é o que não pertence às
@@ -752,6 +780,7 @@ pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Opt
         let _ = window.set_size(PhysicalSize::new(width, height));
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }
+    PLACEMENTS.lock().unwrap().get_or_insert_with(HashMap::new).insert(window.label().to_string(), (x, y));
     Some(Placement { x, y, width, height, band: reserved_band(bounds, reserved), monitor: bounds })
 }
 

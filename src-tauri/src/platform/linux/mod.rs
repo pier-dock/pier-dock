@@ -1,15 +1,18 @@
 //! Linux. No GNOME (Wayland ou X11) a extensão `pier@pier.dev` dá acesso às janelas, reserva o
 //! espaço da tela e esconde o Dash. No KDE Plasma 6 (X11) o EWMH e os struts bastam: o Pier lista
 //! as janelas, reserva a área de trabalho e desenha o vidro com o blur do KWin, sem extensão
-//! nenhuma. Numa sessão Plasma Wayland a dock roda no XWayland, então ela vê os apps X11, mas não
-//! as janelas dos apps nativos do Wayland. Nas outras DEs, só sessões X11 funcionam (EWMH). A
-//! janela da dock roda sempre via X11/XWayland, porque um cliente Wayland comum não pode se
-//! posicionar na tela.
+//! nenhuma. Na sessão Wayland, quando o compositor anuncia o layer-shell (KWin, wlroots), a
+//! dock roda nativa como `wl_layer_surface`; senão (GNOME/Mutter) ela vai para o XWayland, onde
+//! pode se posicionar como janela `_NET_WM_WINDOW_TYPE_DOCK`. Nas outras DEs sem layer-shell,
+//! só sessões X11 funcionam (EWMH).
 
 pub mod dbus;
 pub mod desktop_entry;
 pub mod desktop_integration;
+pub mod foreign_toplevel;
 pub mod gnome_shell;
+pub mod kwin;
+pub mod layer_shell;
 pub mod x11;
 
 use super::PlatformInfo;
@@ -36,7 +39,7 @@ pub fn is_gnome() -> bool {
 }
 
 /// Sessão do KDE Plasma. No Plasma 6 (X11) a dock é completa: janelas, espaço reservado e o blur
-/// do KWin. No Wayland, ela roda no XWayland e vê só os apps X11.
+/// do KWin. No Wayland ela usa o layer-shell do KWin (sem o blur via X11).
 pub fn is_kde() -> bool {
     current_desktop_is("kde")
 }
@@ -46,25 +49,93 @@ pub fn is_x11_session() -> bool {
     !is_wayland() && std::env::var_os("DISPLAY").is_some()
 }
 
-/// Tem que rodar antes do GTK iniciar: no Wayland a dock e os painéis vão para o XWayland, onde
-/// podem escolher a própria posição e ficar acima das outras janelas.
+/// A sessão Wayland roda a dock nativamente (layer-shell) quando o compositor a anuncia;
+/// `prepare_env` marca `PIER_WAYLAND_NATIVE` para o backend saber, sem depender de estado global.
+pub fn is_native_wayland() -> bool {
+    std::env::var_os("PIER_WAYLAND_NATIVE").is_some()
+}
+
+/// O compositor anuncia `zwlr_layer_shell_v1`? Sonda de registro via libwayland-client, antes
+/// do GTK escolher o backend (depois do `gtk_init` a escolha já foi feita).
+fn layer_shell_supported() -> bool {
+    use std::ffi::{c_char, c_void, CStr};
+    use std::ptr::{null, null_mut};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    // Os atalhos `wl_display_get_registry`/`wl_registry_add_listener`/`wl_registry_destroy` são
+    // inline no header (somem no link); abaixo, as chamadas de proxy que eles embrulham.
+    #[link(name = "wayland-client")]
+    extern "C" {
+        fn wl_display_connect(name: *const c_char) -> *mut c_void;
+        fn wl_display_roundtrip(display: *mut c_void) -> i32;
+        fn wl_display_disconnect(display: *mut c_void);
+        fn wl_proxy_get_version(proxy: *mut c_void) -> u32;
+        fn wl_proxy_marshal_flags(proxy: *mut c_void, opcode: u32, iface: *const c_void, version: u32, flags: u32, ...) -> *mut c_void;
+        fn wl_proxy_add_listener(proxy: *mut c_void, listener: *const c_void, data: *mut c_void) -> i32;
+        fn wl_proxy_destroy(proxy: *mut c_void);
+        static wl_registry_interface: u8;
+    }
+    #[repr(C)]
+    struct RegistryListener {
+        global: extern "C" fn(*mut c_void, *mut c_void, u32, *const c_char, u32),
+        global_remove: extern "C" fn(*mut c_void, *mut c_void, u32),
+    }
+    static FOUND: AtomicBool = AtomicBool::new(false);
+    extern "C" fn on_global(_data: *mut c_void, _registry: *mut c_void, _name: u32, iface: *const c_char, _version: u32) {
+        if !iface.is_null() && unsafe { CStr::from_ptr(iface) } == c"zwlr_layer_shell_v1" {
+            FOUND.store(true, Ordering::SeqCst);
+        }
+    }
+    extern "C" fn on_global_remove(_data: *mut c_void, _registry: *mut c_void, _name: u32) {}
+    unsafe {
+        let display = wl_display_connect(null());
+        if display.is_null() {
+            return false;
+        }
+        // `wl_display.get_registry` (opcode 1) sem atalho inline do header.
+        let version = wl_proxy_get_version(display);
+        let registry = wl_proxy_marshal_flags(display, 1, std::ptr::addr_of!(wl_registry_interface).cast::<c_void>(), version, 0, null::<c_void>());
+        if registry.is_null() {
+            wl_display_disconnect(display);
+            return false;
+        }
+        let listener = RegistryListener { global: on_global, global_remove: on_global_remove };
+        wl_proxy_add_listener(registry, (&raw const listener).cast(), null_mut());
+        wl_display_roundtrip(display);
+        let found = FOUND.load(Ordering::SeqCst);
+        wl_proxy_destroy(registry);
+        wl_display_disconnect(display);
+        found
+    }
+}
+
+/// Tem que rodar antes do GTK iniciar. No Wayland com layer-shell a dock é nativa; sem ele
+/// (GNOME/Mutter) vai para o XWayland, onde pode escolher a própria posição. Um `GDK_BACKEND`
+/// já definido pelo usuário é respeitado (e desliga o nativo).
 pub fn prepare_env() {
-    if is_wayland() && std::env::var_os("GDK_BACKEND").is_none() {
+    if !is_wayland() || std::env::var_os("GDK_BACKEND").is_some() {
+        return;
+    }
+    if layer_shell_supported() && layer_shell::available() {
+        std::env::set_var("GDK_BACKEND", "wayland");
+        std::env::set_var("PIER_WAYLAND_NATIVE", "1");
+    } else {
         std::env::set_var("GDK_BACKEND", "x11");
     }
 }
 
 pub fn info() -> PlatformInfo {
     let extension = gnome_shell::available();
-    let window_list = if extension || is_x11_session() {
+    let kwin = kwin::available();
+    let toplevel = foreign_toplevel::available();
+    let window_list = if extension || is_x11_session() || kwin || toplevel {
         "ok"
     } else if is_gnome() && gnome_shell::extension_installed() {
         "needs-relogin"
     } else if is_gnome() {
         "needs-extension"
     } else if is_kde() && std::env::var_os("DISPLAY").is_some() {
-        // Plasma Wayland: o EWMH do XWayland enxerga os apps X11; as janelas dos apps nativos do
-        // Wayland só apareceriam com uma ponte do lado do KWin (um script, como a extensão do GNOME).
+        // Plasma Wayland sem KWin scripting: o EWMH do XWayland enxerga só os apps X11.
         "x11-only"
     } else {
         "unsupported"
@@ -73,13 +144,13 @@ pub fn info() -> PlatformInfo {
         os: "linux",
         window_list,
         hide_native: extension,
-        shortcuts: extension || is_x11_session(),
+        shortcuts: extension || is_x11_session() || kwin,
         glass: crate::backdrop::supported(),
         liquid_glass: false,
-        // No XWayland o cursor global só é atualizado sobre janelas X11; a extensão 4 o lê pelo Shell.
-        follow_cursor: is_x11_session() || gnome_shell::pointer().is_some(),
-        reserve_any_monitor: gnome_shell::reserves_any_monitor(),
-        fullscreen_per_monitor: gnome_shell::fullscreen_per_monitor(),
+        // No XWayland o cursor global só é atualizado sobre janelas X11; a extensão 4 lê pelo Shell e o KWin lê `workspace.cursorPos`.
+        follow_cursor: is_x11_session() || gnome_shell::pointer().is_some() || kwin,
+        reserve_any_monitor: gnome_shell::reserves_any_monitor() || is_native_wayland(),
+        fullscreen_per_monitor: gnome_shell::fullscreen_per_monitor() || kwin,
     }
 }
 

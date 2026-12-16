@@ -76,7 +76,7 @@ O macOS tem algumas limitações em relação ao Windows:
 
 ### Linux
 
-O Pier tem suporte completo ao GNOME 45 a 49, em Wayland e X11, pela extensão do GNOME Shell. No KDE Plasma 6 não precisa de extensão: numa sessão X11 ele lista as janelas, reserva o espaço na tela e desenha o vidro com o blur do KWin, e no Wayland lista só as janelas dos apps X11. Em outros ambientes de desktop, o Pier só lista janelas em sessões X11 e não consegue esconder o painel nativo. Apps fixados e widgets funcionam em todos.
+O Pier oferece suporte ao GNOME 45 a 49, em Wayland e X11, pela extensão do GNOME Shell. Em compositors Wayland com `zwlr_layer_shell_v1` e `libgtk-layer-shell` instalados (como KDE Plasma 6 e compositors wlroots como Sway ou Hyprland), o Pier roda nativamente como layer surface: no KDE Plasma 6 ele lista e controla janelas, reserva espaço na tela, oculta em tela cheia, acompanha o cursor e registra atalhos via script do KWin; em compositors wlroots com `zwlr_foreign_toplevel_manager_v1` ele lista e controla janelas e reserva espaço na tela. Em sessões X11, lista janelas e reserva espaço via EWMH (e aplica o blur do KWin no KDE). Sem layer-shell no Wayland, ele cai para o XWayland. Apps fixados e widgets funcionam em todos.
 
 Para deixar a dock em outro monitor, ou fazer ela seguir o cursor, o GNOME precisa da versão 4 da extensão. Se **Configurações** > **Geral** > **Mostrar a dock em** oferecer a atualização, clique em **Atualizar a extensão** e depois encerre a sessão e entre de novo.
 

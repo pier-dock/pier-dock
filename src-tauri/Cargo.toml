@@ -122,3 +122,7 @@ lto = true
 codegen-units = 1
 opt-level = "s"
 strip = true
+
+# muda vendorizado: popup pai em toplevel invisível no Wayland nativo (ver vendor/muda).
+[patch.crates-io]
+muda = { path = "vendor/muda" }

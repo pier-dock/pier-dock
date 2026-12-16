@@ -29,7 +29,8 @@ fn with_backdrops<T>(f: impl FnOnce(&mut HashMap<String, Backdrop>) -> T) -> T {
 
 pub fn supported() -> bool {
     static SUPPORTED: OnceLock<bool> = OnceLock::new();
-    *SUPPORTED.get_or_init(|| x11::get().map(|x| x.blur_supported()).unwrap_or(false))
+    // No Wayland nativo não há XID para o `_KDE_NET_WM_BLUR_BEHIND_REGION`; o vidro vira só tinta.
+    *SUPPORTED.get_or_init(|| !crate::platform::linux::is_native_wayland() && x11::get().map(|x| x.blur_supported()).unwrap_or(false))
 }
 
 /// Faixas `[x, y, largura, altura]` que cobrem um retângulo de cantos arredondados (pixels).

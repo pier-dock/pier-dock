@@ -76,7 +76,7 @@ macOS has some limitations compared to Windows:
 
 ### Linux
 
-Pier fully supports GNOME 45 to 49 on Wayland and X11 through its GNOME Shell extension. On KDE Plasma 6 it needs no extension: in an X11 session it lists windows, reserves screen space and blurs with KWin, and on Wayland it lists only the windows of X11 apps. On other desktop environments, Pier can list windows only in X11 sessions, and it can't hide the native panel. Pinned apps and widgets work everywhere.
+Pier supports GNOME 45 to 49 on Wayland and X11 through its GNOME Shell extension. On Wayland compositors with `zwlr_layer_shell_v1` and `libgtk-layer-shell` installed (such as KDE Plasma 6 and wlroots compositors like Sway or Hyprland), Pier runs natively as a layer surface: on KDE Plasma 6 it lists and controls windows, reserves screen space, handles fullscreen hiding, tracks the cursor, and registers shortcuts via KWin scripting; on wlroots compositors with `zwlr_foreign_toplevel_manager_v1` it lists and controls windows and reserves screen space. On X11 sessions it lists windows and reserves screen space via EWMH (and blurs with KWin on KDE). Without layer-shell on Wayland (such as GNOME without the extension or systems missing `libgtk-layer-shell`), it falls back to XWayland. Pinned apps and widgets work everywhere.
 
 To keep the dock on another monitor, or have it follow the cursor, on GNOME you need version 4 of the extension. If **Settings** > **General** > **Show the dock on** offers to update it, select **Update the extension**, and then log out and log back in.
 

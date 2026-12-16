@@ -255,8 +255,16 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     // deslocar a área clicável.
     const sender = latestSender(ipc.setHitRect, sameHitRect, console.error);
     let frame: number | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const report = () => {
-      frame = null;
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+        frame = null;
+      }
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
       const rect = barRect(position, full, metrics.margin, { width: bar.offsetWidth, height: bar.offsetHeight }, {
         width: window.innerWidth,
         height: window.innerHeight,
@@ -265,7 +273,11 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
       sender.submit({ x: rect.x, y: rect.y, width: rect.width, height: rect.height, radius });
     };
     const schedule = () => {
-      if (frame === null) frame = requestAnimationFrame(report);
+      if (frame !== null || timer !== null) return;
+      frame = requestAnimationFrame(report);
+      // No Wayland (layer surface sem foco de teclado) o relógio de frames pode nunca disparar
+      // com a janela parada; o relatório não pode depender só dele.
+      timer = setTimeout(report, 100);
     };
     const observer = new ResizeObserver(schedule);
     observer.observe(bar);
@@ -279,6 +291,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
       material.disconnect();
       window.removeEventListener("resize", schedule);
       if (frame !== null) cancelAnimationFrame(frame);
+      if (timer !== null) clearTimeout(timer);
       sender.dispose();
     };
   }, [position, full, metrics.margin]);

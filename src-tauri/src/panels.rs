@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
-use crate::dock_window::{is_dock_bar, position, reserved_rect, DOCK_LABEL, LEFT, RIGHT, TOP};
+use crate::dock_window::{dock_position, is_dock_bar, position, reserved_rect, DOCK_LABEL, LEFT, RIGHT, TOP};
 use crate::util::ErrStr;
 
 pub const SETTINGS_LABEL: &str = "settings";
@@ -100,7 +100,7 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
         return Ok(());
     }
     let reserved = reserved_rect(&dock).ok_or(crate::i18n::tr("monitor não encontrado", "monitor not found"))?;
-    let dock_pos = dock.outer_position().err_str()?;
+    let dock_pos = dock_position(&dock).ok_or(crate::i18n::tr("posição da dock indisponível", "dock position unavailable"))?;
 
     let scale = reserved.scale;
     let monitor = reserved.monitor;
@@ -108,8 +108,8 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
     let (w, h) = (width * scale, height * scale);
     // O painel abre para dentro da tela, encostado na faixa reservada e centrado no widget.
     let anchor = (
-        dock_pos.x as f64 + anchor_x * scale,
-        dock_pos.y as f64 + anchor_y * scale,
+        dock_pos.0 as f64 + anchor_x * scale,
+        dock_pos.1 as f64 + anchor_y * scale,
     );
     let centered_x = clamp(anchor.0 - w / 2.0, monitor.left as f64 + margin, monitor.right as f64 - w - margin);
     let centered_y = clamp(anchor.1 - h / 2.0, monitor.top as f64 + margin, monitor.bottom as f64 - h - margin);
@@ -125,7 +125,7 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
     let label = format!("panel-{}", PANEL_COUNTER.fetch_add(1, Ordering::SeqCst));
     let builder = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
         .initialization_script(view_script("panel", &kind, Some((anchor_x, anchor_y))))
-        .title("Pier")
+        .title("Pier Panel")
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -142,11 +142,33 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
         if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
             let _ = window.show();
             let _ = window.set_focus();
+            if crate::platform::linux::is_native_wayland() {
+                let w = window.clone();
+                let _ = window.run_on_main_thread(move || {
+                    if let Ok(gw) = w.gtk_window() {
+                        crate::platform::linux::layer_shell::focus_window(&gw);
+                    }
+                });
+            }
         }
     });
     #[cfg(target_os = "macos")]
     let builder = builder.accept_first_mouse(true);
     let window = builder.build().err_str()?;
+    #[cfg(target_os = "linux")]
+    if crate::platform::linux::is_native_wayland() {
+        let _ = window.as_ref().set_bounds(tauri::Rect {
+            position: tauri::Position::Physical(tauri::PhysicalPosition::new(0, 0)),
+            size: tauri::Size::Physical(tauri::PhysicalSize::new(w.round().max(1.0) as u32, h.round().max(1.0) as u32)),
+        });
+        let win = window.clone();
+        let (px, py, pw, ph) = (x.round() as i32, y.round() as i32, width.round().max(1.0) as i32, height.round().max(1.0) as i32);
+        let _ = window.run_on_main_thread(move || {
+            if let Ok(gw) = win.gtk_window() {
+                crate::platform::linux::layer_shell::init_panel(&gw, px, py, pw, ph, &monitor, scale);
+            }
+        });
+    }
     #[cfg(target_os = "macos")]
     {
         crate::platform::macos::pointer::forward(&window);
