@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ipc, type MediaSession, type MediaState } from "../lib/ipc";
+import { ImageCache } from "../lib/imageCache";
 import { setActiveInterval } from "../lib/dockActivity";
 
 export function useMedia(enabled = true): MediaState {
@@ -27,7 +28,7 @@ export function pickSession(state: MediaState, preferredId?: string | null): Med
   );
 }
 
-const thumbs = new Map<string, Promise<string | null>>();
+const thumbs = new ImageCache(4, 2 * 1024 * 1024);
 
 export function useThumbnail(key: string | null | undefined): string | null {
   const [src, setSrc] = useState<string | null>(null);
@@ -36,13 +37,9 @@ export function useThumbnail(key: string | null | undefined): string | null {
       setSrc(null);
       return;
     }
-    let pending = thumbs.get(key);
-    if (!pending) {
-      pending = ipc.mediaThumbnail(key);
-      thumbs.set(key, pending);
-    }
+    const pending = thumbs.load(key, () => ipc.mediaThumbnail(key));
     let alive = true;
-    pending.then((s) => alive && setSrc(s));
+    pending.then((s) => alive && setSrc(s)).catch(() => {});
     return () => {
       alive = false;
     };

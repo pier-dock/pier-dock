@@ -74,6 +74,10 @@ O resultado traz mediana, percentil 95 e máximo do intervalo entre quadros, con
 
 Para analisar uma build nativa, cole `scripts/profile-hover.js` no inspetor do WebView e use a mesma API; a disponibilidade do inspetor depende do empacotamento. O script não envia dados nem altera configurações persistentes. O navegador com IPC falso não mede o blur nativo, o processamento do IPC ou o custo do compositor/GPU. Para isso, use também o profiler nativo do sistema/WebView e compare os rastros antes de afirmar um ganho de desempenho.
 
+### Perfil de memória no Linux
+
+Com um build de release aberto, rode `python3 scripts/profile-memory.py` (ou passe `--pid PID`) para medir o Pier e os processos auxiliares do WebKit juntos. Compare a mesma configuração de widgets e janelas abertas antes e depois da mudança. O RSS conta páginas compartilhadas em cada processo; o PSS divide essas páginas entre os processos, e o USS conta as páginas privadas. Registre também o `SwapPSS`: diminuir a memória residente por causa do swap não é uma melhoria no uso de memória. As categorias dos mapeamentos identificam bibliotecas e memória anônima, não objetos JavaScript individuais nem alocações da GPU.
+
 ### Ícones
 
 Os ícones de todas as plataformas saem de `app-icon.svg` e `src-tauri/icons/source/`. Para gerá-los de novo, rode `./scripts/icons.sh` no macOS (o script precisa do `iconutil`).
