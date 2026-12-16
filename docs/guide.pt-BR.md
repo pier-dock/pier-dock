@@ -20,7 +20,39 @@ Baixe o instalador da sua plataforma na [versão mais recente](https://github.co
 | --- | --- | --- |
 | Windows 10 e 11 | `Pier_x.y.z_x64-setup.exe` | Instala em `%LOCALAPPDATA%\Pier`, sem pedir administrador. |
 | macOS 12 ou mais recente | `Pier_x.y.z_universal.dmg` | Roda nativamente em Macs com Apple Silicon e Intel. |
-| Linux (GNOME 45 a 49, KDE Plasma 6) | `Pier_x.y.z_amd64.deb` ou `Pier_x.y.z_amd64.AppImage` | Instale o `.deb` com `sudo apt install ./Pier_x.y.z_amd64.deb`, ou torne o AppImage executável com `chmod +x` e rode-o. No KDE Plasma não é preciso mais nada; no GNOME, instale a extensão pelas configurações do Pier. |
+| Linux (GNOME 45 a 49, KDE Plasma 6) | `install.sh` (recomendado), `Pier_x.y.z_amd64.deb` ou `Pier_x.y.z_amd64.AppImage` | O instalador configura o AppImage, o comando e a entrada no menu, sem sudo ou FUSE. Instale o `.deb` com `sudo apt install ./Pier_x.y.z_amd64.deb`, ou torne o AppImage executável com `chmod +x` e rode-o. No KDE Plasma não é preciso mais nada; no GNOME, instale a extensão pelas configurações do Pier. |
+
+#### Instalador para Linux
+
+Execute este comando com seu usuário normal:
+
+```sh
+curl -fsSL https://github.com/pier-dock/pier-dock/releases/latest/download/install.sh | sh
+```
+
+Ou baixe `install.sh` da última release e execute o arquivo localmente:
+
+```sh
+sh ~/Downloads/install.sh
+```
+
+Ele baixa o AppImage x86_64 mais recente, verifica o checksum SHA-256 e instala o Pier em `~/.local/share/pier`, com ícone, entrada no menu de aplicativos e comando `~/.local/bin/pier`. Não é preciso configurar permissões de execução nem o FUSE. O comando funciona no terminal se `~/.local/bin` estiver no `PATH`; a entrada no menu funciona independentemente disso. O download precisa de `curl` ou `wget` e `sha256sum`.
+
+Para instalar sem internet, baixe também o AppImage:
+
+```sh
+sh ~/Downloads/install.sh --appimage ~/Downloads/Pier_x.y.z_amd64.AppImage
+```
+
+Feche o Pier antes de reinstalar ou remover. Para desinstalar mantendo suas configurações:
+
+```sh
+sh ~/Downloads/install.sh --uninstall
+```
+
+O instalador respeita `XDG_DATA_HOME` e `XDG_BIN_HOME`; use os mesmos valores ao desinstalar. As atualizações automáticas continuam disponíveis. Extrair o AppImage ao abrir evita o FUSE, mas aumenta o tempo de inicialização e precisa de espaço temporário em disco.
+
+O instalador não usa o gerenciador de pacotes da distro, mas o aplicativo não roda em todo sistema Linux. As builds oficiais exigem **x86_64 e glibc 2.35 ou mais recente** (compiladas no Ubuntu 22.04), sessão gráfica e bibliotecas de sistema e vídeo compatíveis. O ambiente musl do Alpine e uma instalação padrão do NixOS precisam de suporte de compatibilidade separado. Ainda não há build para Linux ARM. As limitações descritas nas [notas sobre Linux](#linux) continuam valendo, incluindo a extensão do GNOME.
 
 ### Primeira abertura
 
@@ -38,7 +70,7 @@ Os instaladores ainda não têm assinatura de código, então o sistema avisa na
 
 O Pier procura atualizações logo depois de abrir e a cada 12 horas, e nunca reinicia sozinho. Quando houver uma versão nova, aparece um ponto no lançador de apps. Clique nele (ou em **Atualizar para x.y.z** no menu da bandeja) e depois em **Instalar e reiniciar** em **Configurações** > **Geral**. Para parar de procurar, desligue **Procurar atualizações automaticamente** ali.
 
-A atualização pelo app funciona com o instalador do Windows, com o app do macOS e com o AppImage. Se você instalou o pacote `.deb`, baixe e instale cada versão nova pela página de releases.
+A atualização pelo app funciona com o instalador do Windows, com o app do macOS e com o AppImage (incluindo instalações feitas com o `install.sh`). Se você instalou o pacote `.deb`, baixe e instale cada versão nova pela página de releases.
 
 ## Uso
 

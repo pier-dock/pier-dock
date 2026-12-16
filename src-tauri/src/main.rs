@@ -152,6 +152,15 @@ fn register_shortcuts(app: &AppHandle) {
     }
 }
 
+// Login launches the AppImage directly, without the installer's wrapper.
+fn autostart_args() -> Option<Vec<&'static str>> {
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("APPIMAGE").is_some() {
+        return Some(vec!["--appimage-extract-and-run"]);
+    }
+    None
+}
+
 fn main() {
     #[cfg(target_os = "linux")]
     platform::linux::prepare_env();
@@ -186,7 +195,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             let _ = panels::open_settings_window(app);
         }))
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, autostart_args()))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())

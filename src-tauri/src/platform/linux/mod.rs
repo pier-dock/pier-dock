@@ -49,6 +49,11 @@ pub fn is_x11_session() -> bool {
 /// Tem que rodar antes do GTK iniciar: no Wayland a dock e os painéis vão para o XWayland, onde
 /// podem escolher a própria posição e ficar acima das outras janelas.
 pub fn prepare_env() {
+    // Tauri restarts the AppImage directly after updates. Preserve FUSE-free
+    // execution even when the initial launch used the runtime's command-line flag.
+    if std::env::var_os("APPIMAGE").is_some() {
+        std::env::set_var("APPIMAGE_EXTRACT_AND_RUN", "1");
+    }
     if is_wayland() && std::env::var_os("GDK_BACKEND").is_none() {
         std::env::set_var("GDK_BACKEND", "x11");
     }
