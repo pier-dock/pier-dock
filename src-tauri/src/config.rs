@@ -288,6 +288,7 @@ impl Default for Config {
                 disabled("notes", "wide"),
                 disabled("notifications", "small"),
                 disabled("git-status", "wide"),
+                disabled("local-ports", "wide"),
             ],
             material: "glass".into(),
             reduced_effects: false,

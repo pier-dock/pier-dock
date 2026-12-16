@@ -1474,3 +1474,62 @@
 .git-tile.conflict :is(.git-summary, .git-count) {
   color: #ff5f57;
 }
+
+.ports-tile.wide {
+  width: auto;
+  max-width: 140px;
+  height: 48px;
+  gap: 9px;
+  padding: 0 10px;
+  justify-content: flex-start;
+  border-radius: var(--radius-card);
+}
+
+.ports-tile.small {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  flex-direction: column;
+  gap: 2px;
+  justify-content: center;
+  border-radius: var(--radius-card);
+}
+
+.ports-tile.idle {
+  color: var(--text-tertiary);
+}
+
+.ports-idle-text {
+  min-width: 0;
+  font-size: 11px;
+  text-align: left;
+  white-space: normal;
+}
+
+.ports-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+
+.ports-main {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ports-sub {
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ports-count {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

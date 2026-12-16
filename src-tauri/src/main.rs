@@ -27,6 +27,7 @@ mod permissions;
 mod platform;
 mod pokemon;
 mod pomodoro;
+mod ports;
 mod power;
 mod report;
 mod system;
@@ -278,6 +279,9 @@ fn main() {
             git_status::git_overview,
             git_status::pick_dev_repo,
             git_status::open_dev_repo,
+            ports::local_ports,
+            ports::open_local_port,
+            ports::stop_local_port,
             calendar::calendar_fetch,
             calendar::calendar_cached,
             calendar::calendar_set_url,
