@@ -2,6 +2,26 @@
 
 What changed in each version of Pier. The app shows these notes once after it updates, so write them for users. Add a `## <version>` section before tagging a release, in this file and in `CHANGELOG.pt-BR.md`.
 
+## 0.30.0
+
+### Pier icon pack
+- **New icon set:** **Settings > Appearance > Icon pack** now offers **Pier** alongside the system icons. It replaces supported apps' icons with dark squircle glyphs, including VS Code, Spotify, Terminal, Brave, browsers, editors, files, communication apps and more. Apps without a Pier glyph keep their system icon.
+- **Appearance:** you can switch back to **System** icons at any time in **Settings > Appearance**.
+
+### Liquid glass on GNOME
+- **GNOME:** the dock and widget panels now draw the blurred glass material behind them, with rounded corners, instead of falling back to the solid material. Choose **Liquid glass** in **Settings > Appearance**.
+- **Extension:** this needs version 6 of the Pier GNOME Shell extension. If **Settings > General** offers to update it, select **Update the extension**, then log out and log back in.
+- **GNOME 50 and 51:** the extension now installs and runs on GNOME Shell 50 and 51.
+
+### Native Wayland and Linux
+- **Native Wayland:** on KDE Plasma 6 and wlroots compositors (Sway, Hyprland), the dock now runs as a native Wayland layer surface. On Plasma 6 it also lists and controls windows, reserves screen space, hides over full-screen apps, tracks the pointer and registers shortcuts via KWin scripting; on wlroots compositors it lists and controls windows and reserves screen space.
+- **Installer:** added the per-user Linux installer `install.sh`, which installs or updates the AppImage, launcher and app menu entry without sudo or FUSE, and configures autostart to extract and run without FUSE.
+- **Window and media memory:** icon and media thumbnail caches are now bounded so long-running sessions release unused images.
+
+### Fixes
+- **Linux icons:** `.desktop` files installed in extra XDG or Snap directories, with a UTF-8 BOM, quoted values or localized names, are now recognized, and apps launched from custom `.desktop` files no longer lose their icons in the dock. KDE and GTK icon theme settings are read alongside gsettings, and webp/jpg/ico/bmp icons are decoded.
+- **Vertical dock:** a vertical dock that overflows now wraps into columns instead of clipping, and top bar spacing on vertical layouts is fixed.
+
 ## 0.29.0
 
 ### Git widget
