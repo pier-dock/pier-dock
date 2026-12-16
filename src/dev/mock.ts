@@ -79,6 +79,7 @@ const config: Config = {
     { kind: "show-desktop", enabled: params.has("new"), size: "small" },
     { kind: "git-status", enabled: params.has("dev"), size: "wide" },
     { kind: "local-ports", enabled: params.has("dev"), size: "wide" },
+    { kind: "pipeline", enabled: params.has("dev"), size: "wide" },
     { kind: "do-not-disturb", enabled: params.has("new"), size: "small" },
     { kind: "keyboard-layout", enabled: params.has("new"), size: "small" },
     { kind: "pokemon", enabled: false, size: "small" },
@@ -629,6 +630,13 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   ],
   open_local_port: () => null,
   stop_local_port: () => true,
+  pipeline_status: () => ({
+    status: "ok",
+    repo: "pier-dock/pier-dock",
+    error: null,
+    runs: [{ id: 1, workflow: "CI", title: "feat(widgets): list local ports", branch: "main", state: "success", startedAt: "2026-12-16T10:00:00Z", updatedAt: "2026-12-16T10:04:12Z", url: "https://github.com/pier-dock/pier-dock/actions" }],
+  }),
+  open_pipeline_run: () => null,
   system_usage: () => usage,
   top_apps_usage: () => [
     { name: "Brave Browser", cpu: 18 },

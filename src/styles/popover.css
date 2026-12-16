@@ -2251,3 +2251,46 @@ html[data-liquid="true"] :is(.popover, .dock-root:not([data-pos="left"], [data-p
 .ports-action {
   flex-shrink: 0;
 }
+
+.pipeline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.pipeline-row:is(:hover, [data-hover], :focus-visible) {
+  background: var(--fill-track);
+}
+
+.pipeline-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pipeline-row-title,
+.pipeline-row .list-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pipeline-repo {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pipeline-error {
+  overflow-wrap: anywhere;
+}

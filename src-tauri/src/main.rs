@@ -24,6 +24,7 @@ mod notifications;
 mod notification_center;
 mod panels;
 mod permissions;
+mod pipeline;
 mod platform;
 mod pokemon;
 mod pomodoro;
@@ -277,11 +278,13 @@ fn main() {
             usage::top_apps_usage,
             usage::quit_app_processes,
             git_status::git_overview,
-            git_status::pick_dev_repo,
+            git_status::pick_dev_repos,
             git_status::open_dev_repo,
             ports::local_ports,
             ports::open_local_port,
             ports::stop_local_port,
+            pipeline::pipeline_status,
+            pipeline::open_pipeline_run,
             calendar::calendar_fetch,
             calendar::calendar_cached,
             calendar::calendar_set_url,

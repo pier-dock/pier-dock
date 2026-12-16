@@ -26,6 +26,7 @@ export const PANEL_SIZES: Record<string, [number, number]> = {
   notifications: [400, 560],
   "git-status": [360, 380],
   "local-ports": [360, 400],
+  pipeline: [380, 380],
 };
 
 /** Tamanho do painel de um grupo; a altura cresce com a lista de widgets. */

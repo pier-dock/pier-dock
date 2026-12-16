@@ -100,7 +100,7 @@ fn git_program() -> &'static str {
     "git"
 }
 
-fn run_git(dir: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn run_git(dir: &Path, args: &[&str]) -> Result<String, String> {
     let mut command = Command::new(git_program());
     command
         .arg("-C")
@@ -192,20 +192,41 @@ pub async fn git_overview(app: AppHandle) -> Result<GitOverview, String> {
     .err_str()
 }
 
+fn repositories_in(dir: &Path) -> Vec<PathBuf> {
+    let is_root = |path: &Path| path.join(".git").exists();
+    if is_root(dir) {
+        return vec![dir.to_path_buf()];
+    }
+    let mut children: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path())
+        .filter(|path| is_root(path))
+        .collect();
+    children.sort();
+    if !children.is_empty() {
+        return children;
+    }
+    run_git(dir, &["rev-parse", "--show-toplevel"])
+        .map(|root| vec![PathBuf::from(root.trim_end_matches(['\r', '\n']))])
+        .unwrap_or_default()
+}
+
 #[tauri::command]
-pub async fn pick_dev_repo(app: AppHandle, window: WebviewWindow) -> Result<Option<String>, String> {
+pub async fn pick_dev_repos(app: AppHandle, window: WebviewWindow) -> Result<Vec<String>, String> {
     let lang = crate::i18n::current(&app);
     let dialog = app.dialog().file().set_parent(&window).set_title(lang.t("Escolher repositório Git", "Choose a Git repository"));
     let Some(picked) = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_folder()).await.err_str()? else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
     let dir = picked.into_path().err_str()?;
-    let root = tauri::async_runtime::spawn_blocking(move || run_git(&dir, &["rev-parse", "--show-toplevel"]))
-        .await
-        .err_str()?
-        .map_err(|_| lang.t("essa pasta não é um repositório Git", "that folder isn't a Git repository").to_string())?;
-    let root: PathBuf = Path::new(root.trim_end_matches(['\r', '\n'])).components().collect();
-    Ok(Some(root.to_string_lossy().into_owned()))
+    let found = tauri::async_runtime::spawn_blocking(move || repositories_in(&dir)).await.err_str()?;
+    if found.is_empty() {
+        return Err(lang.t("nenhum repositório Git nessa pasta", "no Git repository in that folder").to_string());
+    }
+    Ok(found.into_iter().map(|path| path.components().collect::<PathBuf>().to_string_lossy().into_owned()).collect())
 }
 
 #[tauri::command]
@@ -282,6 +303,21 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(status.error, None);
         assert_eq!((status.files, status.conflicts), (1, 1));
+    }
+
+    #[test]
+    fn a_project_folder_yields_every_repository_inside_it() {
+        let dir = std::env::temp_dir().join(format!("pier-git-project-{}", std::process::id()));
+        for name in ["web", "api", "docs"] {
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+        }
+        run_git(&dir.join("web"), &["init", "-q"]).unwrap();
+        run_git(&dir.join("api"), &["init", "-q"]).unwrap();
+        let found = repositories_in(&dir);
+        let single = repositories_in(&dir.join("api"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found, vec![dir.join("api"), dir.join("web")]);
+        assert_eq!(single, vec![dir.join("api")]);
     }
 
     #[test]
