@@ -57,3 +57,10 @@ test("a project folder adds every repository inside it, once", async ({ page }) 
     config: expect.objectContaining({ devRepos: ["/home/ana/code/pier-dock", "/home/ana/code/site", "/home/ana/erp/client", "/home/ana/erp/server"] }),
   });
 });
+
+test("repositories sharing a project folder show it in the title", async ({ page }) => {
+  const paths = ["/code/pier-dock", "/code/erp/client", "/code/erp/server"];
+  const repos = paths.map((path) => repo({ path, name: path.split("/").pop() }));
+  await openMock(page, "view=panel&kind=git-status", { git_overview: { focused: paths[0], repos } });
+  await expect(page.locator(".git-row .list-title")).toHaveText(["pier-dock", "erp / client", "erp / server"]);
+});
