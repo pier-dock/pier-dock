@@ -55,6 +55,7 @@ const WIDGETS: Record<WidgetKind, { group: Group; tint: [string, string] }> = {
   notifications: { group: "system", tint: ["#3A1E2A", "#20242C"] },
   "git-status": { group: "productivity", tint: ["#4A2418", "#20242C"] },
   "local-ports": { group: "productivity", tint: ["#123A3A", "#20242C"] },
+  pipeline: { group: "github", tint: ["#1E3A24", "#20242C"] },
 };
 
 const isWidget = (key: string) => key.startsWith("widget:");
@@ -217,7 +218,7 @@ function WidgetDialog({
             {widget.kind === "market" && <MarketOptions config={config} update={update} />}
             {widget.kind === "pomodoro" && <PomodoroOptions config={config} update={update} />}
             {widget.kind === "calendar" && <CalendarOptions />}
-            {widget.kind === "git-status" && <GitStatusOptions config={config} update={update} />}
+            {(widget.kind === "git-status" || widget.kind === "pipeline") && <GitStatusOptions config={config} update={update} />}
             {widget.kind === "ai-usage" && <AiUsageOptions config={config} update={update} />}
             {widget.kind === "ai-agents" && <AgentSessionsOptions config={config} update={update} />}
             {widget.kind === "pokemon" && <PokemonOptions config={config} update={update} />}

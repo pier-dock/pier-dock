@@ -1533,3 +1533,78 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+.pipeline-tile.wide {
+  width: auto;
+  max-width: 140px;
+  height: 48px;
+  gap: 9px;
+  padding: 0 10px;
+  justify-content: flex-start;
+  border-radius: var(--radius-card);
+}
+
+.pipeline-tile.small,
+.pipeline-tile.idle.wide {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--radius-card);
+}
+
+.pipeline-tile.idle {
+  color: var(--text-tertiary);
+}
+
+.pipeline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+
+.pipeline-name {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pipeline-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pipeline-icon {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.pipeline-icon.success {
+  color: #3fb950;
+}
+
+.pipeline-icon.failed {
+  color: #ff5f57;
+}
+
+.pipeline-icon.running {
+  color: var(--warning);
+  animation: pipeline-spin 1.4s linear infinite;
+}
+
+@keyframes pipeline-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pipeline-icon.running {
+    animation: none;
+  }
+}

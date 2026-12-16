@@ -36,7 +36,8 @@ export type WidgetKind =
   | "notes"
   | "pokemon"
   | "git-status"
-  | "local-ports";
+  | "local-ports"
+  | "pipeline";
 
 export interface WidgetConfig {
   kind: WidgetKind;
@@ -390,6 +391,24 @@ export interface LocalPort {
   name: string;
 }
 
+export interface PipelineRun {
+  id: number;
+  workflow: string;
+  title: string;
+  branch: string;
+  state: "running" | "success" | "failed" | "other";
+  startedAt: string;
+  updatedAt: string;
+  url: string;
+}
+
+export interface PipelineData {
+  status: "ok" | "no-repo" | "no-github" | "no-token" | "error";
+  repo: string;
+  runs: PipelineRun[];
+  error: string | null;
+}
+
 export interface AppUsage {
   name: string;
   cpu: number;
@@ -717,6 +736,9 @@ export const ipc = {
   localPorts: () => invoke<LocalPort[]>("local_ports"),
   openLocalPort: (port: number) => invoke<void>("open_local_port", { port }),
   stopLocalPort: (port: number, pid: number, force: boolean) => invoke<boolean>("stop_local_port", { port, pid, force }),
+
+  pipelineStatus: () => invoke<PipelineData>("pipeline_status"),
+  openPipelineRun: (url: string) => invoke<void>("open_pipeline_run", { url }),
 
   calendarFetch: () => invoke<CalendarData>("calendar_fetch"),
   calendarCached: () => invoke<CalendarData | null>("calendar_cached"),

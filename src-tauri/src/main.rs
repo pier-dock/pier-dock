@@ -24,6 +24,7 @@ mod notifications;
 mod notification_center;
 mod panels;
 mod permissions;
+mod pipeline;
 mod platform;
 mod pokemon;
 mod pomodoro;
@@ -282,6 +283,8 @@ fn main() {
             ports::local_ports,
             ports::open_local_port,
             ports::stop_local_port,
+            pipeline::pipeline_status,
+            pipeline::open_pipeline_run,
             calendar::calendar_fetch,
             calendar::calendar_cached,
             calendar::calendar_set_url,

@@ -100,7 +100,7 @@ fn git_program() -> &'static str {
     "git"
 }
 
-fn run_git(dir: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn run_git(dir: &Path, args: &[&str]) -> Result<String, String> {
     let mut command = Command::new(git_program());
     command
         .arg("-C")
