@@ -143,7 +143,7 @@ pub struct Config {
     pub widgets: Vec<WidgetConfig>,
     /// "glass" (vidro líquido, onde o sistema permite) ou "solid".
     pub material: String,
-    /// Pacote de ícones dos apps: "system" (ícones do sistema) ou "pier".
+    /// Pacote de ícones dos apps: "system", "original" (legado "pier"), "mono-dark" ou "mono-white".
     pub icon_pack: String,
     /// Usa material sólido e remove sombras decorativas sem perder o material escolhido.
     pub reduced_effects: bool,
@@ -469,9 +469,13 @@ fn normalize(mut config: Config) -> Config {
     }
     config.pokemon_pet_ids = seen;
     config.agent_alert_sound = crate::alert_sound::normalize(config.agent_alert_sound);
-    if config.icon_pack != "pier" {
-        config.icon_pack = "system".into();
-    }
+    let icon_pack = std::mem::take(&mut config.icon_pack);
+    config.icon_pack = match icon_pack.as_str() {
+        "pier" | "original" => "original".into(),
+        "mono-dark" => "mono-dark".into(),
+        "mono-white" => "mono-white".into(),
+        _ => "system".into(),
+    };
 
     let mut repos: Vec<String> = Vec::new();
     for path in config.dev_repos {

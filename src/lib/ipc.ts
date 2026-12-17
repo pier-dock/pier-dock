@@ -97,7 +97,7 @@ export interface Config {
   pinnedApps: AppEntry[];
   widgets: WidgetConfig[];
   material: "glass" | "solid";
-  iconPack: "system" | "pier";
+  iconPack: "system" | "original" | "mono-dark" | "mono-white";
   /** Disable native blur and decorative dock/icon shadows without changing the chosen material. */
   reducedEffects: boolean;
   /** Opacidade da tinta sobre o vidro da dock (0 a 1). */
