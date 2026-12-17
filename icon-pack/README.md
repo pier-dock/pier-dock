@@ -11,12 +11,17 @@ Starter review files, the extended pack, and the conversion script.
 - `apps.json` — priority list and additional app list with names/groups.
 - `originals/` — original local app icons used before extracting the logo-only glyphs for Chromium, RustRover, Sublime Merge, OpenShot, HandBrake, Bottles, Proton Pass, VeraCrypt, Flameshot, CopyQ, TablePlus, pgAdmin, Prism Launcher and Helium.
 - `overrides.json` — per-app overrides used for the pack (JetBrains IDEs and Shotcut keep their square glyph background).
+- `legacy/` — old 32-icon inline pack extracted from `src/lib/iconPack.ts` (`old-icons/*.svg` + `old-icons.json`) before Pier switched to the new pack.
 
 ## Figma
 
 Single page with all 214 apps: **Original** (`original/dark` + `original/white`), **Mono Dark**, and **Mono White** — 856 components in total: https://www.figma.com/design/8E8To8Yjt6XiYI5gtbck9G/pier-icon-pack?node-id=8-2
 
 Component names follow `Pack/Original/Dark/<Name>`, `Pack/Original/White/<Name>`, `Pack/Mono Dark/<Name>`, `Pack/Mono White/<Name>`.
+
+## In Pier
+
+The app bundles the new pack through `src/lib/packIcons.generated.ts` and `src/lib/iconPack.ts`. Pick it in **Settings → Appearance → Icon pack**: **System**, **Original**, **Mono Dark**, or **Mono White**.
 
 ## Script
 

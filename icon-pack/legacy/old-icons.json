@@ -1,0 +1,162 @@
+[
+  {
+    "id": "vscode",
+    "match": "(^|[^a-z])(vscode|vscodium|codium|visual studio code|com\\.visualstudio\\.code|code(\\.exe|\\.desktop|\\.app)?)$|\\bvisual-studio-code\\b",
+    "flags": "i"
+  },
+  {
+    "id": "spotify",
+    "match": "\\bspotify\\b|com\\.spotify\\.client",
+    "flags": "i"
+  },
+  {
+    "id": "terminal",
+    "match": "\\b(terminal|konsole|gnome-terminal|kgx|ptyxis|alacritty|kitty|wezterm|ghostty|foot|warp|iterm2?|windowsterminal|wt|powershell|pwsh|cmd)\\b",
+    "flags": "i"
+  },
+  {
+    "id": "brave",
+    "match": "\\bbrave\\b|com\\.brave\\.browser",
+    "flags": "i"
+  },
+  {
+    "id": "firefox",
+    "match": "\\bfirefox\\b|org\\.mozilla\\.firefox",
+    "flags": "i"
+  },
+  {
+    "id": "chrome",
+    "match": "\\b(google-?chrome|chromium)\\b|com\\.google\\.chrome",
+    "flags": "i"
+  },
+  {
+    "id": "edge",
+    "match": "\\b(msedge|microsoft-edge|edge)\\b",
+    "flags": "i"
+  },
+  {
+    "id": "arc",
+    "match": "\\barc\\b|company\\.thebrowser\\.browser",
+    "flags": "i"
+  },
+  {
+    "id": "zen",
+    "match": "\\bzen(-browser)?\\b|app\\.zen_browser\\.zen",
+    "flags": "i"
+  },
+  {
+    "id": "safari",
+    "match": "\\bsafari\\b|com\\.apple\\.safari",
+    "flags": "i"
+  },
+  {
+    "id": "files",
+    "match": "\\b(nautilus|dolphin|thunar|nemo|pcmanfm|finder|explorer|files)\\b|org\\.gnome\\.nautilus|org\\.kde\\.dolphin",
+    "flags": "i"
+  },
+  {
+    "id": "settings",
+    "match": "\\b(gnome-control-center|systemsettings|settings|preferences|system preferences)\\b",
+    "flags": "i"
+  },
+  {
+    "id": "calculator",
+    "match": "\\b(calculator|gnome-calculator|kcalc|calc)\\b",
+    "flags": "i"
+  },
+  {
+    "id": "cursor",
+    "match": "\\bcursor\\b",
+    "flags": "i"
+  },
+  {
+    "id": "zed",
+    "match": "\\bzed\\b|dev\\.zed\\.zed",
+    "flags": "i"
+  },
+  {
+    "id": "windsurf",
+    "match": "\\bwindsurf\\b",
+    "flags": "i"
+  },
+  {
+    "id": "neovim",
+    "match": "\\b(neovim|nvim)\\b",
+    "flags": "i"
+  },
+  {
+    "id": "jetbrains",
+    "match": "\\b(intellij|idea|pycharm|webstorm|rustrover|clion|goland|rider)\\b",
+    "flags": "i"
+  },
+  {
+    "id": "github",
+    "match": "\\bgithub(-desktop)?\\b",
+    "flags": "i"
+  },
+  {
+    "id": "docker",
+    "match": "\\bdocker\\b",
+    "flags": "i"
+  },
+  {
+    "id": "figma",
+    "match": "\\bfigma\\b",
+    "flags": "i"
+  },
+  {
+    "id": "obsidian",
+    "match": "\\bobsidian\\b|md\\.obsidian\\.obsidian",
+    "flags": "i"
+  },
+  {
+    "id": "notion",
+    "match": "\\bnotion\\b",
+    "flags": "i"
+  },
+  {
+    "id": "t3",
+    "match": "\\bt3(-code|code)?\\b",
+    "flags": "i"
+  },
+  {
+    "id": "discord",
+    "match": "\\bdiscord\\b|com\\.discordapp\\.discord",
+    "flags": "i"
+  },
+  {
+    "id": "slack",
+    "match": "\\bslack\\b|com\\.slack\\.slack",
+    "flags": "i"
+  },
+  {
+    "id": "telegram",
+    "match": "\\btelegram\\b|org\\.telegram\\.desktop",
+    "flags": "i"
+  },
+  {
+    "id": "whatsapp",
+    "match": "\\bwhatsapp\\b",
+    "flags": "i"
+  },
+  {
+    "id": "mail",
+    "match": "\\b(thunderbird|geary|apple-?mail|mail)\\b|com\\.apple\\.mail",
+    "flags": "i"
+  },
+  {
+    "id": "vlc",
+    "match": "\\bvlc\\b|org\\.videolan\\.vlc",
+    "flags": "i"
+  },
+  {
+    "id": "steam",
+    "match": "\\bsteam\\b|com\\.valvesoftware\\.steam",
+    "flags": "i"
+  },
+  {
+    "id": "music",
+    "match": "\\b(music|apple-?music|rhythmbox|elisa|amberol)\\b|com\\.apple\\.music",
+    "flags": "i"
+  }
+]

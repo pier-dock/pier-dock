@@ -3,7 +3,10 @@ import { test } from "node:test";
 import { PACK_ICON_IDS, normalizePack, resolvePackIcon } from "./iconPack.ts";
 
 test("normalizes icon pack choices safely", () => {
-  assert.equal(normalizePack("pier"), "pier");
+  assert.equal(normalizePack("pier"), "original");
+  assert.equal(normalizePack("original"), "original");
+  assert.equal(normalizePack("mono-dark"), "mono-dark");
+  assert.equal(normalizePack("mono-white"), "mono-white");
   assert.equal(normalizePack("system"), "system");
   assert.equal(normalizePack(undefined), "system");
   assert.equal(normalizePack("unknown-future-pack"), "system");
@@ -17,10 +20,14 @@ test("matches the four website showcase apps from Linux, macOS, and Windows iden
 
   for (const url of [vscode, spotify, terminal, brave]) {
     assert.ok(url?.startsWith("data:image/svg+xml;utf8,"));
-    assert.ok(url.includes("rx%3D%2214%22"));
+    assert.ok(url.includes("rx%3D%22112%22"));
   }
   assert.notEqual(vscode, spotify);
   assert.notEqual(terminal, brave);
+  const mono = resolvePackIcon({ name: "Spotify" }, "mono-dark");
+  assert.ok(mono?.startsWith("data:image/svg+xml;utf8,"));
+  assert.notEqual(mono, spotify);
+  assert.equal(resolvePackIcon({ name: "Spotify" }, "system"), null);
 });
 
 test("returns null for apps without a bundled Pier glyph", () => {

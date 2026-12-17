@@ -54,7 +54,7 @@ function toPackTarget(item: DockApp | AppEntry, iconKey: string): PackTarget {
 /** Resolves an app's icon, honoring the active `iconPack` setting before falling back to the OS icon. */
 export function useAppIcon(item: DockApp | AppEntry, iconKey: string, small = false): string | null {
   const pack = normalizePack(useConfig((s) => s.config?.iconPack));
-  const packed = pack === "pier" ? resolvePackIcon(toPackTarget(item, iconKey)) : null;
+  const packed = resolvePackIcon(toPackTarget(item, iconKey), pack);
   const native = useIcon(packed ? null : iconKey, small);
   return packed ?? native;
 }

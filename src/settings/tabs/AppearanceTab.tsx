@@ -141,7 +141,9 @@ export function AppearanceTab({ config, update, platform }: TabProps) {
             onChange={(iconPack) => update({ iconPack })}
             options={[
               { value: "system", label: t.iconPackSystem },
-              { value: "pier", label: t.iconPackPier },
+              { value: "original", label: t.iconPackOriginal },
+              { value: "mono-dark", label: t.iconPackMonoDark },
+              { value: "mono-white", label: t.iconPackMonoWhite },
             ]}
           />
           <Slider id="icon-size" label={t.iconSize} value={config.iconSize} display={`${config.iconSize} px`} min={32} max={72} step={2} onChange={(iconSize) => update({ iconSize })} />
