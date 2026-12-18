@@ -9,6 +9,8 @@ test("idioma do sistema só vale com a opção Sistema", () => {
   assert.equal(resolveLang("system", "pt"), "pt");
   assert.equal(resolveLang("pt", "en"), "pt");
   assert.equal(resolveLang("en", "pt"), "en");
+  assert.equal(resolveLang("system", "tr"), "tr");
+  assert.equal(resolveLang("tr", "pt"), "tr");
 });
 
 test("textos e formatos em inglês", () => {
@@ -24,4 +26,16 @@ test("textos e formatos em inglês", () => {
   }
   assert.equal(describe(0).label, "Céu limpo");
   assert.equal(shortDate(new Date(2026, 9, 14)), "qua, 14 out");
+});
+
+test("textos e formatos em turco", () => {
+  setLang("tr");
+  try {
+    assert.equal(describe(0).label, "Açık gökyüzü");
+    assert.equal(hourLabel("2026-10-16T16:00"), "16:00");
+    assert.equal(formatBytes(10.9 * 1024 ** 3), "10,9 GB");
+    assert.equal(shortDate(new Date(2026, 9, 14)), "14 Eki Çar");
+  } finally {
+    setLang("pt");
+  }
 });

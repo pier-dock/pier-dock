@@ -8,7 +8,7 @@ import { appKey, isDivider, LAUNCHER_KEY, moveAmong, removeItem, resolveOrder, S
 import { Card, Row, SectionLabel } from "../../ui/Card";
 import { Kbd } from "../../ui/Kbd";
 import type { TabProps } from "../shared";
-import { useT } from "../../i18n";
+import { locale, useT } from "../../i18n";
 
 function AppIconImg({ entry, size }: { entry: AppEntry; size: number }) {
   const src = useAppIcon(entry, iconKeyForEntry(entry), size <= 40);
@@ -44,11 +44,11 @@ export function AppsTab({ config, update }: TabProps) {
     return n >= 1 && n <= 9 ? `${keys.appShortcut} ${n}` : null;
   };
 
-  const q = query.trim().toLowerCase();
+  const q = query.trim().toLocaleLowerCase(locale());
   const pinnedIds = useMemo(() => new Set(config.pinnedApps.map((p) => p.id)), [config.pinnedApps]);
-  const visibleItems = items.filter((k) => !q || nameOf(k).toLowerCase().includes(q));
+  const visibleItems = items.filter((k) => !q || nameOf(k).toLocaleLowerCase(locale()).includes(q));
   const results = useMemo(
-    () => (installed ?? []).filter((a) => !pinnedIds.has(a.id) && (!q || a.name.toLowerCase().includes(q))).slice(0, 80),
+    () => (installed ?? []).filter((a) => !pinnedIds.has(a.id) && (!q || a.name.toLocaleLowerCase(locale()).includes(q))).slice(0, 80),
     [installed, q, pinnedIds],
   );
 

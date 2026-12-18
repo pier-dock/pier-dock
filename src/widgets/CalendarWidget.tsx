@@ -10,7 +10,7 @@ import { Tile, togglePanel, useHover } from "./Tile";
 import { locale, useT } from "../i18n";
 
 function shortWeekday(date: Date): string {
-  return date.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "").toUpperCase();
+  return date.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "").toLocaleUpperCase(locale());
 }
 
 export function CalendarWidget({ data, wide }: { data: CalendarData | null; wide: boolean }) {

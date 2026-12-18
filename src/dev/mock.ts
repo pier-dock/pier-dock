@@ -663,7 +663,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   uninstall_agent_integration: (args) => {
     agentIntegrations = agentIntegrations.map((i) => (i.id === args.provider ? { ...i, installed: false } : i));
   },
-  system_language: () => (navigator.language.toLowerCase().startsWith("pt") ? "pt" : "en"),
+  system_language: () => ["pt", "tr"].find((code) => navigator.language.toLowerCase().startsWith(code)) ?? "en",
   platform_info: () => ({ os: "macos", windowList: "needs-accessibility", hideNative: true, shortcuts: true, glass: true, glassNeedsExtension: false, liquidGlass: true, followCursor: true, reserveAnyMonitor: true, fullscreenPerMonitor: true }),
   "plugin:autostart|is_enabled": () => true,
   "plugin:app|version": () => "0.1.0",

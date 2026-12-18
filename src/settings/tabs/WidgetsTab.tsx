@@ -19,7 +19,7 @@ import { Card, Row } from "../../ui/Card";
 import { Segmented } from "../../ui/Segmented";
 import { Switch } from "../../ui/Switch";
 import type { TabProps } from "../shared";
-import { dict, useT, type Dict } from "../../i18n";
+import { locale, dict, useT, type Dict } from "../../i18n";
 
 type Group = keyof Dict["widgets"]["groups"];
 
@@ -374,11 +374,11 @@ export function WidgetsTab({ config, update, setFooter }: TabProps) {
   const groups = activeGroups(config).filter(
     (group) => group.members.filter((kind) => config.widgets.some((w) => w.kind === kind && widgetSupported(w.kind))).length >= 2,
   );
-  const q = query.trim().toLowerCase();
+  const q = query.trim().toLocaleLowerCase(locale());
   const visible = supported.filter((w) => {
     if (!q) return true;
     const info = t.info[w.kind];
-    return `${info.name} ${t.groups[WIDGETS[w.kind].group]}`.toLowerCase().includes(q);
+    return `${info.name} ${t.groups[WIDGETS[w.kind].group]}`.toLocaleLowerCase(locale()).includes(q);
   });
 
   useEffect(() => {

@@ -23,32 +23,32 @@ const COOLDOWN: Duration = Duration::from_secs(3);
 
 /// `(id, rótulo em português, rótulo em inglês)`. O primeiro é o escolhido ao ligar o alerta.
 #[cfg(windows)]
-const SOUNDS: &[(&str, &str, &str)] = &[
-    ("Notification.Default", "Notificação padrão", "Default notification"),
-    ("Notification.IM", "Mensagem instantânea", "Instant message"),
-    ("Notification.Mail", "Novo e-mail", "New mail"),
-    ("Notification.Reminder", "Lembrete", "Reminder"),
-    ("Notification.SMS", "Nova mensagem de texto", "New text message"),
+const SOUNDS: &[(&str, &str, &str, &str)] = &[
+    ("Notification.Default", "Notificação padrão", "Default notification", "Varsayılan bildirim"),
+    ("Notification.IM", "Mensagem instantânea", "Instant message", "Anlık ileti"),
+    ("Notification.Mail", "Novo e-mail", "New mail", "Yeni e-posta"),
+    ("Notification.Reminder", "Lembrete", "Reminder", "Hatırlatıcı"),
+    ("Notification.SMS", "Nova mensagem de texto", "New text message", "Yeni kısa mesaj"),
 ];
 
 #[cfg(target_os = "macos")]
-const SOUNDS: &[(&str, &str, &str)] = &[
-    ("Glass", "Glass", "Glass"),
-    ("Ping", "Ping", "Ping"),
-    ("Pop", "Pop", "Pop"),
-    ("Tink", "Tink", "Tink"),
-    ("Submarine", "Submarine", "Submarine"),
-    ("Hero", "Hero", "Hero"),
-    ("Funk", "Funk", "Funk"),
+const SOUNDS: &[(&str, &str, &str, &str)] = &[
+    ("Glass", "Glass", "Glass", "Glass"),
+    ("Ping", "Ping", "Ping", "Ping"),
+    ("Pop", "Pop", "Pop", "Pop"),
+    ("Tink", "Tink", "Tink", "Tink"),
+    ("Submarine", "Submarine", "Submarine", "Submarine"),
+    ("Hero", "Hero", "Hero", "Hero"),
+    ("Funk", "Funk", "Funk", "Funk"),
 ];
 
 #[cfg(target_os = "linux")]
-const SOUNDS: &[(&str, &str, &str)] = &[
-    ("message-new-instant", "Mensagem instantânea", "Instant message"),
-    ("message", "Mensagem", "Message"),
-    ("bell", "Sino", "Bell"),
-    ("complete", "Concluído", "Complete"),
-    ("dialog-information", "Informação", "Information"),
+const SOUNDS: &[(&str, &str, &str, &str)] = &[
+    ("message-new-instant", "Mensagem instantânea", "Instant message", "Anlık ileti"),
+    ("message", "Mensagem", "Message", "İleti"),
+    ("bell", "Sino", "Bell", "Zil"),
+    ("complete", "Concluído", "Complete", "Tamamlandı"),
+    ("dialog-information", "Informação", "Information", "Bilgi"),
 ];
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -146,14 +146,14 @@ fn play_blocking(id: &str) -> Result<(), String> {
 
 #[tauri::command]
 pub fn alert_sounds() -> Vec<AlertSound> {
-    SOUNDS.iter().map(|&(id, pt, en)| AlertSound { id, label: crate::i18n::tr(pt, en) }).collect()
+    SOUNDS.iter().map(|&(id, pt, en, turkish)| AlertSound { id, label: crate::i18n::tr(pt, en, turkish) }).collect()
 }
 
 /// O "Testar" das configurações: toca mesmo com o alerta desligado ou o Não incomodar ligado.
 #[tauri::command]
 pub fn play_alert_sound(id: String) -> Result<(), String> {
     if !is_known(&id) {
-        return Err(crate::i18n::tr("som desconhecido", "unknown sound").into());
+        return Err(crate::i18n::tr("som desconhecido", "unknown sound", "bilinmeyen ses").into());
     }
     play(&id);
     Ok(())
@@ -199,6 +199,6 @@ mod tests {
     #[test]
     fn every_sound_has_labels() {
         assert!(!SOUNDS.is_empty());
-        assert!(SOUNDS.iter().all(|(id, pt, en)| !id.is_empty() && !pt.is_empty() && !en.is_empty()));
+        assert!(SOUNDS.iter().all(|(id, pt, en, turkish)| [id, pt, en, turkish].iter().all(|label| !label.is_empty())));
     }
 }
