@@ -39,6 +39,7 @@ export function AppFolderSlot({ folder, apps, foreground, merge }: Props) {
   const windows = apps.flatMap((app) => app.windows);
   const badge = apps.reduce((sum, app) => sum + app.badge, 0);
   const active = windows.some((w) => w.id === foreground);
+  const members = apps.map((app) => app.name).join(", ");
 
   const open = () => ref.current && togglePanel(folderKey(folder.id), ref.current, folderPanelSize(apps.length));
   const onContextMenu = async (e: React.MouseEvent) => {
@@ -71,7 +72,8 @@ export function AppFolderSlot({ folder, apps, foreground, merge }: Props) {
         className={`app-button ${hover && !isDragging ? "hovered" : ""}`}
         data-widget
         aria-haspopup="dialog"
-        aria-label={t.label(name, apps.map((app) => app.name).join(", "))}
+        /* Sem nome próprio, o rótulo não repete "Pasta" ("Pasta Pasta: …"). */
+        aria-label={folder.name.trim() ? t.label(name, members) : `${t.defaultName}: ${members}`}
         onClick={open}
         onContextMenu={onContextMenu}
         {...listeners}
