@@ -1,3 +1,4 @@
+import { normalize } from "../../popovers/launcherSearch";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, LayoutGrid, Minus, Plus, Search, Trash2 } from "lucide-react";
 import { ipc, type AppEntry, type Config } from "../../lib/ipc";
@@ -8,7 +9,7 @@ import { appKey, isDivider, LAUNCHER_KEY, moveAmong, removeItem, resolveOrder, S
 import { Card, Row, SectionLabel } from "../../ui/Card";
 import { Kbd } from "../../ui/Kbd";
 import type { TabProps } from "../shared";
-import { locale, useT } from "../../i18n";
+import { useT } from "../../i18n";
 
 function AppIconImg({ entry, size }: { entry: AppEntry; size: number }) {
   const src = useAppIcon(entry, iconKeyForEntry(entry), size <= 40);
@@ -44,11 +45,11 @@ export function AppsTab({ config, update }: TabProps) {
     return n >= 1 && n <= 9 ? `${keys.appShortcut} ${n}` : null;
   };
 
-  const q = query.trim().toLocaleLowerCase(locale());
+  const q = normalize(query);
   const pinnedIds = useMemo(() => new Set(config.pinnedApps.map((p) => p.id)), [config.pinnedApps]);
-  const visibleItems = items.filter((k) => !q || nameOf(k).toLocaleLowerCase(locale()).includes(q));
+  const visibleItems = items.filter((k) => !q || normalize(nameOf(k)).includes(q));
   const results = useMemo(
-    () => (installed ?? []).filter((a) => !pinnedIds.has(a.id) && (!q || a.name.toLocaleLowerCase(locale()).includes(q))).slice(0, 80),
+    () => (installed ?? []).filter((a) => !pinnedIds.has(a.id) && (!q || normalize(a.name).includes(q))).slice(0, 80),
     [installed, q, pinnedIds],
   );
 

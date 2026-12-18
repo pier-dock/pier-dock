@@ -165,11 +165,11 @@ pub fn bluetooth() -> Bluetooth {
 }
 
 pub fn connect_bluetooth(_id: &str) -> Result<(), String> {
-    Err(crate::i18n::tr("o Windows não permite conectar dispositivos Bluetooth por apps", "Windows doesn't let apps connect Bluetooth devices", "Windows uygulamaların Bluetooth cihazı bağlamasına izin vermiyor").into())
+    Err(crate::i18n::tr("o Windows não permite conectar dispositivos Bluetooth por apps", "Windows doesn't let apps connect Bluetooth devices", "Windows, uygulamaların Bluetooth cihazı bağlamasına izin vermiyor").into())
 }
 
 pub fn disconnect_bluetooth(_id: &str) -> Result<(), String> {
-    Err(crate::i18n::tr("o Windows não permite desconectar dispositivos Bluetooth por apps", "Windows doesn't let apps disconnect Bluetooth devices", "Windows uygulamaların Bluetooth bağlantısını kesmesine izin vermiyor").into())
+    Err(crate::i18n::tr("o Windows não permite desconectar dispositivos Bluetooth por apps", "Windows doesn't let apps disconnect Bluetooth devices", "Windows, uygulamaların Bluetooth bağlantısını kesmesine izin vermiyor").into())
 }
 
 pub fn set_bluetooth(powered: bool) -> Result<(), String> {

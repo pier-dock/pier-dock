@@ -1,3 +1,4 @@
+import { percentText } from "../lib/format";
 import { useSystemUsage } from "../hooks/useUsage";
 import { Sparkline } from "../ui/Sparkline";
 import { Tile } from "./Tile";
@@ -6,7 +7,7 @@ import { useT } from "../i18n";
 /** Acima disso o valor fica em âmbar. */
 export const HOT = 85;
 
-const percent = (v: number) => `${Math.round(v)}%`;
+const percent = (v: number) => percentText(Math.round(v));
 
 function Meter({ name, value, history, kind, width, height }: { name: string; value: number; history: number[]; kind: "cpu" | "mem"; width: number; height: number }) {
   return (

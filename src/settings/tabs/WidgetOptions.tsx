@@ -11,7 +11,7 @@ import { Row } from "../../ui/Card";
 import { Segmented } from "../../ui/Segmented";
 import { Switch } from "../../ui/Switch";
 import type { TabProps } from "../shared";
-import { useT } from "../../i18n";
+import { useT, dict } from "../../i18n";
 
 type OptionsProps = Pick<TabProps, "config" | "update">;
 
@@ -242,7 +242,7 @@ function MinutesInput({ label, value, min, max, onCommit }: { label: string; val
         onBlur={commit}
         onKeyDown={(e) => e.key === "Enter" && commit()}
       />
-      <span className="row-value">min</span>
+      <span className="row-value">{dict().format.units.min}</span>
     </>
   );
 }

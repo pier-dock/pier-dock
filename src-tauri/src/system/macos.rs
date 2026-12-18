@@ -140,7 +140,7 @@ pub fn set_do_not_disturb(_enabled: bool) -> Result<(), String> {
 }
 
 pub fn set_bluetooth(_powered: bool) -> Result<(), String> {
-    Err(crate::i18n::tr("o macOS não permite ligar o Bluetooth por apps", "macOS doesn't let apps turn Bluetooth on", "macOS uygulamaların Bluetooth'u açmasına izin vermiyor").into())
+    Err(crate::i18n::tr("o macOS não permite ligar o Bluetooth por apps", "macOS doesn't let apps turn Bluetooth on", "macOS, uygulamaların Bluetooth'u açmasına izin vermiyor").into())
 }
 
 /// Clica num item da barra de menus do Central de Controle pelo identificador (que, ao

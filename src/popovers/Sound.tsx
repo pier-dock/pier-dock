@@ -1,3 +1,4 @@
+import { percentText } from "../lib/format";
 import { useState } from "react";
 import { AppWindow, Check, Speaker, Volume1, Volume2, VolumeX } from "lucide-react";
 import { ipc, type AppStream, type OutputDevice } from "../lib/ipc";
@@ -61,7 +62,7 @@ export function SoundPanel() {
     <>
       <div className="popover-header">
         <span className="popover-heading sound-heading">{t.title}</span>
-        {volume && <span className="popover-meta">{muted ? t.muted : `${Math.round(level * 100)}%`}</span>}
+        {volume && <span className="popover-meta">{muted ? t.muted : percentText(Math.round(level * 100))}</span>}
       </div>
       <div className="sound-body">
         <div className="sound-master">

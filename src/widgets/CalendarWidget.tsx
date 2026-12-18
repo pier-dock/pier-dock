@@ -7,7 +7,7 @@ import { canJoin, clock, countdown, isOngoing, remainingToday } from "../lib/cal
 import { useNow } from "../hooks/useSystem";
 import { Tooltip } from "../ui/Tooltip";
 import { Tile, togglePanel, useHover } from "./Tile";
-import { locale, useT } from "../i18n";
+import { locale, useT, dict } from "../i18n";
 
 function shortWeekday(date: Date): string {
   return date.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "").toLocaleUpperCase(locale());
@@ -43,7 +43,7 @@ export function CalendarWidget({ data, wide }: { data: CalendarData | null; wide
               {ongoing ? t.eyebrowNow : t.eyebrowIn}
             </span>
             <span className="cal-big">{until}</span>
-            <span className="cal-unit">min</span>
+            <span className="cal-unit">{dict().format.units.min}</span>
           </>
         ) : next && ongoing ? (
           <>
@@ -51,8 +51,8 @@ export function CalendarWidget({ data, wide }: { data: CalendarData | null; wide
               <span className="cal-dot next" />
               {t.eyebrowNow}
             </span>
-            <span className="cal-big">{Math.floor(until / 60)}h</span>
-            {until % 60 > 0 && <span className="cal-unit">{until % 60} min</span>}
+            <span className="cal-big">{Math.floor(until / 60)}{dict().format.units.h}</span>
+            {until % 60 > 0 && <span className="cal-unit">{until % 60} {dict().format.units.min}</span>}
           </>
         ) : next ? (
           <>

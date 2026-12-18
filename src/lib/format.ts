@@ -19,6 +19,10 @@ export function timeAgo(iso: string | number): string {
   return rtf.format(Math.round(diff / 86400), "day");
 }
 
+/** "78%" ou "%78": o lado do sinal depende do idioma. */
+export const percentText = (percent: number) =>
+  new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 1 }).format(percent / 100);
+
 /** "qua, 15 out" ou "Wed, Oct 15": dia da semana e mês abreviados, sem os pontos que o pt-BR põe. */
 export function shortDate(date: Date): string {
   const part = (options: Intl.DateTimeFormatOptions) => date.toLocaleDateString(locale(), options).replace(".", "");
@@ -71,7 +75,8 @@ export function formatTimer(ms: number): string {
 export function formatFocus(ms: number): string {
   const total = Math.floor(ms / 60_000);
   const h = Math.floor(total / 60);
-  return h ? `${h}h ${total % 60}min` : `${total}min`;
+  const u = dict().format.units;
+  return h ? `${h}${u.h} ${total % 60}${u.min}` : `${total}${u.min}`;
 }
 
 const UNITS = ["B", "KB", "MB", "GB", "TB"];
@@ -88,12 +93,12 @@ export function formatBytes(bytes: number): string {
   return `${value.toLocaleString(locale(), { maximumFractionDigits: digits })} ${UNITS[unit]}`;
 }
 
-export const formatRate = (bytesPerSecond: number) => `${formatBytes(bytesPerSecond)}/s`;
+export const formatRate = (bytesPerSecond: number) => `${formatBytes(bytesPerSecond)}/${dict().format.units.s}`;
 
 /** Contagem de tokens curta: 12400000 → "12,4M", 3100 → "3k". */
 export function formatTokens(tokens: number): string {
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 1 })}M`;
-  if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}k`;
+  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 1 })}${dict().format.units.million}`;
+  if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}${dict().format.units.thousand}`;
   return String(tokens);
 }
 
@@ -103,13 +108,14 @@ export function formatTokens(tokens: number): string {
  */
 export function formatResetIn(minutes: number | null): string {
   if (minutes === null || minutes <= 0) return "--";
-  if (minutes < 60) return `${minutes}min`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`;
-  return `${Math.floor(minutes / 1440)}d${Math.floor((minutes % 1440) / 60)}h`;
+  const u = dict().format.units;
+  if (minutes < 60) return `${minutes}${u.min}`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}${u.h}${String(minutes % 60).padStart(2, "0")}`;
+  return `${Math.floor(minutes / 1440)}${u.d}${Math.floor((minutes % 1440) / 60)}${u.h}`;
 }
 
 /** Percentual de limite; `null` vira "--", porque admitir que não sabe é melhor que inventar. */
-export const formatPercent = (percent: number | null) => (percent === null ? "--" : `${percent}%`);
+export const formatPercent = (percent: number | null) => (percent === null ? "--" : percentText(percent));
 
 /** "claude-opus-5" → "opus5": cabe ao lado do número no painel. */
 export function shortModel(model: string | null): string {

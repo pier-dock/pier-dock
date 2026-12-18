@@ -1,7 +1,7 @@
 import type { AppEntry } from "../lib/ipc";
 
 /** Compara sem depender de maiúsculas nem de acentos, como a busca das configurações. */
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text
     .trim()
     .toLowerCase()

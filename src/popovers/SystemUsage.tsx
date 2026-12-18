@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ipc } from "../lib/ipc";
-import { formatBytes, formatRate } from "../lib/format";
+import { formatBytes, formatRate, percentText } from "../lib/format";
 import { keys } from "../lib/platform";
 import { useSystemUsage, useTopApps } from "../hooks/useUsage";
 import { ActionFooter } from "../ui/ActionFooter";
@@ -43,7 +43,7 @@ export function SystemUsage() {
     <>
       <div className="usage-header">
         <span className="eyebrow">{t.cpuLast60}</span>
-        <span className={`usage-big ${cpu >= HOT ? "hot" : ""}`}>{Math.round(cpu)}%</span>
+        <span className={`usage-big ${cpu >= HOT ? "hot" : ""}`}>{percentText(Math.round(cpu))}</span>
       </div>
       <div className={`usage-chart ${cpu >= HOT ? "hot" : ""}`} role="img" aria-label={t.cpuChart}>
         <Sparkline values={usage?.cpuHistory ?? []} width={328} height={60} pad={2} area />
@@ -74,7 +74,7 @@ export function SystemUsage() {
             <li key={app.name}>
               <button className="usage-app" aria-pressed={app.name === target} onClick={() => setSelected(app.name)}>
                 <span className="usage-app-name">{app.name}</span>
-                <span className="usage-bar-value">{Math.round(app.cpu)}%</span>
+                <span className="usage-bar-value">{percentText(Math.round(app.cpu))}</span>
               </button>
             </li>
           ))}

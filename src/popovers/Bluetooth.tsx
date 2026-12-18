@@ -1,3 +1,4 @@
+import { percentText } from "../lib/format";
 import { useState } from "react";
 import { BatteryFull, BatteryLow, BatteryMedium, Bluetooth as BluetoothIcon, BluetoothOff, Gamepad2, Headphones, Keyboard, Mouse, Smartphone } from "lucide-react";
 import { ipc, type BluetoothDevice } from "../lib/ipc";
@@ -71,7 +72,7 @@ export function BluetoothPanel() {
           {Battery && (
             <span className="bt-battery" aria-label={t.battery(level!)}>
               <Battery size={16} strokeWidth={1.8} aria-hidden />
-              {level}%
+              {percentText(level!)}
             </span>
           )}
         </button>
