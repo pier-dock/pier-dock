@@ -1,10 +1,10 @@
 import type { Config, DockProfile } from "../lib/ipc";
 import { newGroupId } from "./groups.ts";
-import { groupKey, groupIdOf, isGroupKey } from "./order.ts";
+import { folderIdOf, folderKey, groupKey, groupIdOf, isFolderKey, isGroupKey } from "./order.ts";
 
 export const DEFAULT_PROFILE_ICON = "layers";
 
-const CONTENT_KEYS = ["accent", "pinnedApps", "widgets", "dockOrder", "widgetGroups", "showStartButton", "showLauncher"] as const;
+const CONTENT_KEYS = ["accent", "pinnedApps", "widgets", "dockOrder", "widgetGroups", "appFolders", "showStartButton", "showLauncher"] as const;
 type ContentKey = (typeof CONTENT_KEYS)[number];
 type ProfileContent = Pick<Config, ContentKey>;
 type Patch = Partial<Config> | ((c: Config) => Partial<Config>);
@@ -12,8 +12,8 @@ type Patch = Partial<Config> | ((c: Config) => Partial<Config>);
 const isContentKey = (key: string): key is ContentKey => (CONTENT_KEYS as readonly string[]).includes(key);
 
 function contentOf(source: ProfileContent): ProfileContent {
-  const { accent, pinnedApps, widgets, dockOrder, widgetGroups, showStartButton, showLauncher } = source;
-  return { accent, pinnedApps, widgets, dockOrder, widgetGroups, showStartButton, showLauncher };
+  const { accent, pinnedApps, widgets, dockOrder, widgetGroups, appFolders, showStartButton, showLauncher } = source;
+  return { accent, pinnedApps, widgets, dockOrder, widgetGroups, appFolders, showStartButton, showLauncher };
 }
 
 const newProfileId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -79,13 +79,19 @@ export function neighborProfile(profiles: readonly DockProfile[], id: string, di
   return profiles[(index + direction + profiles.length) % profiles.length];
 }
 
-/** Grupos com id novo, para o painel de um grupo saber a qual perfil ele pertence. */
+/** Grupos e pastas com id novo, para o painel de um deles saber a qual perfil ele pertence. */
 function withFreshGroups(profile: DockProfile): DockProfile {
   const ids = new Map(profile.widgetGroups.map((group) => [group.id, newGroupId()]));
+  const folders = new Map((profile.appFolders ?? []).map((folder) => [folder.id, newGroupId()]));
   return {
     ...profile,
     widgetGroups: profile.widgetGroups.map((group) => ({ ...group, id: ids.get(group.id)! })),
-    dockOrder: profile.dockOrder.map((key) => (isGroupKey(key) && ids.has(groupIdOf(key)) ? groupKey(ids.get(groupIdOf(key))!) : key)),
+    appFolders: (profile.appFolders ?? []).map((folder) => ({ ...folder, id: folders.get(folder.id)! })),
+    dockOrder: profile.dockOrder.map((key) => {
+      if (isGroupKey(key) && ids.has(groupIdOf(key))) return groupKey(ids.get(groupIdOf(key))!);
+      if (isFolderKey(key) && folders.has(folderIdOf(key))) return folderKey(folders.get(folderIdOf(key))!);
+      return key;
+    }),
   };
 }
 
@@ -100,6 +106,7 @@ export function addEmptyProfile(config: Config, name: string): { id: string; pat
     widgets: config.widgets.map((w) => ({ ...w, enabled: false })),
     dockOrder: [],
     widgetGroups: [],
+    appFolders: [],
     showStartButton: true,
     showLauncher: false,
   };
@@ -151,4 +158,11 @@ export function anyProfileWidget(config: Config, matches: (kind: string) => bool
 export function profileOfGroup(config: Config, groupId: string): string {
   if (config.widgetGroups.some((g) => g.id === groupId)) return config.activeProfile;
   return config.dockProfiles.find((p) => p.widgetGroups.some((g) => g.id === groupId))?.id ?? config.activeProfile;
+}
+
+/** O perfil dono de uma pasta, como em `profileOfGroup`. */
+export function profileOfFolder(config: Config, folderId: string): string {
+  const owns = (folders: Config["appFolders"] | undefined) => (folders ?? []).some((f) => f.id === folderId);
+  if (owns(config.appFolders)) return config.activeProfile;
+  return config.dockProfiles.find((p) => owns(p.appFolders))?.id ?? config.activeProfile;
 }

@@ -1,11 +1,12 @@
 import { normalize } from "../../popovers/launcherSearch";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, LayoutGrid, Minus, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Folder, LayoutGrid, Minus, Plus, Search, Trash2 } from "lucide-react";
 import { ipc, type AppEntry, type Config } from "../../lib/ipc";
 import { keys, labels } from "../../lib/platform";
 import { useAppIcon } from "../../hooks/useIcon";
 import { iconKeyForEntry } from "../../dock/apps";
-import { appKey, isDivider, LAUNCHER_KEY, moveAmong, removeItem, resolveOrder, START_KEY } from "../../dock/order";
+import { AppFolders } from "./AppFolders";
+import { activeFolders, appKey, folderKey, isDivider, isFolderKey, LAUNCHER_KEY, moveAmong, removeItem, resolveOrder, START_KEY } from "../../dock/order";
 import { Card, Row, SectionLabel } from "../../ui/Card";
 import { Kbd } from "../../ui/Kbd";
 import type { TabProps } from "../shared";
@@ -20,6 +21,7 @@ function AppIconImg({ entry, size }: { entry: AppEntry; size: number }) {
 /** Itens da aba Apps: apps fixados, o botão de apps e os separadores (os widgets têm a aba deles). */
 const isAppsItem = (config: Config) => {
   const ids = new Set(config.pinnedApps.map((p) => appKey(p.id)));
+  for (const folder of activeFolders(config)) ids.add(folderKey(folder.id));
   return (key: string) => ids.has(key) || key === START_KEY || key === LAUNCHER_KEY || isDivider(key);
 };
 
@@ -37,8 +39,11 @@ export function AppsTab({ config, update }: TabProps) {
   const among = isAppsItem(config);
   const items = resolveOrder(config).filter(among);
   const current = selected && items.includes(selected) ? selected : (items.find((k) => appsByKey.has(k)) ?? items[0]);
+  const foldersByKey = new Map(activeFolders(config).map((f) => [folderKey(f.id), f]));
+  const folderName = useT().folders.defaultName;
   const nameOf = (key: string) =>
     appsByKey.get(key)?.name ??
+    (isFolderKey(key) ? foldersByKey.get(key)?.name || folderName : undefined) ??
     (key === START_KEY ? t.startButton(platformLabels.startButton) : key === LAUNCHER_KEY ? t.launcher : t.divider);
   const shortcutOf = (key: string) => {
     const n = config.pinnedApps.findIndex((p) => appKey(p.id) === key) + 1;
@@ -82,7 +87,7 @@ export function AppsTab({ config, update }: TabProps) {
                   <AppIconImg entry={app} size={24} />
                 ) : (
                   <span className="row-icon glyph">
-                    {key === START_KEY ? <Search size={14} /> : key === LAUNCHER_KEY ? <LayoutGrid size={14} /> : <Minus size={14} />}
+                    {isFolderKey(key) ? <Folder size={14} /> : key === START_KEY ? <Search size={14} /> : key === LAUNCHER_KEY ? <LayoutGrid size={14} /> : <Minus size={14} />}
                   </span>
                 )}
                 <span className="list-item-name">{nameOf(key)}</span>
@@ -91,6 +96,7 @@ export function AppsTab({ config, update }: TabProps) {
             );
           })}
           <p className="list-hint">{t.reorderHint(platformLabels.dropHint)}</p>
+          <AppFolders config={config} update={update} />
           {!config.showStartButton && (
             <button className="btn-text" onClick={() => update({ showStartButton: true })}>
               <Plus size={14} aria-hidden /> {t.showStartButton(platformLabels.startButton)}
@@ -118,7 +124,7 @@ export function AppsTab({ config, update }: TabProps) {
         <ItemDetail
           name={nameOf(current)}
           app={appsByKey.get(current)}
-          glyph={current === START_KEY ? <Search size={24} /> : <Minus size={24} />}
+          glyph={isFolderKey(current) ? <Folder size={24} /> : current === START_KEY ? <Search size={24} /> : <Minus size={24} />}
           shortcut={shortcutOf(current)}
           position={items.indexOf(current) + 1}
           total={items.length}

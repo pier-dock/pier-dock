@@ -481,6 +481,18 @@ export const tr: Dict = {
       notifications: "Bildirimler",
     },
   },
+  folders: {
+    defaultName: "Klasör",
+    open: "Klasörü aç",
+    ungroup: "Klasörü dağıt",
+    remove: (name) => `${name} uygulamasını klasörden çıkar`,
+    label: (name, apps) => `${name} klasörü: ${apps}`,
+    nameLabel: "Klasör adı",
+    section: "Klasörler",
+    create: "Klasör oluştur",
+    createHint: "En az iki uygulama seçin.",
+    dragHint: "Dock'ta klasör oluşturmak için bir uygulamayı diğerinin üzerinde tutun.",
+  },
   dock: {
     removeFromDock: "Dock'tan kaldır",
     removeDivider: "Ayırıcıyı kaldır",

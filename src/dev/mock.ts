@@ -103,6 +103,7 @@ const config: Config = {
   aiProvider: "auto",
   dockOrder: [],
   widgetGroups: params.has("groups") ? [{ id: "demo", members: ["volume", "clock", "network"] }] : [],
+  appFolders: params.has("folders") ? [{ id: "demo", name: "", members: apps.slice(0, 3).map((a) => a.id) }] : [],
   showStartButton: true,
   showLauncher: false,
   launcherPinned: [...apps.slice(1, 3), installed[2]].map(({ id, name, target }) => ({ id, name, target })),
@@ -432,12 +433,13 @@ const profileContent = (pick: string[]) => ({
   pinnedApps: config.pinnedApps.filter((app) => pick.includes(app.id)),
   dockOrder: [],
   widgetGroups: [],
+  appFolders: [],
   showStartButton: true,
   showLauncher: false,
 });
 
 config.dockProfiles = [
-  { id: "main", name: "Main", icon: "layers", accent: config.accent, pinnedApps: config.pinnedApps, widgets: config.widgets, dockOrder: config.dockOrder, widgetGroups: config.widgetGroups, showStartButton: true, showLauncher: false },
+  { id: "main", name: "Main", icon: "layers", accent: config.accent, pinnedApps: config.pinnedApps, widgets: config.widgets, dockOrder: config.dockOrder, widgetGroups: config.widgetGroups, appFolders: config.appFolders, showStartButton: true, showLauncher: false },
   ...(params.has("profiles")
     ? [
         { id: "home", name: "Home", icon: "house", accent: "green" as const, widgets: config.widgets.map((w) => ({ ...w, enabled: w.kind === "clock" || w.kind === "volume" })), ...profileContent(config.pinnedApps.slice(0, 2).map((app) => app.id)) },
