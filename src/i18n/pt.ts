@@ -53,6 +53,7 @@ export const pt = {
   format: {
     /** "qua, 15 out" */
     shortDate: (weekday: string, day: number, month: string) => `${weekday}, ${day} ${month}`,
+    units: { h: "h", min: "min", s: "s", d: "d", thousand: "k", million: "M" },
     appleMusic: "Música",
     /** Hora cheia curta: "16h". */
     hour: (hour: number) => `${hour}h`,

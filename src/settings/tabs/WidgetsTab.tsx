@@ -1,3 +1,4 @@
+import { normalize } from "../../popovers/launcherSearch";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowUp, Plus, Search, Settings, X } from "lucide-react";
 import type { BluetoothState, Config, DoNotDisturbState, KeyboardLayouts, WidgetConfig, WidgetGroup, WidgetKind, WidgetSize } from "../../lib/ipc";
@@ -374,11 +375,11 @@ export function WidgetsTab({ config, update, setFooter }: TabProps) {
   const groups = activeGroups(config).filter(
     (group) => group.members.filter((kind) => config.widgets.some((w) => w.kind === kind && widgetSupported(w.kind))).length >= 2,
   );
-  const q = query.trim().toLowerCase();
+  const q = normalize(query);
   const visible = supported.filter((w) => {
     if (!q) return true;
     const info = t.info[w.kind];
-    return `${info.name} ${t.groups[WIDGETS[w.kind].group]}`.toLowerCase().includes(q);
+    return normalize(`${info.name} ${t.groups[WIDGETS[w.kind].group]}`).includes(q);
   });
 
   useEffect(() => {

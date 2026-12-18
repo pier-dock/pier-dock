@@ -39,8 +39,9 @@ const minutes = (ms: number) => Math.max(1, Math.ceil(ms / MINUTE));
 export function span(totalMinutes: number): string {
   const h = Math.floor(totalMinutes / 60);
   const m = totalMinutes % 60;
-  if (!h) return `${m} min`;
-  return m ? `${h} h ${m} min` : `${h} h`;
+  const u = dict().format.units;
+  if (!h) return `${m} ${u.min}`;
+  return m ? `${h} ${u.h} ${m} ${u.min}` : `${h} ${u.h}`;
 }
 
 /** "em 12 min · 16:00", "às 16:00" (falta mais de uma hora) ou "agora · termina em 7 h 17 min". */

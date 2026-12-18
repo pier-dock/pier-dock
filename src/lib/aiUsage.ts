@@ -33,7 +33,7 @@ function windowName(minutes: number | null): string {
   if (minutes === 300) return t.session;
   if (minutes === 10080) return t.week;
   const hours = minutes / 60;
-  return t.window(hours < 24 ? `${Math.round(hours)}h` : `${Math.round(minutes / 1440)}d`);
+  return t.window(hours < 24 ? `${Math.round(hours)}${dict().format.units.h}` : `${Math.round(minutes / 1440)}${dict().format.units.d}`);
 }
 
 export function windows(usage: AiUsage | null): LimitWindow[] {

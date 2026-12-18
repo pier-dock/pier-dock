@@ -40,7 +40,7 @@ export function formatPrice(value: number, currency = "BRL"): string {
 
 /** "+0,98%" ou "-0,20%", com o sinal sempre visível. */
 export function formatChange(percent: number): string {
-  return `${numberFormat("change", { signDisplay: "always", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(percent)}%`;
+  return numberFormat("change", { style: "percent", signDisplay: "always", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(percent / 100);
 }
 
 /** Preço sem o símbolo da moeda, para caber no tile: "52,71", "0,0001", "380 mil". */

@@ -833,7 +833,7 @@ fn clear_recorded() {
 #[tauri::command(async)]
 pub fn notification_mute(app: String, muted: bool) -> Result<CenterState, String> {
     if cfg!(target_os = "macos") {
-        return Err(crate::i18n::tr("silencie pelos Ajustes do sistema", "mute it in System Settings").into());
+        return Err(crate::i18n::tr("silencie pelos Ajustes do sistema", "mute it in System Settings", "Sistem Ayarları'ndan sessize alın").into());
     }
     #[cfg(not(windows))]
     let source = backend();

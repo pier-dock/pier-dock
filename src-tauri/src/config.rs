@@ -234,7 +234,7 @@ fn file_manager() -> AppEntry {
     #[cfg(windows)]
     return AppEntry {
         id: "explorer".into(),
-        name: crate::i18n::system().t("Explorador de Arquivos", "File Explorer").into(),
+        name: crate::i18n::system().t("Explorador de Arquivos", "File Explorer", "Dosya Gezgini").into(),
         target: r"C:\Windows\explorer.exe".into(),
         exe: Some(r"C:\Windows\explorer.exe".into()),
         aumid: Some("Microsoft.Windows.Explorer".into()),
@@ -242,7 +242,7 @@ fn file_manager() -> AppEntry {
     #[cfg(target_os = "linux")]
     return AppEntry {
         id: "files".into(),
-        name: crate::i18n::system().t("Arquivos", "Files").into(),
+        name: crate::i18n::system().t("Arquivos", "Files", "Dosyalar").into(),
         target: "/usr/share/applications/org.gnome.Nautilus.desktop".into(),
         exe: Some("/usr/bin/nautilus".into()),
         aumid: Some("org.gnome.Nautilus.desktop".into()),
@@ -345,7 +345,7 @@ impl Default for Config {
 fn default_profile(config: &Config) -> DockProfile {
     let mut profile = DockProfile {
         id: DEFAULT_PROFILE_ID.into(),
-        name: crate::i18n::system().t("Principal", "Main").into(),
+        name: crate::i18n::system().t("Principal", "Main", "Ana").into(),
         ..DockProfile::default()
     };
     copy_top_level_to(config, &mut profile);
@@ -556,7 +556,7 @@ pub fn parse(json: &str) -> Result<Config, String> {
     let value: serde_json::Value = serde_json::from_str(json).err_str()?;
     let is_config = value.as_object().is_some_and(|o| o.contains_key("widgets") || o.contains_key("pinnedApps"));
     if !is_config {
-        return Err(crate::i18n::tr("o arquivo não é uma configuração do Pier", "the file isn't a Pier configuration").into());
+        return Err(crate::i18n::tr("o arquivo não é uma configuração do Pier", "the file isn't a Pier configuration", "dosya bir Pier yapılandırması değil").into());
     }
     read(value)
 }
@@ -663,7 +663,7 @@ pub fn save_config(app: AppHandle, state: State<ConfigState>, config: Config) ->
 #[tauri::command]
 pub async fn export_config(app: AppHandle, window: WebviewWindow) -> Result<bool, String> {
     let json = serde_json::to_string_pretty(&*app.state::<ConfigState>().0.lock().unwrap()).err_str()?;
-    let title = crate::i18n::current(&app).t("Exportar configuração", "Export settings");
+    let title = crate::i18n::current(&app).t("Exportar configuração", "Export settings", "Ayarları dışa aktar");
     let dialog = app.dialog().file().set_parent(&window).set_title(title).set_file_name("pier-config.json").add_filter("JSON", &["json"]);
     let Some(path) = tauri::async_runtime::spawn_blocking(move || dialog.blocking_save_file()).await.err_str()? else {
         return Ok(false);
@@ -675,7 +675,7 @@ pub async fn export_config(app: AppHandle, window: WebviewWindow) -> Result<bool
 /// Troca a config pela de um arquivo exportado. `false` se o usuário cancelar.
 #[tauri::command]
 pub async fn import_config(app: AppHandle, window: WebviewWindow) -> Result<bool, String> {
-    let title = crate::i18n::current(&app).t("Importar configuração", "Import settings");
+    let title = crate::i18n::current(&app).t("Importar configuração", "Import settings", "Ayarları içe aktar");
     let dialog = app.dialog().file().set_parent(&window).set_title(title).add_filter("JSON", &["json"]);
     let Some(path) = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_file()).await.err_str()? else {
         return Ok(false);

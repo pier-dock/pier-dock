@@ -69,7 +69,7 @@ fn announce(app: &AppHandle, info: &UpdateInfo) {
 }
 
 fn update_label(app: &AppHandle, version: &str) -> String {
-    format!("{} {version}", crate::i18n::current(app).t("Atualizar para", "Update to"))
+    format!("{} {version}", crate::i18n::current(app).t("Atualizar para", "Update to", "Güncelle:"))
 }
 
 /// Traduz o item de atualização da bandeja, se houver um, quando o idioma muda.
@@ -100,7 +100,7 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
     let pending = app.state::<UpdateState>().pending.lock().unwrap().take();
     let update = match pending {
         Some(update) => update,
-        None => app.updater().err_str()?.check().await.err_str()?.ok_or(crate::i18n::tr("Nenhuma atualização disponível", "No update available"))?,
+        None => app.updater().err_str()?.check().await.err_str()?.ok_or(crate::i18n::tr("Nenhuma atualização disponível", "No update available", "Güncelleme yok"))?,
     };
     log::info!("installing update {}", update.version);
     #[cfg(target_os = "linux")]

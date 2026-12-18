@@ -30,7 +30,7 @@ fn notes_dir() -> PathBuf {
 }
 
 fn invalid() -> String {
-    crate::i18n::tr("Lembrete inválido.", "Invalid reminder.").to_string()
+    crate::i18n::tr("Lembrete inválido.", "Invalid reminder.", "Geçersiz not.").to_string()
 }
 
 fn valid_id(id: &str) -> bool {
@@ -104,7 +104,7 @@ fn list_in(dir: &Path) -> Vec<Note> {
 fn save_in(dir: &Path, id: Option<&str>, text: &str, color: &str) -> Result<String, String> {
     let text = clamp_text(text);
     if text.is_empty() {
-        return Err(crate::i18n::tr("O lembrete está vazio.", "The reminder is empty.").to_string());
+        return Err(crate::i18n::tr("O lembrete está vazio.", "The reminder is empty.", "Not boş.").to_string());
     }
     fs::create_dir_all(dir).err_str()?;
     let id = match id {

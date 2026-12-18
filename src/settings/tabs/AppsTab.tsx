@@ -1,3 +1,4 @@
+import { normalize } from "../../popovers/launcherSearch";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, LayoutGrid, Minus, Plus, Search, Trash2 } from "lucide-react";
 import { ipc, type AppEntry, type Config } from "../../lib/ipc";
@@ -44,11 +45,11 @@ export function AppsTab({ config, update }: TabProps) {
     return n >= 1 && n <= 9 ? `${keys.appShortcut} ${n}` : null;
   };
 
-  const q = query.trim().toLowerCase();
+  const q = normalize(query);
   const pinnedIds = useMemo(() => new Set(config.pinnedApps.map((p) => p.id)), [config.pinnedApps]);
-  const visibleItems = items.filter((k) => !q || nameOf(k).toLowerCase().includes(q));
+  const visibleItems = items.filter((k) => !q || normalize(nameOf(k)).includes(q));
   const results = useMemo(
-    () => (installed ?? []).filter((a) => !pinnedIds.has(a.id) && (!q || a.name.toLowerCase().includes(q))).slice(0, 80),
+    () => (installed ?? []).filter((a) => !pinnedIds.has(a.id) && (!q || normalize(a.name).includes(q))).slice(0, 80),
     [installed, q, pinnedIds],
   );
 

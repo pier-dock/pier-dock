@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as autostartEnabled } from "@tauri-apps/plugin-autostart";
-import { Bug, Lightbulb, Sparkles } from "lucide-react";
+import { Bug, Globe, Lightbulb, Sparkles } from "lucide-react";
 import { ipc, type MonitorInfo, type Permission, type ReportKind, type UpdateInfo } from "../../lib/ipc";
 import { labels, os } from "../../lib/platform";
 import { Card, Row, SectionLabel } from "../../ui/Card";
@@ -13,11 +13,15 @@ import type { TabProps } from "../shared";
 import { ReportDialog } from "../ReportDialog";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { PermissionsDialog } from "../PermissionsDialog";
-import { useT, type Dict, type LanguageSetting } from "../../i18n";
+import { LanguageSelect } from "../../ui/LanguageSelect";
+import { BrazilFlag, TurkeyFlag, UnitedStatesFlag } from "../../ui/flags";
+import { locale, useT, type Dict, type LanguageSetting } from "../../i18n";
 
-const LANGUAGES: { value: LanguageSetting; label: string }[] = [
-  { value: "pt", label: "Português" },
-  { value: "en", label: "English" },
+// Cada idioma aparece com o próprio nome, para ser achado mesmo com a interface em outro.
+const LANGUAGES: { value: LanguageSetting; label: string; icon: ReactNode }[] = [
+  { value: "pt", label: "Português", icon: <BrazilFlag /> },
+  { value: "en", label: "English", icon: <UnitedStatesFlag /> },
+  { value: "tr", label: "Türkçe", icon: <TurkeyFlag /> },
 ];
 
 type UpdateStatus =
@@ -47,7 +51,7 @@ function permissionSummary(permissions: Permission[], t: Dict["permissions"]) {
   const pending = permissions.filter((p) => p.status === "denied" || p.status === "not-determined");
   if (!pending.length) return t.allGranted;
   const granted = permissions.filter((p) => p.status === "granted").length;
-  const parts = pending.map((p) => t.summary(t.names[p.id], t.status[p.status].toLowerCase()));
+  const parts = pending.map((p) => t.summary(t.names[p.id], t.status[p.status].toLocaleLowerCase(locale())));
   if (granted) parts.push(t.grantedCount(granted));
   return parts.join(" · ");
 }
@@ -155,11 +159,11 @@ export function GeneralTab({ config, update, platform }: TabProps) {
         <SectionLabel>{t.behavior}</SectionLabel>
         <Card>
           <Row label={t.language}>
-            <Segmented
+            <LanguageSelect
               label={t.language}
               value={config.language}
               onChange={(language) => update({ language })}
-              options={[{ value: "system", label: t.languageSystem }, ...LANGUAGES]}
+              options={[{ value: "system", label: t.languageSystem, icon: <Globe size={16} aria-hidden /> }, ...LANGUAGES]}
             />
           </Row>
           <Row label={platformLabels.autostart}>

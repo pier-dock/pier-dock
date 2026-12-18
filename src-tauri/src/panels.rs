@@ -94,13 +94,13 @@ pub fn owner_dock(app: &AppHandle, caller: &WebviewWindow) -> Option<WebviewWind
 /// `anchor_y` são o centro do widget em pixels lógicos da janela da dock.
 #[tauri::command]
 pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anchor_x: f64, anchor_y: f64, width: f64, height: f64) -> Result<(), String> {
-    let dock = owner_dock(&app, &window).ok_or(crate::i18n::tr("dock não encontrada", "dock not found"))?;
+    let dock = owner_dock(&app, &window).ok_or(crate::i18n::tr("dock não encontrada", "dock not found", "dock bulunamadı"))?;
     let owner = dock.label().to_string();
     if take_open_panel(&app).is_some_and(|panel| panel.kind == kind && panel.owner == owner) {
         return Ok(());
     }
-    let reserved = reserved_rect(&dock).ok_or(crate::i18n::tr("monitor não encontrado", "monitor not found"))?;
-    let dock_pos = dock_position(&dock).ok_or(crate::i18n::tr("posição da dock indisponível", "dock position unavailable"))?;
+    let reserved = reserved_rect(&dock).ok_or(crate::i18n::tr("monitor não encontrado", "monitor not found", "monitör bulunamadı"))?;
+    let dock_pos = dock_position(&dock).ok_or(crate::i18n::tr("posição da dock indisponível", "dock position unavailable", "dock konumu alınamıyor"))?;
 
     let scale = reserved.scale;
     let monitor = reserved.monitor;
@@ -261,7 +261,7 @@ fn open_settings_tab(app: &AppHandle, tab: &str) -> tauri::Result<WebviewWindow>
 
 /// Novidades das versões depois de `since` (vazio: só a atual), lidas do changelog pelo frontend.
 pub fn open_whats_new_window(app: &AppHandle, since: &str) -> tauri::Result<WebviewWindow> {
-    let title = crate::i18n::current(app).t("Novidades do Pier", "What's new in Pier");
+    let title = crate::i18n::current(app).t("Novidades do Pier", "What's new in Pier", "Pier'deki yenilikler");
     let window = app_window(app, WHATS_NEW_LABEL, since, title, (600.0, 680.0), (480.0, 480.0))?;
     // Aberta no boot, sem interação do usuário, o sistema não traz a janela para a frente (o app
     // não está ativo no macOS, o Windows bloqueia o primeiro plano). Fica por cima até a primeira

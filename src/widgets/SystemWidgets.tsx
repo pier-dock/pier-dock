@@ -14,7 +14,7 @@ import {
 import { Battery, Volume1, Volume2, VolumeX, Wifi } from "../ui/DockIcons";
 import { ipc, type BluetoothState, type DoNotDisturbState, type KeyboardLayouts, type SystemStatus } from "../lib/ipc";
 import { setDoNotDisturb, useNow, useVolume } from "../hooks/useSystem";
-import { shortDate } from "../lib/format";
+import { shortDate, percentText } from "../lib/format";
 import { Tile, panelAnchor } from "./Tile";
 import { locale, useT } from "../i18n";
 
@@ -124,7 +124,7 @@ export function BatteryWidget({ status }: { status: SystemStatus | null }) {
       className={`battery-tile ${battery.percent <= 15 && !battery.charging ? "low" : ""}`}
     >
       <Battery percent={battery.percent} charging={battery.charging} />
-      <span className="sys-text">{battery.percent}%</span>
+      <span className="sys-text">{percentText(battery.percent)}</span>
     </Tile>
   );
 }

@@ -10,7 +10,7 @@
 - **Grupos de widgets:** arraste um widget sobre outro e segure até o contorno ficar sólido para juntar os dois num cartão 2×2. Clique no cartão para abrir todos os widgets num painel só, e gerencie os grupos em **Configurações** > **Widgets**.
 - **GitHub num relance:** as contagens de pull requests e revisões podem aparecer com ícone ou com rótulo de texto, visíveis sem passar o mouse.
 - **Agentes de IA:** as sessões do Claude Code, Codex, opencode e Gemini CLI num relance, e um clique leva ao terminal ou à IDE que a iniciou. O Clawd ou um Pokémon podem andar pela dock enquanto uma sessão roda, e um som de notificação do sistema pode tocar quando uma delas pede permissão (em silêncio com o Não incomodar ligado).
-- **E mais:** atalhos de teclado para os apps das posições 1 a 9, atualização com um clique e interface em português e inglês.
+- **E mais:** atalhos de teclado para os apps das posições 1 a 9, atualização com um clique e interface em português, inglês e turco.
 
 ## Instalação
 

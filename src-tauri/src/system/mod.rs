@@ -192,8 +192,8 @@ pub async fn bluetooth_disconnect(id: String) -> Result<(), String> {
 pub async fn open_tray(app: tauri::AppHandle, window: tauri::WebviewWindow, anchor_x: f64, anchor_y: f64) -> Result<(), String> {
     #[cfg(windows)]
     {
-        let dock = crate::panels::owner_dock(&app, &window).ok_or(crate::i18n::tr("dock não encontrada", "dock not found"))?;
-        let reserved = crate::dock_window::reserved_rect(&dock).ok_or(crate::i18n::tr("monitor não encontrado", "monitor not found"))?;
+        let dock = crate::panels::owner_dock(&app, &window).ok_or(crate::i18n::tr("dock não encontrada", "dock not found", "dock bulunamadı"))?;
+        let reserved = crate::dock_window::reserved_rect(&dock).ok_or(crate::i18n::tr("monitor não encontrado", "monitor not found", "monitör bulunamadı"))?;
         let dock_pos = dock.outer_position().err_str()?;
         let scale = reserved.scale;
         // O ponto de ancoragem fica um pouco fora da faixa reservada; a gaveta cresce para dentro
@@ -211,7 +211,7 @@ pub async fn open_tray(app: tauri::AppHandle, window: tauri::WebviewWindow, anch
     #[cfg(not(windows))]
     {
         let _ = (app, window, anchor_x, anchor_y);
-        Err(crate::i18n::tr("a bandeja só existe no Windows", "the tray only exists on Windows").into())
+        Err(crate::i18n::tr("a bandeja só existe no Windows", "the tray only exists on Windows", "sistem tepsisi yalnızca Windows'ta vardır").into())
     }
 }
 

@@ -1,6 +1,6 @@
 import type { AppEntry, Config } from "../../lib/ipc";
 import { labels } from "../../lib/platform";
-import { shortDate } from "../../lib/format";
+import { shortDate, percentText } from "../../lib/format";
 import { useAppIcon } from "../../hooks/useIcon";
 import { normalizePack } from "../../lib/iconPack";
 import { useNow } from "../../hooks/useSystem";
@@ -127,7 +127,7 @@ export function AppearanceTab({ config, update, platform }: TabProps) {
               id="opacity"
               label={t.opacity}
               value={Math.round(config.glassOpacity * 100)}
-              display={`${Math.round(config.glassOpacity * 100)}%`}
+              display={percentText(Math.round(config.glassOpacity * 100))}
               min={15}
               max={90}
               step={5}

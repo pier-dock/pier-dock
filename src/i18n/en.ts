@@ -56,6 +56,7 @@ export const en: Dict = {
   },
   format: {
     shortDate: (weekday, day, month) => `${weekday}, ${month} ${day}`,
+    units: { h: "h", min: "min", s: "s", d: "d", thousand: "k", million: "M" },
     appleMusic: "Music",
     hour: (hour) => (hour === 0 ? "12AM" : hour < 12 ? `${hour}AM` : hour === 12 ? "12PM" : `${hour - 12}PM`),
   },
