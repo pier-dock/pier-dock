@@ -1,9 +1,9 @@
-import type { Config, WidgetGroup, WidgetKind } from "../lib/ipc";
+import type { AppFolder, Config, WidgetGroup, WidgetKind } from "../lib/ipc";
 
 /** Ordem livre dos itens da dock. `pinnedApps` e `widgets` guardam os dados; `dockOrder`, só a posição. */
 export type OrderConfig = Pick<
   Config,
-  "dockOrder" | "widgetGroups" | "pinnedApps" | "widgets" | "showStartButton" | "showLauncher"
+  "dockOrder" | "widgetGroups" | "appFolders" | "pinnedApps" | "widgets" | "showStartButton" | "showLauncher"
 >;
 
 export const START_KEY = "start";
@@ -14,6 +14,9 @@ export const widgetKey = (kind: string) => `widget:${kind}`;
 export const groupKey = (id: string) => `group:${id}`;
 export const isGroupKey = (key: string) => key.startsWith("group:");
 export const groupIdOf = (key: string) => key.slice("group:".length);
+export const folderKey = (id: string) => `folder:${id}`;
+export const isFolderKey = (key: string) => key.startsWith("folder:");
+export const folderIdOf = (key: string) => key.slice("folder:".length);
 export const isDivider = (key: string) => key.startsWith("divider:");
 
 /** Grupos que aparecem na dock: pelo menos dois membros ligados. */
@@ -29,6 +32,20 @@ export function groupedKinds(config: OrderConfig): Set<string> {
   return new Set(activeGroups(config).flatMap((group) => group.members));
 }
 
+/** Pastas que aparecem na dock: pelo menos dois apps fixados. */
+export function activeFolders(config: OrderConfig): AppFolder[] {
+  const pinned = new Set(config.pinnedApps.map((p) => p.id));
+  return (config.appFolders ?? [])
+    .map((folder) => ({ ...folder, members: [...new Set(folder.members)].filter((id) => pinned.has(id)) }))
+    .filter((folder) => folder.members.length >= 2);
+}
+
+/** O lugar de cada app fixado: a própria chave ou a da pasta em que ele está. */
+function appSlots(config: OrderConfig): string[] {
+  const folderOf = new Map(activeFolders(config).flatMap((folder) => folder.members.map((id) => [id, folderKey(folder.id)] as const)));
+  return [...new Set(config.pinnedApps.map((p) => folderOf.get(p.id) ?? appKey(p.id)))];
+}
+
 /** Itens que devem estar na dock, sem separadores. */
 function itemKeys(config: OrderConfig): string[] {
   const groups = activeGroups(config);
@@ -36,7 +53,7 @@ function itemKeys(config: OrderConfig): string[] {
   return [
     ...(config.showStartButton ? [START_KEY] : []),
     ...(config.showLauncher ? [LAUNCHER_KEY] : []),
-    ...config.pinnedApps.map((p) => appKey(p.id)),
+    ...appSlots(config),
     ...groups.map((group) => groupKey(group.id)),
     ...config.widgets.filter((w) => w.enabled && !grouped.has(w.kind)).map((w) => widgetKey(w.kind)),
   ];
@@ -57,7 +74,7 @@ function widgetGroup(kind: string): string {
 function legacyOrder(config: OrderConfig): string[] {
   const groups = new Map<string, string[]>([
     ["start", [...(config.showStartButton ? [START_KEY] : []), ...(config.showLauncher ? [LAUNCHER_KEY] : [])]],
-    ["apps", config.pinnedApps.map((p) => appKey(p.id))],
+    ["apps", appSlots(config)],
   ]);
   const active = activeGroups(config);
   const groupOf = new Map<string, WidgetGroup>();
@@ -113,9 +130,11 @@ export function applyOrder(config: OrderConfig, keys: string[]): Pick<Config, "d
     }
     return rank.get(widgetKey(kind)) ?? Number.MAX_SAFE_INTEGER;
   };
+  const folderOf = new Map(activeFolders(config).flatMap((folder) => folder.members.map((id) => [id, folderKey(folder.id)] as const)));
+  const appPos = (id: string) => rank.get(folderOf.get(id) ?? appKey(id)) ?? Number.MAX_SAFE_INTEGER;
   return {
     dockOrder: keys,
-    pinnedApps: [...config.pinnedApps].sort((a, b) => (rank.get(appKey(a.id)) ?? Number.MAX_SAFE_INTEGER) - (rank.get(appKey(b.id)) ?? Number.MAX_SAFE_INTEGER)),
+    pinnedApps: [...config.pinnedApps].sort((a, b) => appPos(a.id) - appPos(b.id)),
     widgets: [...config.widgets].sort((a, b) => widgetPos(a.kind) - widgetPos(b.kind)),
   };
 }
@@ -125,9 +144,10 @@ export function removeItem(config: OrderConfig, key: string): Partial<Config> {
   const dockOrder = resolveOrder(config).filter((k) => k !== key);
   if (key === START_KEY) return { dockOrder, showStartButton: false };
   if (key === LAUNCHER_KEY) return { dockOrder, showLauncher: false };
-  if (key.startsWith("app:")) {
-    const id = key.slice("app:".length);
-    return { dockOrder, pinnedApps: config.pinnedApps.filter((p) => p.id !== id) };
+  if (key.startsWith("app:")) return unpinApp(config, key.slice("app:".length));
+  if (isFolderKey(key)) {
+    // Desfaz a pasta no mesmo lugar; os apps continuam fixados.
+    return dissolveFolder(config, folderIdOf(key));
   }
   if (isGroupKey(key)) {
     const id = groupIdOf(key);
@@ -173,4 +193,36 @@ export function moveAmong(
   const next = [...keys];
   [next[slots[from]], next[slots[to]]] = [next[slots[to]], next[slots[from]]];
   return applyOrder(config, next);
+}
+
+/** Troca a chave da pasta por `keys` na ordem salva, no mesmo lugar. */
+function replaceFolderKey(order: string[], id: string, keys: string[]): string[] {
+  return order.flatMap((key) => (key === folderKey(id) ? keys : [key]));
+}
+
+/** Desfaz a pasta, devolvendo os apps à dock na posição em que ela estava. */
+export function dissolveFolder(config: OrderConfig, id: string): Partial<Config> {
+  const folder = (config.appFolders ?? []).find((f) => f.id === id);
+  if (!folder) return {};
+  return {
+    dockOrder: replaceFolderKey(resolveOrder(config), id, folder.members.map(appKey)),
+    appFolders: (config.appFolders ?? []).filter((f) => f.id !== id),
+  };
+}
+
+/** Desafixa um app; a pasta que ficar com menos de dois se desfaz no mesmo lugar. */
+export function unpinApp(config: OrderConfig, appId: string): Partial<Config> {
+  const pinnedApps = config.pinnedApps.filter((p) => p.id !== appId);
+  const folder = (config.appFolders ?? []).find((f) => f.members.includes(appId));
+  const order = resolveOrder(config).filter((key) => key !== appKey(appId));
+  if (!folder) return { dockOrder: order, pinnedApps };
+  const members = folder.members.filter((member) => member !== appId);
+  const keep = members.length >= 2;
+  return {
+    pinnedApps,
+    dockOrder: keep ? order : replaceFolderKey(order, folder.id, members.map(appKey)),
+    appFolders: keep
+      ? (config.appFolders ?? []).map((f) => (f.id === folder.id ? { ...f, members } : f))
+      : (config.appFolders ?? []).filter((f) => f.id !== folder.id),
+  };
 }

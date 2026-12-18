@@ -4,7 +4,7 @@ import type { AppEntry, Config, WidgetConfig } from "../lib/ipc";
 import { widgetSupported } from "../lib/platform";
 import { useAppIcon } from "../hooks/useIcon";
 import { iconKeyForEntry } from "./apps";
-import { activeGroups, appKey, groupKey, isDivider, LAUNCHER_KEY, resolveOrder, START_KEY, widgetKey } from "./order";
+import { activeFolders, activeGroups, appKey, folderKey, groupKey, isDivider, LAUNCHER_KEY, resolveOrder, START_KEY, widgetKey } from "./order";
 import { profileView } from "./profiles";
 import { WidgetGroupSlot } from "./WidgetGroupSlot";
 
@@ -43,6 +43,7 @@ export function ProfilePeek({
   const view = profileView(config, profileId);
   const apps = new Map(view.pinnedApps.map((app) => [appKey(app.id), app]));
   const groups = new Map(activeGroups(view).map((group) => [groupKey(group.id), group]));
+  const folders = new Map(activeFolders(view).map((folder) => [folderKey(folder.id), folder]));
   const widgets = new Map(view.widgets.filter((w) => w.enabled && widgetSupported(w.kind)).map((w) => [widgetKey(w.kind), w]));
   const style = { ...barStyle, [vertical ? "height" : "width"]: length };
 
@@ -54,6 +55,19 @@ export function ProfilePeek({
         if (isDivider(key)) return <span key={key} className="divider-item"><span className="divider" /></span>;
         const app = apps.get(key);
         if (app) return <PeekApp key={key} entry={app} />;
+        const folder = folders.get(key);
+        if (folder) {
+          return (
+            <span key={key} className="dock-profile-peek-app">
+              <span className="app-folder">
+                {folder.members.slice(0, 4).map((id) => {
+                  const member = apps.get(appKey(id));
+                  return member ? <PeekApp key={id} entry={member} /> : null;
+                })}
+              </span>
+            </span>
+          );
+        }
         const group = groups.get(key);
         if (group) return <WidgetGroupSlot key={key} group={group} widgets={view.widgets} vertical={vertical} />;
         const widget = widgets.get(key);

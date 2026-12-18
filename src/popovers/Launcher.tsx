@@ -1,3 +1,4 @@
+import { unpinApp } from "../dock/order";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Menu } from "@tauri-apps/api/menu";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
@@ -75,7 +76,7 @@ export function Launcher() {
 
   const toggleDock = (app: AppEntry) =>
     update((c) => ({
-      pinnedApps: inDock.has(app.id) ? c.pinnedApps.filter((p) => p.id !== app.id) : [...c.pinnedApps, app],
+      ...(inDock.has(app.id) ? unpinApp(c, app.id) : { pinnedApps: [...c.pinnedApps, app] }),
     }));
 
   const showMenu = async (app: AppEntry, at?: LogicalPosition) => {

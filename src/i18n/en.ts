@@ -482,6 +482,18 @@ export const en: Dict = {
       notifications: "Notifications",
     },
   },
+  folders: {
+    defaultName: "Folder",
+    open: "Open folder",
+    ungroup: "Ungroup folder",
+    remove: (name) => `Remove ${name} from the folder`,
+    label: (name, apps) => `${name} folder: ${apps}`,
+    nameLabel: "Folder name",
+    section: "Folders",
+    create: "Create folder",
+    createHint: "Choose at least two apps.",
+    dragHint: "In the dock, hold one app over another to create a folder.",
+  },
   dock: {
     removeFromDock: "Remove from dock",
     removeDivider: "Remove divider",

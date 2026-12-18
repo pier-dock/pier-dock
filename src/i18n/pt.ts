@@ -482,6 +482,18 @@ export const pt = {
       notifications: "Notificações",
     } as Record<string, string>,
   },
+  folders: {
+    defaultName: "Pasta",
+    open: "Abrir pasta",
+    ungroup: "Desfazer pasta",
+    remove: (name: string) => `Tirar ${name} da pasta`,
+    label: (name: string, apps: string) => `Pasta ${name}: ${apps}`,
+    nameLabel: "Nome da pasta",
+    section: "Pastas",
+    create: "Criar pasta",
+    createHint: "Escolha pelo menos dois apps.",
+    dragHint: "Na dock, segure um app sobre outro para criar uma pasta.",
+  },
   dock: {
     removeFromDock: "Remover da dock",
     removeDivider: "Remover separador",

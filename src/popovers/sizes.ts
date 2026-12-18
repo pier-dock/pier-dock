@@ -43,4 +43,11 @@ export const groupPanelSize = (members: number): [number, number] => {
   return [GROUP_PANEL_WIDTH, Math.min(GROUP_PANEL_MAX_HEIGHT, height)];
 };
 
-export const panelSize = (kind: string): [number, number] => (kind.startsWith("group:") ? groupPanelSize(3) : PANEL_SIZES[kind] ?? [380, 420]);
+/** Painel de uma pasta de apps: uma grade de quatro colunas. */
+export const folderPanelSize = (members: number): [number, number] => [344, Math.min(400, 58 + Math.ceil(Math.max(1, members) / 4) * 82)];
+
+export const panelSize = (kind: string): [number, number] => {
+  if (kind.startsWith("group:")) return groupPanelSize(3);
+  if (kind.startsWith("folder:")) return folderPanelSize(3);
+  return PANEL_SIZES[kind] ?? [380, 420];
+};

@@ -13,6 +13,7 @@ import { Magnify, MagnifyCtx } from "./Magnify";
 import { formatBadge } from "./badge";
 import { toPinned, type DockApp } from "./apps";
 import { useT } from "../i18n";
+import { unpinApp } from "./order";
 
 /** Espera antes de abrir a faixa de prévias: passar o mouse para o lado não deve abrir nada. */
 const PREVIEW_DELAY = 320;
@@ -41,9 +42,11 @@ interface Props {
   onPreview?: (app: DockApp, anchor: { x: number; y: number }) => void;
   /** O cursor entrou ou saiu do ícone: a faixa aberta para este app fecha quando ele sai dos dois. */
   onHoverChange?: (app: DockApp, inside: boolean) => void;
+  /** Outro app está sendo arrastado sobre este para criar uma pasta. */
+  merge?: "pending" | "ready";
 }
 
-export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, onPreview, onHoverChange }: Props) {
+export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, onPreview, onHoverChange, merge }: Props) {
   const src = useAppIcon(app, app.iconKey);
   const bounce = useAnimationControls();
   const { mouse, position } = useContext(MagnifyCtx)!;
@@ -97,7 +100,7 @@ export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, 
       ? {
           id: "unpin",
           text: t.unpin,
-          action: () => update((c) => ({ pinnedApps: c.pinnedApps.filter((p) => p.id !== app.pinned!.id) })),
+          action: () => update((c) => unpinApp(c, app.pinned!.id)),
         }
       : { id: "pin", text: t.pin, action: () => update((c) => ({ pinnedApps: [...c.pinnedApps, toPinned(app)] })) };
     const menu = await Menu.new({
@@ -146,7 +149,7 @@ export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, 
   return (
     <div
       ref={setNodeRef}
-      className={`dock-item ${isDragging ? "dragging" : ""}`}
+      className={`dock-item ${isDragging ? "dragging" : ""} ${merge ? `merge-${merge}` : ""}`}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
