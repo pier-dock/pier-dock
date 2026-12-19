@@ -2,6 +2,19 @@
 
 O que mudou em cada versão do Pier. O app mostra estas notas uma vez depois de se atualizar, então escreva para quem usa. Antes de criar a tag de uma release, adicione uma seção `## <versão>` aqui e no `CHANGELOG.md`.
 
+## 0.31.0
+
+### Pastas de apps
+- **Agrupe seus apps:** arraste um app fixado sobre outro e segure até o contorno ficar sólido para colocar os dois em uma pasta, que ocupa um único lugar na dock. Clique nela para abrir os apps.
+- **Gerencie as pastas:** renomeie a pasta ou tire apps dela no painel, e clique com o botão direito para desfazê-la. Também dá para criar e desfazer pastas em **Configurações > Apps**. Cada perfil guarda as próprias pastas.
+
+### Pacote de ícones
+- **Mais ícones:** o pacote de ícones do Pier agora cobre mais de 200 apps, com ícones redesenhados.
+- **Três estilos:** escolha **Original**, com as cores de cada app, **Mono Dark** ou **Mono White** em **Configurações > Aparência > Pacote de ícones**. Se você usava o pacote **Pier**, agora está no **Original**.
+
+### Turco
+- **Novo idioma:** o Pier agora está disponível em turco. Ele acompanha o idioma do sistema, ou você pode escolher **Türkçe** em **Configurações > Geral > Idioma**, que agora é uma lista com bandeiras.
+
 ## 0.30.0
 
 ### Pacote de ícones do Pier

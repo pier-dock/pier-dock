@@ -2,6 +2,19 @@
 
 What changed in each version of Pier. The app shows these notes once after it updates, so write them for users. Add a `## <version>` section before tagging a release, in this file and in `CHANGELOG.pt-BR.md`.
 
+## 0.31.0
+
+### App folders
+- **Group your apps:** drag one pinned app onto another and hold until the outline turns solid to put both in a folder, which takes a single place on the dock. Click it to open the apps.
+- **Manage folders:** rename a folder or remove apps from it in its panel, and right-click it to ungroup. You can also create and ungroup folders in **Settings > Apps**. Each profile keeps its own folders.
+
+### Icon pack
+- **More icons:** the Pier icon pack now covers more than 200 apps, with redrawn icons.
+- **Three styles:** choose **Original**, with each app's colors, **Mono Dark** or **Mono White** in **Settings > Appearance > Icon pack**. If you used the **Pier** pack, you are now on **Original**.
+
+### Turkish
+- **New language:** Pier is now available in Turkish. It follows the system language, or you can pick **Türkçe** in **Settings > General > Language**, which is now a list with flags.
+
 ## 0.30.0
 
 ### Pier icon pack
