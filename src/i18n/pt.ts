@@ -53,6 +53,7 @@ export const pt = {
   format: {
     /** "qua, 15 out" */
     shortDate: (weekday: string, day: number, month: string) => `${weekday}, ${day} ${month}`,
+    units: { h: "h", min: "min", s: "s", d: "d", thousand: "k", million: "M" },
     appleMusic: "Música",
     /** Hora cheia curta: "16h". */
     hour: (hour: number) => `${hour}h`,
@@ -481,6 +482,18 @@ export const pt = {
       notifications: "Notificações",
     } as Record<string, string>,
   },
+  folders: {
+    defaultName: "Pasta",
+    open: "Abrir pasta",
+    ungroup: "Desfazer pasta",
+    remove: (name: string) => `Tirar ${name} da pasta`,
+    label: (name: string, apps: string) => `Pasta ${name}: ${apps}`,
+    nameLabel: "Nome da pasta",
+    section: "Pastas",
+    create: "Criar pasta",
+    createHint: "Escolha pelo menos dois apps.",
+    dragHint: "Na dock, segure um app sobre outro para criar uma pasta.",
+  },
   dock: {
     removeFromDock: "Remover da dock",
     removeDivider: "Remover separador",
@@ -607,7 +620,9 @@ export const pt = {
     solid: "Sólido",
     iconPack: "Pacote de ícones",
     iconPackSystem: "Sistema",
-    iconPackPier: "Pier",
+    iconPackOriginal: "Original",
+    iconPackMonoDark: "Mono Dark",
+    iconPackMonoWhite: "Mono White",
     noGlass: "Este sistema não desenha vidro atrás das janelas; a dock usa o material sólido.",
     opacity: "Opacidade do vidro",
     iconSize: "Tamanho dos ícones",

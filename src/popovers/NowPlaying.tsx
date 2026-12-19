@@ -43,7 +43,9 @@ export function NowPlaying() {
           {!cover && <Music size={28} strokeWidth={1.6} />}
         </div>
         <div className="np-text">
-          <span className="eyebrow">{t.nowPlayingFrom(source)}</span>
+          <span className="eyebrow">
+            {t.nowPlayingFrom("").trimEnd()} <span lang="en">{source}</span>
+          </span>
           <span className="np-title">{session.title}</span>
           {session.artist && <span className="np-artist">{session.artist}</span>}
           {session.album && <span className="np-album">{session.album}</span>}

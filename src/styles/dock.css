@@ -901,3 +901,53 @@ html[data-reduced-effects="true"] .dock-bar {
   width: var(--icon);
   height: var(--icon);
 }
+
+/* Pasta de apps: miniaturas 2×2 no lugar do ícone */
+.app-folder {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 6%;
+  width: 100%;
+  height: 100%;
+  padding: 9%;
+  box-sizing: border-box;
+  border-radius: 24%;
+  background: var(--fill-active);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.app-folder > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.app-icon .app-folder img,
+.app-folder img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.app-folder .app-icon-fallback {
+  width: 100%;
+  height: 100%;
+  font-size: 8px;
+}
+
+.dock-profile-peek-app .dock-profile-peek-app {
+  width: 100%;
+  height: 100%;
+}
+
+/* Um app sendo arrastado sobre outro, para criar uma pasta */
+.dock-item.merge-pending .app-icon,
+.dock-item.merge-ready .app-icon {
+  border-radius: 24%;
+  outline: 2px dashed var(--border-strong);
+  outline-offset: 2px;
+}
+
+.dock-item.merge-ready .app-icon {
+  outline: 2px solid var(--accent);
+}

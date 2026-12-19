@@ -65,6 +65,16 @@ pub struct WidgetGroup {
     pub members: Vec<String>,
 }
 
+/// Pasta de apps fixados, um ícone só na dock. `members` são ids de `pinned_apps`, na ordem exibida.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppFolder {
+    pub id: String,
+    /// Vazio usa o nome padrão no idioma atual.
+    pub name: String,
+    pub members: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct WeatherLocation {
@@ -115,6 +125,7 @@ pub struct DockProfile {
     pub widgets: Vec<WidgetConfig>,
     pub dock_order: Vec<String>,
     pub widget_groups: Vec<WidgetGroup>,
+    pub app_folders: Vec<AppFolder>,
     pub show_start_button: bool,
     pub show_launcher: bool,
 }
@@ -130,6 +141,7 @@ impl Default for DockProfile {
             widgets: Vec::new(),
             dock_order: Vec::new(),
             widget_groups: Vec::new(),
+            app_folders: Vec::new(),
             show_start_button: true,
             show_launcher: false,
         }
@@ -143,7 +155,7 @@ pub struct Config {
     pub widgets: Vec<WidgetConfig>,
     /// "glass" (vidro líquido, onde o sistema permite) ou "solid".
     pub material: String,
-    /// Pacote de ícones dos apps: "system" (ícones do sistema) ou "pier".
+    /// Pacote de ícones dos apps: "system", "original" (legado "pier"), "mono-dark" ou "mono-white".
     pub icon_pack: String,
     /// Usa material sólido e remove sombras decorativas sem perder o material escolhido.
     pub reduced_effects: bool,
@@ -175,6 +187,8 @@ pub struct Config {
     pub dock_order: Vec<String>,
     /// Widgets agrupados; cada grupo ocupa um único lugar na dock.
     pub widget_groups: Vec<WidgetGroup>,
+    /// Pastas de apps fixados; cada uma ocupa um único lugar na dock.
+    pub app_folders: Vec<AppFolder>,
     pub show_start_button: bool,
     /// Botão do lançador de apps do próprio Pier (a lista de todos os instalados).
     pub show_launcher: bool,
@@ -234,7 +248,7 @@ fn file_manager() -> AppEntry {
     #[cfg(windows)]
     return AppEntry {
         id: "explorer".into(),
-        name: crate::i18n::system().t("Explorador de Arquivos", "File Explorer").into(),
+        name: crate::i18n::system().t("Explorador de Arquivos", "File Explorer", "Dosya Gezgini").into(),
         target: r"C:\Windows\explorer.exe".into(),
         exe: Some(r"C:\Windows\explorer.exe".into()),
         aumid: Some("Microsoft.Windows.Explorer".into()),
@@ -242,7 +256,7 @@ fn file_manager() -> AppEntry {
     #[cfg(target_os = "linux")]
     return AppEntry {
         id: "files".into(),
-        name: crate::i18n::system().t("Arquivos", "Files").into(),
+        name: crate::i18n::system().t("Arquivos", "Files", "Dosyalar").into(),
         target: "/usr/share/applications/org.gnome.Nautilus.desktop".into(),
         exe: Some("/usr/bin/nautilus".into()),
         aumid: Some("org.gnome.Nautilus.desktop".into()),
@@ -312,6 +326,7 @@ impl Default for Config {
             ai_provider: "auto".into(),
             dock_order: Vec::new(),
             widget_groups: Vec::new(),
+            app_folders: Vec::new(),
             show_start_button: true,
             show_launcher: false,
             launcher_pinned: Vec::new(),
@@ -345,7 +360,7 @@ impl Default for Config {
 fn default_profile(config: &Config) -> DockProfile {
     let mut profile = DockProfile {
         id: DEFAULT_PROFILE_ID.into(),
-        name: crate::i18n::system().t("Principal", "Main").into(),
+        name: crate::i18n::system().t("Principal", "Main", "Ana").into(),
         ..DockProfile::default()
     };
     copy_top_level_to(config, &mut profile);
@@ -358,6 +373,7 @@ fn copy_top_level_to(config: &Config, profile: &mut DockProfile) {
     profile.widgets = config.widgets.clone();
     profile.dock_order = config.dock_order.clone();
     profile.widget_groups = config.widget_groups.clone();
+    profile.app_folders = config.app_folders.clone();
     profile.show_start_button = config.show_start_button;
     profile.show_launcher = config.show_launcher;
 }
@@ -368,6 +384,7 @@ fn copy_profile_to_top_level(profile: &DockProfile, config: &mut Config) {
     config.widgets = profile.widgets.clone();
     config.dock_order = profile.dock_order.clone();
     config.widget_groups = profile.widget_groups.clone();
+    config.app_folders = profile.app_folders.clone();
     config.show_start_button = profile.show_start_button;
     config.show_launcher = profile.show_launcher;
 }
@@ -469,9 +486,13 @@ fn normalize(mut config: Config) -> Config {
     }
     config.pokemon_pet_ids = seen;
     config.agent_alert_sound = crate::alert_sound::normalize(config.agent_alert_sound);
-    if config.icon_pack != "pier" {
-        config.icon_pack = "system".into();
-    }
+    let icon_pack = std::mem::take(&mut config.icon_pack);
+    config.icon_pack = match icon_pack.as_str() {
+        "pier" | "original" => "original".into(),
+        "mono-dark" => "mono-dark".into(),
+        "mono-white" => "mono-white".into(),
+        _ => "system".into(),
+    };
 
     let mut repos: Vec<String> = Vec::new();
     for path in config.dev_repos {
@@ -514,6 +535,33 @@ fn normalize_groups(widgets: &[WidgetConfig], groups: Vec<WidgetGroup>) -> Vec<W
     kept
 }
 
+/// Pastas: ids vazios ou repetidos somem; cada app fixado fica em uma pasta só e uma pasta com menos
+/// de dois apps se desfaz.
+fn normalize_folders(pinned: &[AppEntry], folders: Vec<AppFolder>) -> Vec<AppFolder> {
+    let mut folder_ids: Vec<String> = Vec::new();
+    let mut taken: Vec<String> = Vec::new();
+    let mut kept = Vec::new();
+    for mut folder in folders {
+        if folder.id.is_empty() || folder_ids.contains(&folder.id) {
+            continue;
+        }
+        let mut members: Vec<String> = Vec::new();
+        for id in std::mem::take(&mut folder.members) {
+            if pinned.iter().any(|app| app.id == id) && !taken.contains(&id) && !members.contains(&id) {
+                members.push(id);
+            }
+        }
+        if members.len() < 2 {
+            continue;
+        }
+        taken.extend(members.iter().cloned());
+        folder_ids.push(folder.id.clone());
+        folder.members = members;
+        kept.push(folder);
+    }
+    kept
+}
+
 /// Deixa a lista de perfis válida e o perfil ativo igual ao topo da config. Se o ativo sumiu (perfil
 /// excluído em um arquivo importado, por exemplo), o primeiro assume e o conteúdo dele vai para o
 /// topo.
@@ -526,9 +574,11 @@ fn normalize_profiles(mut config: Config) -> Config {
         }
         ids.push(profile.id.clone());
         profile.widget_groups = normalize_groups(&profile.widgets, profile.widget_groups);
+        profile.app_folders = normalize_folders(&profile.pinned_apps, profile.app_folders);
         profiles.push(profile);
     }
     config.widget_groups = normalize_groups(&config.widgets, std::mem::take(&mut config.widget_groups));
+    config.app_folders = normalize_folders(&config.pinned_apps, std::mem::take(&mut config.app_folders));
     if profiles.is_empty() {
         config.active_profile = DEFAULT_PROFILE_ID.into();
         ids.push(DEFAULT_PROFILE_ID.into());
@@ -552,7 +602,7 @@ pub fn parse(json: &str) -> Result<Config, String> {
     let value: serde_json::Value = serde_json::from_str(json).err_str()?;
     let is_config = value.as_object().is_some_and(|o| o.contains_key("widgets") || o.contains_key("pinnedApps"));
     if !is_config {
-        return Err(crate::i18n::tr("o arquivo não é uma configuração do Pier", "the file isn't a Pier configuration").into());
+        return Err(crate::i18n::tr("o arquivo não é uma configuração do Pier", "the file isn't a Pier configuration", "dosya bir Pier yapılandırması değil").into());
     }
     read(value)
 }
@@ -659,7 +709,7 @@ pub fn save_config(app: AppHandle, state: State<ConfigState>, config: Config) ->
 #[tauri::command]
 pub async fn export_config(app: AppHandle, window: WebviewWindow) -> Result<bool, String> {
     let json = serde_json::to_string_pretty(&*app.state::<ConfigState>().0.lock().unwrap()).err_str()?;
-    let title = crate::i18n::current(&app).t("Exportar configuração", "Export settings");
+    let title = crate::i18n::current(&app).t("Exportar configuração", "Export settings", "Ayarları dışa aktar");
     let dialog = app.dialog().file().set_parent(&window).set_title(title).set_file_name("pier-config.json").add_filter("JSON", &["json"]);
     let Some(path) = tauri::async_runtime::spawn_blocking(move || dialog.blocking_save_file()).await.err_str()? else {
         return Ok(false);
@@ -671,7 +721,7 @@ pub async fn export_config(app: AppHandle, window: WebviewWindow) -> Result<bool
 /// Troca a config pela de um arquivo exportado. `false` se o usuário cancelar.
 #[tauri::command]
 pub async fn import_config(app: AppHandle, window: WebviewWindow) -> Result<bool, String> {
-    let title = crate::i18n::current(&app).t("Importar configuração", "Import settings");
+    let title = crate::i18n::current(&app).t("Importar configuração", "Import settings", "Ayarları içe aktar");
     let dialog = app.dialog().file().set_parent(&window).set_title(title).add_filter("JSON", &["json"]);
     let Some(path) = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_file()).await.err_str()? else {
         return Ok(false);
@@ -792,6 +842,29 @@ mod tests {
         let config = Config::default();
         let json = serde_json::to_string(&config).unwrap();
         assert_eq!(serde_json::from_str::<Config>(&json).unwrap(), config);
+    }
+
+    #[test]
+    fn app_folders_keep_only_pinned_apps_and_need_two() {
+        let config = normalize(
+            serde_json::from_str(
+                r#"{
+                    "pinnedApps": [
+                        { "id": "a", "name": "A", "target": "a" },
+                        { "id": "b", "name": "B", "target": "b" },
+                        { "id": "c", "name": "C", "target": "c" }
+                    ],
+                    "appFolders": [
+                        { "id": "f", "name": "Work", "members": ["a", "b", "a", "ghost"] },
+                        { "id": "g", "members": ["b", "c"] }
+                    ]
+                }"#,
+            )
+            .unwrap(),
+        );
+        let expected = vec![AppFolder { id: "f".into(), name: "Work".into(), members: vec!["a".into(), "b".into()] }];
+        assert_eq!(config.app_folders, expected);
+        assert_eq!(config.dock_profiles[0].app_folders, expected);
     }
 
     #[test]

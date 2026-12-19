@@ -1,0 +1,26 @@
+{
+  "goland": {
+    "keep_background": true
+  },
+  "intellij-idea": {
+    "keep_background": true
+  },
+  "webstorm": {
+    "keep_background": true
+  },
+  "clion": {
+    "keep_background": true
+  },
+  "shotcut": {
+    "keep_background": true
+  },
+  "datagrip": {
+    "keep_background": true
+  },
+  "phpstorm": {
+    "keep_background": true
+  },
+  "rider": {
+    "keep_background": true
+  }
+}

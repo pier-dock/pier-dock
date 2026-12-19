@@ -2294,3 +2294,98 @@ html[data-liquid="true"] :is(.popover, .dock-root:not([data-pos="left"], [data-p
 .pipeline-error {
   overflow-wrap: anywhere;
 }
+
+/* Pasta de apps */
+.popover-folder {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 6px;
+}
+
+.folder-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-name {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.folder-name:is(:hover, :focus) {
+  background: var(--fill);
+}
+
+.folder-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 78px;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.folder-item {
+  position: relative;
+  min-width: 0;
+}
+
+.folder-app {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 10px;
+}
+
+.folder-app:is(:hover, [data-hover], :focus-visible) {
+  background: var(--fill-hover);
+}
+
+.folder-app img,
+.folder-app .app-icon-fallback {
+  width: 40px;
+  height: 40px;
+}
+
+.folder-app-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.folder-remove {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--fill-active);
+  opacity: 0;
+}
+
+.folder-item:hover .folder-remove,
+.folder-remove:focus-visible {
+  opacity: 1;
+}

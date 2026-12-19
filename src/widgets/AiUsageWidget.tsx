@@ -4,7 +4,7 @@ import { limitLevel, providerName, tightest } from "../lib/aiUsage";
 import { formatPercent, formatResetIn, formatTokens } from "../lib/format";
 import { Ring } from "../ui/Ring";
 import { Tile } from "./Tile";
-import { useT } from "../i18n";
+import { useT, locale } from "../i18n";
 
 /**
  * Anel do limite mais apertado da IA escolhida — a sessão de 5h ou a semana, no Claude Code; a
@@ -35,8 +35,10 @@ export function AiUsageWidget({ data, wide }: { data: AiUsage | null; wide: bool
         <span className="ai-mark">
           <Sparkles size={10} strokeWidth={2} aria-hidden />
           <span className="ai-percent">
+            {/* Em turco o sinal vem antes do número. */}
+            {limit.percent !== null && locale() === "tr-TR" && <small>%</small>}
             {limit.percent ?? "--"}
-            {limit.percent !== null && <small>%</small>}
+            {limit.percent !== null && locale() !== "tr-TR" && <small>%</small>}
           </span>
         </span>
       </Tile>

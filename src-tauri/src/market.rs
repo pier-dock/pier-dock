@@ -189,18 +189,21 @@ fn status_message(status: u16, code: Option<&str>) -> String {
         (Some("QUOTES_PER_REQUEST_EXCEEDED"), _) => crate::i18n::tr(
             "O plano da brapi limita os ativos por requisição.",
             "Your brapi plan limits assets per request.",
+            "brapi planınız istek başına varlık sayısını sınırlıyor.",
         )
         .to_string(),
         (_, 401) => crate::i18n::tr(
             "A brapi pediu uma chave. Confira em Configurações > Widgets > Mercado.",
             "brapi asked for an API key. Check it in Settings > Widgets > Market.",
+            "brapi bir API anahtarı istedi. Ayarlar > Widget'lar > Piyasa bölümünden kontrol edin.",
         )
         .to_string(),
-        (_, 403) => crate::i18n::tr("O plano da brapi não inclui este dado.", "Your brapi plan doesn't include this data.").to_string(),
-        (_, 404) => crate::i18n::tr("Ativo não encontrado na brapi.", "Asset not found on brapi.").to_string(),
+        (_, 403) => crate::i18n::tr("O plano da brapi não inclui este dado.", "Your brapi plan doesn't include this data.", "brapi planınız bu veriyi içermiyor.").to_string(),
+        (_, 404) => crate::i18n::tr("Ativo não encontrado na brapi.", "Asset not found on brapi.", "Varlık brapi'de bulunamadı.").to_string(),
         (_, 429) => crate::i18n::tr(
             "Limite da brapi atingido. Tente de novo em alguns minutos.",
             "brapi rate limit reached. Try again in a few minutes.",
+            "brapi istek sınırına ulaşıldı. Birkaç dakika sonra tekrar deneyin.",
         )
         .to_string(),
         _ => format!("brapi: HTTP {status}"),
@@ -270,6 +273,7 @@ async fn fetch_crypto(client: &reqwest::Client, coins: &[String]) -> Result<Vec<
             429 => crate::i18n::tr(
                 "Limite da CoinGecko atingido. Tente de novo em alguns minutos.",
                 "CoinGecko rate limit reached. Try again in a few minutes.",
+                "CoinGecko istek sınırına ulaşıldı. Birkaç dakika sonra tekrar deneyin.",
             )
             .to_string(),
             code => format!("CoinGecko: HTTP {code}"),

@@ -217,14 +217,14 @@ fn repositories_in(dir: &Path) -> Vec<PathBuf> {
 #[tauri::command]
 pub async fn pick_dev_repos(app: AppHandle, window: WebviewWindow) -> Result<Vec<String>, String> {
     let lang = crate::i18n::current(&app);
-    let dialog = app.dialog().file().set_parent(&window).set_title(lang.t("Escolher repositório Git", "Choose a Git repository"));
+    let dialog = app.dialog().file().set_parent(&window).set_title(lang.t("Escolher repositório Git", "Choose a Git repository", "Git deposu seçin"));
     let Some(picked) = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_folder()).await.err_str()? else {
         return Ok(Vec::new());
     };
     let dir = picked.into_path().err_str()?;
     let found = tauri::async_runtime::spawn_blocking(move || repositories_in(&dir)).await.err_str()?;
     if found.is_empty() {
-        return Err(lang.t("nenhum repositório Git nessa pasta", "no Git repository in that folder").to_string());
+        return Err(lang.t("nenhum repositório Git nessa pasta", "no Git repository in that folder", "bu klasörde Git deposu yok").to_string());
     }
     Ok(found.into_iter().map(|path| path.components().collect::<PathBuf>().to_string_lossy().into_owned()).collect())
 }

@@ -308,7 +308,7 @@ fn normalize_url(url: &str, lang: Lang) -> Result<String, String> {
         None => url.to_string(),
     };
     if !url.starts_with("https://") || url.len() <= "https://".len() {
-        return Err(lang.t("o endereço do calendário precisa começar com https:// ou webcal://", "the calendar address must start with https:// or webcal://").into());
+        return Err(lang.t("o endereço do calendário precisa começar com https:// ou webcal://", "the calendar address must start with https:// or webcal://", "takvim adresi https:// veya webcal:// ile başlamalı").into());
     }
     Ok(url)
 }
@@ -317,11 +317,11 @@ async fn download(url: &str, lang: Lang) -> Result<String, String> {
     let client = reqwest::Client::builder().user_agent("pier").timeout(Duration::from_secs(20)).build().err_str()?;
     let bytes = client.get(url).send().await.err_str()?.error_for_status().err_str()?.bytes().await.err_str()?;
     if bytes.len() > MAX_ICS_BYTES {
-        return Err(lang.t("o calendário é grande demais", "the calendar is too large").into());
+        return Err(lang.t("o calendário é grande demais", "the calendar is too large", "takvim çok büyük").into());
     }
     let text = String::from_utf8_lossy(&bytes).into_owned();
     if !text.contains("BEGIN:VCALENDAR") {
-        return Err(lang.t("o endereço não devolveu um calendário iCal", "the address did not return an iCal calendar").into());
+        return Err(lang.t("o endereço não devolveu um calendário iCal", "the address did not return an iCal calendar", "adres bir iCal takvimi döndürmedi").into());
     }
     Ok(text)
 }

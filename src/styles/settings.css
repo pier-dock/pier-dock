@@ -1958,3 +1958,63 @@ select.text-input option {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Escolha de idioma */
+.language-select {
+  position: relative;
+  display: inline-flex;
+}
+
+.language-trigger,
+.language-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.language-trigger {
+  min-width: 150px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--fill);
+}
+
+.language-trigger > :last-child,
+.language-list li > :last-child:not(span) {
+  margin-left: auto;
+}
+
+.language-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  min-width: 100%;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-tooltip);
+}
+
+.language-list li {
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.language-list li:is(:hover, :focus-visible) {
+  background: var(--fill-active);
+  outline: none;
+}
+
+.flag {
+  flex-shrink: 0;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border);
+}

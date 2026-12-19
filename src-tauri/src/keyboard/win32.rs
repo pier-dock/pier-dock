@@ -55,8 +55,8 @@ pub fn set_layout(id: &str) -> Result<(), String> {
     let hkl = installed()
         .into_iter()
         .find(|&hkl| hkl_id(hkl) == id)
-        .ok_or_else(|| crate::i18n::tr("layout de teclado não encontrado", "keyboard layout not found"))?;
-    let window = target_window().ok_or_else(|| crate::i18n::tr("nenhuma janela em primeiro plano", "no foreground window"))?;
+        .ok_or_else(|| crate::i18n::tr("layout de teclado não encontrado", "keyboard layout not found", "klavye düzeni bulunamadı"))?;
+    let window = target_window().ok_or_else(|| crate::i18n::tr("nenhuma janela em primeiro plano", "no foreground window", "ön planda pencere yok"))?;
     // `ActivateKeyboardLayout` só vale para a thread que o chama; o pedido tem de ir à janela.
     unsafe { PostMessageW(window, WM_INPUTLANGCHANGEREQUEST, WPARAM(0), LPARAM(hkl.0 as isize)) }.map_err(|e| e.to_string())
 }

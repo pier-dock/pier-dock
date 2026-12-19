@@ -55,7 +55,7 @@ fn owns(port: u16, pid: u32) -> Result<bool, String> {
 
 fn stop(port: u16, pid: u32, force: bool) -> Result<bool, String> {
     if pid == std::process::id() {
-        return Err(crate::i18n::tr("o Pier não pode encerrar a si mesmo", "Pier can't quit itself").to_string());
+        return Err(crate::i18n::tr("o Pier não pode encerrar a si mesmo", "Pier can't quit itself", "Pier kendini sonlandıramaz").to_string());
     }
     if !owns(port, pid)? {
         return Ok(true);
@@ -66,7 +66,7 @@ fn stop(port: u16, pid: u32, force: bool) -> Result<bool, String> {
     let Some(process) = sys.process(target) else { return Ok(true) };
     let sent = if force { process.kill() } else { process.kill_with(Signal::Term).unwrap_or_else(|| process.kill()) };
     if !sent {
-        return Err(crate::i18n::tr("o sistema não deixou encerrar esse processo", "the system didn't allow stopping that process").to_string());
+        return Err(crate::i18n::tr("o sistema não deixou encerrar esse processo", "the system didn't allow stopping that process", "sistem bu işlemin sonlandırılmasına izin vermedi").to_string());
     }
     let started = Instant::now();
     while started.elapsed() < STOP_WAIT {

@@ -34,7 +34,9 @@ import { scopedUpdate, setWindowProfile } from "./profiles";
 import { useProfileScroll } from "./useProfileScroll";
 import { WidgetGroupSlot } from "./WidgetGroupSlot";
 import { createGroup } from "./groups";
-import { activeGroups, addDivider, applyOrder, groupKey, groupIdOf, isDivider, isGroupKey, LAUNCHER_KEY, removeItem, resolveOrder, START_KEY, widgetKey } from "./order";
+import { addToFolder, createFolder } from "./appFolders";
+import { AppFolderSlot } from "./AppFolderSlot";
+import { activeFolders, appKey, activeGroups, addDivider, applyOrder, folderIdOf, folderKey, groupKey, groupIdOf, isDivider, isFolderKey, isGroupKey, LAUNCHER_KEY, removeItem, resolveOrder, START_KEY, widgetKey } from "./order";
 import { DockWidget, DockWidgetsProvider } from "../widgets/DockWidgets";
 import { togglePanel } from "../widgets/Tile";
 import { Tooltip } from "../ui/Tooltip";
@@ -392,6 +394,8 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   const order = useMemo(() => resolveOrder(config), [config]);
   const groups = useMemo(() => new Map(groupsList.map((group) => [groupKey(group.id), group])), [groupsList]);
 
+  const folders = useMemo(() => new Map(activeFolders(config).map((folder) => [folderKey(folder.id), folder])), [config]);
+
   const [merge, setMerge] = useState<{ key: string; ready: boolean } | null>(null);
   const mergeRef = useRef<{ key: string; ready: boolean } | null>(null);
   const mergeTimer = useRef<number | null>(null);
@@ -407,6 +411,19 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     if (mergeTimer.current !== null) window.clearTimeout(mergeTimer.current);
   }, []);
 
+  /** Widget sobre widget ou grupo vira grupo; app sobre app ou pasta vira pasta. */
+  const canMerge = (from: string, target: string) => {
+    if (from.startsWith("app:")) {
+      const folder = folders.get(target);
+      if (isFolderKey(target)) return !!folder && !folder.members.includes(from.slice("app:".length));
+      return target.startsWith("app:");
+    }
+    if (!from.startsWith("widget:")) return false;
+    if (!isGroupKey(target)) return target.startsWith("widget:");
+    const group = groupsList.find((g) => g.id === groupIdOf(target));
+    return !!group && !group.members.some((member) => member === from.slice("widget:".length));
+  };
+
   const onDragStart = () => {
     clearMerge();
     mouse.set(Infinity);
@@ -414,23 +431,8 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
     const from = String(active.id);
-    const kind = from.startsWith("widget:") ? from.slice("widget:".length) : null;
-    if (!kind || !over) {
-      clearMerge();
-      return;
-    }
-    const target = String(over.id);
-    if (target === from) {
-      clearMerge();
-      return;
-    }
-    if (isGroupKey(target)) {
-      const group = groupsList.find((g) => g.id === groupIdOf(target));
-      if (!group || group.members.some((member) => member === kind)) {
-        clearMerge();
-        return;
-      }
-    } else if (!target.startsWith("widget:")) {
+    const target = over ? String(over.id) : null;
+    if (!target || target === from || !canMerge(from, target)) {
       clearMerge();
       return;
     }
@@ -455,7 +457,11 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     const activeKey = String(active.id);
     const overKey = String(over.id);
     if (pending?.ready && pending.key === overKey) {
-      update((c) => createGroup(c, activeKey, overKey) ?? {});
+      update((c) => {
+        if (!activeKey.startsWith("app:")) return createGroup(c, activeKey, overKey) ?? {};
+        const appId = activeKey.slice("app:".length);
+        return (isFolderKey(overKey) ? addToFolder(c, folderIdOf(overKey), appId) : createFolder(c, appId, overKey.slice("app:".length))) ?? {};
+      });
       return;
     }
     update((c) => {
@@ -563,6 +569,19 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
         />
       );
     }
+    const mergeState = merge?.key === key ? (merge.ready ? ("ready" as const) : ("pending" as const)) : undefined;
+    const folder = folders.get(key);
+    if (folder) {
+      return (
+        <AppFolderSlot
+          key={key}
+          folder={folder}
+          apps={folder.members.flatMap((id) => pinnedApps.get(appKey(id)) ?? [])}
+          foreground={snapshot.foreground}
+          merge={mergeState}
+        />
+      );
+    }
     const app = pinnedApps.get(key);
     if (app)
       return (
@@ -574,6 +593,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
           shortcut={shortcutFor(app)}
           onPreview={showPreview}
           onHoverChange={onIconHover}
+          merge={mergeState}
         />
       );
     const widget = widgets.get(key);

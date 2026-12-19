@@ -51,6 +51,14 @@ export interface WidgetGroup {
   members: WidgetKind[];
 }
 
+/** Pasta de apps fixados, um ícone só na dock. `members` são ids de `pinnedApps`, na ordem exibida. */
+export interface AppFolder {
+  id: string;
+  /** Vazio usa o nome padrão no idioma atual. */
+  name: string;
+  members: string[];
+}
+
 /** "count": nas contribuições é o total do ano sem o mapa; nos widgets de PR é a contagem com rótulo, sem ícone. */
 export type WidgetSize = "small" | "wide" | "count";
 
@@ -89,6 +97,7 @@ export interface DockProfile {
   widgets: WidgetConfig[];
   dockOrder: string[];
   widgetGroups: WidgetGroup[];
+  appFolders: AppFolder[];
   showStartButton: boolean;
   showLauncher: boolean;
 }
@@ -97,7 +106,7 @@ export interface Config {
   pinnedApps: AppEntry[];
   widgets: WidgetConfig[];
   material: "glass" | "solid";
-  iconPack: "system" | "pier";
+  iconPack: "system" | "original" | "mono-dark" | "mono-white";
   /** Disable native blur and decorative dock/icon shadows without changing the chosen material. */
   reducedEffects: boolean;
   /** Opacidade da tinta sobre o vidro da dock (0 a 1). */
@@ -124,6 +133,7 @@ export interface Config {
   dockOrder: string[];
   /** Widgets agrupados; cada grupo ocupa um único lugar na dock. */
   widgetGroups: WidgetGroup[];
+  appFolders: AppFolder[];
   showStartButton: boolean;
   /** Botão do lançador de apps do próprio Pier (a lista de todos os instalados). */
   showLauncher: boolean;

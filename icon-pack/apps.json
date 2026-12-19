@@ -1,0 +1,1288 @@
+{
+  "apps": [
+    {
+      "key": "vscode",
+      "name": "VS Code",
+      "tier": "priority",
+      "group": "Core"
+    },
+    {
+      "key": "terminal",
+      "name": "Terminal",
+      "tier": "priority",
+      "group": "Core"
+    },
+    {
+      "key": "brave",
+      "name": "Brave",
+      "tier": "priority",
+      "group": "Core"
+    },
+    {
+      "key": "spotify",
+      "name": "Spotify",
+      "tier": "priority",
+      "group": "Core"
+    },
+    {
+      "key": "files",
+      "name": "Files",
+      "tier": "priority",
+      "group": "Core"
+    },
+    {
+      "key": "settings",
+      "name": "Settings",
+      "tier": "priority",
+      "group": "Core"
+    },
+    {
+      "key": "discord",
+      "name": "Discord",
+      "tier": "priority",
+      "group": "Daily"
+    },
+    {
+      "key": "whatsapp",
+      "name": "WhatsApp",
+      "tier": "priority",
+      "group": "Daily"
+    },
+    {
+      "key": "telegram",
+      "name": "Telegram",
+      "tier": "priority",
+      "group": "Daily"
+    },
+    {
+      "key": "slack",
+      "name": "Slack",
+      "tier": "priority",
+      "group": "Daily"
+    },
+    {
+      "key": "github-desktop",
+      "name": "GitHub Desktop",
+      "tier": "priority",
+      "group": "Daily"
+    },
+    {
+      "key": "docker",
+      "name": "Docker",
+      "tier": "priority",
+      "group": "Daily"
+    },
+    {
+      "key": "postman",
+      "name": "Postman",
+      "tier": "priority",
+      "group": "Daily"
+    },
+    {
+      "key": "figma",
+      "name": "Figma",
+      "tier": "priority",
+      "group": "Daily"
+    },
+    {
+      "key": "chrome",
+      "name": "Chrome",
+      "tier": "priority",
+      "group": "Extra"
+    },
+    {
+      "key": "firefox",
+      "name": "Firefox",
+      "tier": "priority",
+      "group": "Extra"
+    },
+    {
+      "key": "obsidian",
+      "name": "Obsidian",
+      "tier": "priority",
+      "group": "Extra"
+    },
+    {
+      "key": "notion",
+      "name": "Notion",
+      "tier": "priority",
+      "group": "Extra"
+    },
+    {
+      "key": "steam",
+      "name": "Steam",
+      "tier": "priority",
+      "group": "Extra"
+    },
+    {
+      "key": "roblox-studio",
+      "name": "Roblox Studio",
+      "tier": "priority",
+      "group": "Extra"
+    },
+    {
+      "key": "obs-studio",
+      "name": "OBS Studio",
+      "tier": "priority",
+      "group": "Extra"
+    },
+    {
+      "key": "vlc",
+      "name": "VLC",
+      "tier": "priority",
+      "group": "Extra"
+    },
+    {
+      "key": "calculator",
+      "name": "Calculator",
+      "tier": "priority",
+      "group": "Extra"
+    },
+    {
+      "key": "text-editor",
+      "name": "Text Editor",
+      "tier": "priority",
+      "group": "Extra"
+    },
+    {
+      "key": "cursor",
+      "name": "Cursor",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "neovim",
+      "name": "Neovim",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "intellij-idea",
+      "name": "IntelliJ IDEA",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "goland",
+      "name": "GoLand",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "webstorm",
+      "name": "WebStorm",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "android-studio",
+      "name": "Android Studio",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "sublime-text",
+      "name": "Sublime Text",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "insomnia",
+      "name": "Insomnia",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "dbeaver",
+      "name": "DBeaver",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "tableplus",
+      "name": "TablePlus",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "pgadmin",
+      "name": "pgAdmin",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "redis-insight",
+      "name": "Redis Insight",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "mongodb-compass",
+      "name": "MongoDB Compass",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "gitkraken",
+      "name": "GitKraken",
+      "tier": "additional",
+      "group": "Development"
+    },
+    {
+      "key": "edge",
+      "name": "Edge",
+      "tier": "additional",
+      "group": "Browsers"
+    },
+    {
+      "key": "opera",
+      "name": "Opera",
+      "tier": "additional",
+      "group": "Browsers"
+    },
+    {
+      "key": "vivaldi",
+      "name": "Vivaldi",
+      "tier": "additional",
+      "group": "Browsers"
+    },
+    {
+      "key": "zen-browser",
+      "name": "Zen Browser",
+      "tier": "additional",
+      "group": "Browsers"
+    },
+    {
+      "key": "helium",
+      "name": "Helium",
+      "tier": "additional",
+      "group": "Browsers"
+    },
+    {
+      "key": "signal",
+      "name": "Signal",
+      "tier": "additional",
+      "group": "Communication"
+    },
+    {
+      "key": "zoom",
+      "name": "Zoom",
+      "tier": "additional",
+      "group": "Communication"
+    },
+    {
+      "key": "microsoft-teams",
+      "name": "Microsoft Teams",
+      "tier": "additional",
+      "group": "Communication"
+    },
+    {
+      "key": "thunderbird",
+      "name": "Thunderbird",
+      "tier": "additional",
+      "group": "Communication"
+    },
+    {
+      "key": "gmail",
+      "name": "Gmail",
+      "tier": "additional",
+      "group": "Communication"
+    },
+    {
+      "key": "outlook",
+      "name": "Outlook",
+      "tier": "additional",
+      "group": "Communication"
+    },
+    {
+      "key": "google-calendar",
+      "name": "Google Calendar",
+      "tier": "additional",
+      "group": "Productivity"
+    },
+    {
+      "key": "google-drive",
+      "name": "Google Drive",
+      "tier": "additional",
+      "group": "Productivity"
+    },
+    {
+      "key": "linear",
+      "name": "Linear",
+      "tier": "additional",
+      "group": "Productivity"
+    },
+    {
+      "key": "trello",
+      "name": "Trello",
+      "tier": "additional",
+      "group": "Productivity"
+    },
+    {
+      "key": "todoist",
+      "name": "Todoist",
+      "tier": "additional",
+      "group": "Productivity"
+    },
+    {
+      "key": "libreoffice",
+      "name": "LibreOffice",
+      "tier": "additional",
+      "group": "Productivity"
+    },
+    {
+      "key": "excalidraw",
+      "name": "Excalidraw",
+      "tier": "additional",
+      "group": "Productivity"
+    },
+    {
+      "key": "bitwarden",
+      "name": "Bitwarden",
+      "tier": "additional",
+      "group": "Productivity"
+    },
+    {
+      "key": "gimp",
+      "name": "GIMP",
+      "tier": "additional",
+      "group": "Design and media"
+    },
+    {
+      "key": "inkscape",
+      "name": "Inkscape",
+      "tier": "additional",
+      "group": "Design and media"
+    },
+    {
+      "key": "blender",
+      "name": "Blender",
+      "tier": "additional",
+      "group": "Design and media"
+    },
+    {
+      "key": "krita",
+      "name": "Krita",
+      "tier": "additional",
+      "group": "Design and media"
+    },
+    {
+      "key": "kdenlive",
+      "name": "Kdenlive",
+      "tier": "additional",
+      "group": "Design and media"
+    },
+    {
+      "key": "audacity",
+      "name": "Audacity",
+      "tier": "additional",
+      "group": "Design and media"
+    },
+    {
+      "key": "youtube",
+      "name": "YouTube",
+      "tier": "additional",
+      "group": "Design and media"
+    },
+    {
+      "key": "epic-games",
+      "name": "Epic Games Store",
+      "tier": "additional",
+      "group": "Gaming"
+    },
+    {
+      "key": "heroic",
+      "name": "Heroic",
+      "tier": "additional",
+      "group": "Gaming"
+    },
+    {
+      "key": "lutris",
+      "name": "Lutris",
+      "tier": "additional",
+      "group": "Gaming"
+    },
+    {
+      "key": "prism-launcher",
+      "name": "Prism Launcher",
+      "tier": "additional",
+      "group": "Gaming"
+    },
+    {
+      "key": "task-manager",
+      "name": "Task Manager",
+      "tier": "additional",
+      "group": "System"
+    },
+    {
+      "key": "screenshot",
+      "name": "Screenshot",
+      "tier": "additional",
+      "group": "System"
+    },
+    {
+      "key": "image-viewer",
+      "name": "Image Viewer",
+      "tier": "additional",
+      "group": "System"
+    },
+    {
+      "key": "archive-manager",
+      "name": "Archive Manager",
+      "tier": "additional",
+      "group": "System"
+    },
+    {
+      "key": "software-store",
+      "name": "Software Store",
+      "tier": "additional",
+      "group": "System"
+    },
+    {
+      "key": "trash",
+      "name": "Trash",
+      "tier": "additional",
+      "group": "System"
+    },
+    {
+      "key": "arc",
+      "name": "Arc",
+      "tier": "more",
+      "group": "Browsers"
+    },
+    {
+      "key": "safari",
+      "name": "Safari",
+      "tier": "more",
+      "group": "Browsers"
+    },
+    {
+      "key": "chromium",
+      "name": "Chromium",
+      "tier": "more",
+      "group": "Browsers"
+    },
+    {
+      "key": "librewolf",
+      "name": "LibreWolf",
+      "tier": "more",
+      "group": "Browsers"
+    },
+    {
+      "key": "tor-browser",
+      "name": "Tor Browser",
+      "tier": "more",
+      "group": "Browsers"
+    },
+    {
+      "key": "visual-studio",
+      "name": "Visual Studio",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "vscodium",
+      "name": "VSCodium",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "zed",
+      "name": "Zed",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "windsurf",
+      "name": "Windsurf",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "xcode",
+      "name": "Xcode",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "datagrip",
+      "name": "DataGrip",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "phpstorm",
+      "name": "PHPStorm",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "rustrover",
+      "name": "RustRover",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "clion",
+      "name": "CLion",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "rider",
+      "name": "Rider",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "jetbrains-toolbox",
+      "name": "JetBrains Toolbox",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "git",
+      "name": "Git",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "gitlab",
+      "name": "GitLab",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "sourcetree",
+      "name": "Sourcetree",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "warp",
+      "name": "Warp",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "alacritty",
+      "name": "Alacritty",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "kitty",
+      "name": "Kitty",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "wezterm",
+      "name": "WezTerm",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "ghostty",
+      "name": "Ghostty",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "powershell",
+      "name": "PowerShell",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "windows-terminal",
+      "name": "Windows Terminal",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "virtualbox",
+      "name": "VirtualBox",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "kubernetes",
+      "name": "Kubernetes",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "terraform",
+      "name": "Terraform",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "nginx",
+      "name": "Nginx",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "jupyter",
+      "name": "Jupyter",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "unity",
+      "name": "Unity",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "godot",
+      "name": "Godot",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "unreal-engine",
+      "name": "Unreal Engine",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "sublime-merge",
+      "name": "Sublime Merge",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "hoppscotch",
+      "name": "Hoppscotch",
+      "tier": "more",
+      "group": "Development"
+    },
+    {
+      "key": "element",
+      "name": "Element",
+      "tier": "more",
+      "group": "Communication"
+    },
+    {
+      "key": "mattermost",
+      "name": "Mattermost",
+      "tier": "more",
+      "group": "Communication"
+    },
+    {
+      "key": "zulip",
+      "name": "Zulip",
+      "tier": "more",
+      "group": "Communication"
+    },
+    {
+      "key": "wechat",
+      "name": "WeChat",
+      "tier": "more",
+      "group": "Communication"
+    },
+    {
+      "key": "line",
+      "name": "LINE",
+      "tier": "more",
+      "group": "Communication"
+    },
+    {
+      "key": "viber",
+      "name": "Viber",
+      "tier": "more",
+      "group": "Communication"
+    },
+    {
+      "key": "messenger",
+      "name": "Messenger",
+      "tier": "more",
+      "group": "Communication"
+    },
+    {
+      "key": "skype",
+      "name": "Skype",
+      "tier": "more",
+      "group": "Communication"
+    },
+    {
+      "key": "protonmail",
+      "name": "Proton Mail",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "evernote",
+      "name": "Evernote",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "onenote",
+      "name": "OneNote",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "logseq",
+      "name": "Logseq",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "googlekeep",
+      "name": "Google Keep",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "ticktick",
+      "name": "TickTick",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "clickup",
+      "name": "ClickUp",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "asana",
+      "name": "Asana",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "jira",
+      "name": "Jira",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "confluence",
+      "name": "Confluence",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "nextcloud",
+      "name": "Nextcloud",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "dropbox",
+      "name": "Dropbox",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "onedrive",
+      "name": "OneDrive",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "mega",
+      "name": "MEGA",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "syncthing",
+      "name": "Syncthing",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "onlyoffice",
+      "name": "ONLYOFFICE",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "microsoftword",
+      "name": "Microsoft Word",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "microsoftexcel",
+      "name": "Microsoft Excel",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "microsoftpowerpoint",
+      "name": "Microsoft PowerPoint",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "googledocs",
+      "name": "Google Docs",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "googlesheets",
+      "name": "Google Sheets",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "googleslides",
+      "name": "Google Slides",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "canva",
+      "name": "Canva",
+      "tier": "more",
+      "group": "Productivity"
+    },
+    {
+      "key": "photoshop",
+      "name": "Adobe Photoshop",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "illustrator",
+      "name": "Adobe Illustrator",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "aftereffects",
+      "name": "Adobe After Effects",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "premierepro",
+      "name": "Adobe Premiere Pro",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "lightroom",
+      "name": "Adobe Lightroom",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "davinciresolve",
+      "name": "DaVinci Resolve",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "shotcut",
+      "name": "Shotcut",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "openshot",
+      "name": "OpenShot",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "handbrake",
+      "name": "HandBrake",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "lmms",
+      "name": "LMMS",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "musescore",
+      "name": "MuseScore",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "applemusic",
+      "name": "Apple Music",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "itunes",
+      "name": "iTunes",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "mpv",
+      "name": "mpv",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "plex",
+      "name": "Plex",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "jellyfin",
+      "name": "Jellyfin",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "kodi",
+      "name": "Kodi",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "twitch",
+      "name": "Twitch",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "youtubemusic",
+      "name": "YouTube Music",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "soundcloud",
+      "name": "SoundCloud",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "photopea",
+      "name": "Photopea",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "aseprite",
+      "name": "Aseprite",
+      "tier": "more",
+      "group": "Design and media"
+    },
+    {
+      "key": "minecraft",
+      "name": "Minecraft",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "bottles",
+      "name": "Bottles",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "itchdotio",
+      "name": "itch.io",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "gogdotcom",
+      "name": "GOG Galaxy",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "ea",
+      "name": "EA App",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "ubisoft",
+      "name": "Ubisoft Connect",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "battlenet",
+      "name": "Battle.net",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "rockstargames",
+      "name": "Rockstar Games",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "xbox",
+      "name": "Xbox",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "playstation",
+      "name": "PlayStation",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "retroarch",
+      "name": "RetroArch",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "wine",
+      "name": "Wine",
+      "tier": "more",
+      "group": "Gaming"
+    },
+    {
+      "key": "1password",
+      "name": "1Password",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "keepassxc",
+      "name": "KeePassXC",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "protonpass",
+      "name": "Proton Pass",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "7zip",
+      "name": "7-Zip",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "qbittorrent",
+      "name": "qBittorrent",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "transmission",
+      "name": "Transmission",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "veracrypt",
+      "name": "VeraCrypt",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "flameshot",
+      "name": "Flameshot",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "sharex",
+      "name": "ShareX",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "copyq",
+      "name": "CopyQ",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "raycast",
+      "name": "Raycast",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "claude",
+      "name": "Claude",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "chatgpt",
+      "name": "ChatGPT",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "googlegemini",
+      "name": "Google Gemini",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "githubcopilot",
+      "name": "GitHub Copilot",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "perplexity",
+      "name": "Perplexity",
+      "tier": "more",
+      "group": "Utilities and AI"
+    },
+    {
+      "key": "bluetooth",
+      "name": "Bluetooth",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "wifi",
+      "name": "Wi-Fi",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "network",
+      "name": "Network",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "display",
+      "name": "Display",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "sound",
+      "name": "Sound",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "power",
+      "name": "Power",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "keyboard",
+      "name": "Keyboard",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "mouse",
+      "name": "Mouse",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "printer",
+      "name": "Printers",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "users",
+      "name": "Users",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "clock",
+      "name": "Clock",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "weather",
+      "name": "Weather",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "system-monitor",
+      "name": "System Monitor",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "disk-usage",
+      "name": "Disk Usage",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "logs",
+      "name": "Logs",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "firewall",
+      "name": "Firewall",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "vpn",
+      "name": "VPN",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "updates",
+      "name": "Updates",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "contacts",
+      "name": "Contacts",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "maps",
+      "name": "Maps",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "photos",
+      "name": "Photos",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "videos",
+      "name": "Videos",
+      "tier": "more",
+      "group": "System"
+    },
+    {
+      "key": "music",
+      "name": "Music",
+      "tier": "more",
+      "group": "System"
+    }
+  ]
+}

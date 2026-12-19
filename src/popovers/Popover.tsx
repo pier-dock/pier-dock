@@ -1,7 +1,7 @@
 import { Suspense, useEffect } from "react";
 import { ipc } from "../lib/ipc";
 import { lazyNamed } from "../lib/lazyNamed";
-import { isGroupKey } from "../dock/order";
+import { isFolderKey, isGroupKey } from "../dock/order";
 import { useT } from "../i18n";
 
 // Cada janela de painel mostra um só: carregar os outros 19 seria parse e memória à toa.
@@ -25,6 +25,7 @@ const SystemUsage = lazyNamed(() => import("./SystemUsage"), "SystemUsage");
 const Weather = lazyNamed(() => import("./Weather"), "Weather");
 const WifiPanel = lazyNamed(() => import("./Wifi"), "WifiPanel");
 const WidgetGroupPanel = lazyNamed(() => import("./WidgetGroupPanel"), "WidgetGroupPanel");
+const AppFolderPanel = lazyNamed(() => import("./AppFolderPanel"), "AppFolderPanel");
 const GitStatusPanel = lazyNamed(() => import("./GitStatus"), "GitStatusPanel");
 const LocalPortsPanel = lazyNamed(() => import("./LocalPorts"), "LocalPortsPanel");
 const PipelinePanel = lazyNamed(() => import("./Pipeline"), "PipelinePanel");
@@ -106,6 +107,13 @@ export function Popover({ kind }: { kind: string }) {
     return (
       <Suspense fallback={null}>
         <WidgetGroupPanel kind={kind} />
+      </Suspense>
+    );
+  }
+  if (isFolderKey(kind)) {
+    return (
+      <Suspense fallback={null}>
+        <AppFolderPanel kind={kind} />
       </Suspense>
     );
   }

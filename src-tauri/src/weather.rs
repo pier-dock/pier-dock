@@ -144,7 +144,7 @@ pub async fn weather_fetch(app: AppHandle, state: State<'_, ConfigState>) -> Res
     let location = state.0.lock().unwrap().weather_location.clone();
     let mut data = match location {
         None => {
-            let error = crate::i18n::current(&app).t("Escolha uma cidade nas configurações.", "Choose a city in settings.");
+            let error = crate::i18n::current(&app).t("Escolha uma cidade nas configurações.", "Choose a city in settings.", "Ayarlardan bir şehir seçin.");
             WeatherData { error: Some(error.into()), ..Default::default() }
         }
         Some(location) => match fetch(&location).await {

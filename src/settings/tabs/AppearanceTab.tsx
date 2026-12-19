@@ -1,6 +1,6 @@
 import type { AppEntry, Config } from "../../lib/ipc";
 import { labels } from "../../lib/platform";
-import { shortDate } from "../../lib/format";
+import { shortDate, percentText } from "../../lib/format";
 import { useAppIcon } from "../../hooks/useIcon";
 import { normalizePack } from "../../lib/iconPack";
 import { useNow } from "../../hooks/useSystem";
@@ -127,7 +127,7 @@ export function AppearanceTab({ config, update, platform }: TabProps) {
               id="opacity"
               label={t.opacity}
               value={Math.round(config.glassOpacity * 100)}
-              display={`${Math.round(config.glassOpacity * 100)}%`}
+              display={percentText(Math.round(config.glassOpacity * 100))}
               min={15}
               max={90}
               step={5}
@@ -141,7 +141,9 @@ export function AppearanceTab({ config, update, platform }: TabProps) {
             onChange={(iconPack) => update({ iconPack })}
             options={[
               { value: "system", label: t.iconPackSystem },
-              { value: "pier", label: t.iconPackPier },
+              { value: "original", label: t.iconPackOriginal },
+              { value: "mono-dark", label: t.iconPackMonoDark },
+              { value: "mono-white", label: t.iconPackMonoWhite },
             ]}
           />
           <Slider id="icon-size" label={t.iconSize} value={config.iconSize} display={`${config.iconSize} px`} min={32} max={72} step={2} onChange={(iconSize) => update({ iconSize })} />

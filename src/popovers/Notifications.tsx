@@ -5,7 +5,7 @@ import { useNotifications } from "../hooks/useNotifications";
 import { useIcon } from "../hooks/useIcon";
 import { labels, os } from "../lib/platform";
 import { ActionFooter } from "../ui/ActionFooter";
-import { useT, type Dict } from "../i18n";
+import { locale, useT, type Dict } from "../i18n";
 
 type TNotif = Dict["notifications"];
 
@@ -15,7 +15,7 @@ function age(received: number, t: TNotif): string {
   if (mins < 60) return t.minutesAgo(mins);
   const hours = Math.floor(mins / 60);
   if (hours < 24) return t.hoursAgo(hours);
-  return new Date(received * 1000).toLocaleDateString();
+  return new Date(received * 1000).toLocaleDateString(locale());
 }
 
 function AppAvatar({ app, icon }: { app: string; icon: string }) {

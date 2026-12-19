@@ -310,6 +310,7 @@ pub async fn github_fetch(app: AppHandle) -> Result<GithubData, String> {
                     .t(
                         "GitHub não conectado: rode `gh auth login` ou cole um token nas configurações.",
                         "GitHub not connected: run `gh auth login` or paste a token in settings.",
+                        "GitHub bağlı değil: `gh auth login` komutunu çalıştırın veya ayarlara bir token yapıştırın.",
                     )
                     .into(),
             ),
