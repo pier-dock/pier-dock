@@ -36,7 +36,6 @@ export function ProfilesTab({ config, update, editProfile }: TabProps) {
       <Section
         title={t.list}
         icon={Layers}
-        tone="violet"
         aside={
           !creating && (
             <button className="btn" onClick={() => setCreating({ name: "", from: "empty" })}>
@@ -64,7 +63,7 @@ export function ProfilesTab({ config, update, editProfile }: TabProps) {
               }}
             >
               <span className="table-name">
-                <span className="icon-tile" style={{ background: `var(--${content.accent})` }} aria-hidden>
+                <span className="profile-tile" style={{ background: `var(--${content.accent})` }} aria-hidden>
                   <Icon size={14} strokeWidth={2.2} />
                 </span>
                 <span className="table-text">{p.name}</span>
@@ -109,7 +108,6 @@ export function ProfilesTab({ config, update, editProfile }: TabProps) {
       <Section
         title={t.edit}
         icon={Pencil}
-        tone="gray"
         aside={
           current.id !== config.activeProfile && (
             <button className="btn" onClick={() => update(switchProfile(config, current.id))}>{t.use}</button>
@@ -185,7 +183,7 @@ export function ProfilesTab({ config, update, editProfile }: TabProps) {
         )}
       </Section>
 
-      <Section title={t.behavior} icon={MousePointer2} tone="blue">
+      <Section title={t.behavior} icon={MousePointer2}>
         <Row label={t.scroll}>
           <Checkbox checked={config.profileScroll} label={t.scroll} onChange={(profileScroll) => update({ profileScroll })} />
         </Row>

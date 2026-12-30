@@ -28,7 +28,6 @@ export function AppFolders({ config, update }: Pick<TabProps, "config" | "update
     <Section
       title={t.folders.section}
       icon={Folder}
-      tone="blue"
       aside={
         picking === null &&
         free.length >= 2 && (

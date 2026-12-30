@@ -3,7 +3,7 @@ import type { AppEntry, Config } from "../../lib/ipc";
 import { labels } from "../../lib/platform";
 import { shortDate, percentText } from "../../lib/format";
 import { useAppIcon } from "../../hooks/useIcon";
-import { normalizePack } from "../../lib/iconPack";
+import { normalizePack, type IconPack } from "../../lib/iconPack";
 import { useNow } from "../../hooks/useSystem";
 import { iconKeyForEntry } from "../../dock/apps";
 import { isVertical } from "../../dock/layout";
@@ -54,7 +54,7 @@ function PreviewIcon({ entry, size, active, scale }: { entry: AppEntry; size: nu
   );
 }
 
-/** A dock em miniatura sobre um fundo colorido, com o material, a opacidade e o destaque atuais. */
+/** A dock em miniatura sobre o sol de pontos do site, com o material, a opacidade e o destaque atuais. */
 function LivePreview({ config }: { config: Config }) {
   const t = useT().appearance;
   const now = useNow(30_000);
@@ -66,11 +66,6 @@ function LivePreview({ config }: { config: Config }) {
   return (
     <div className={`preview-stage wide ${vertical ? "vertical" : ""}`} data-pos={config.dockPosition} aria-hidden>
       <span className="preview-label">{t.preview}</span>
-      <span className="preview-window">
-        <span />
-        <span />
-        <span />
-      </span>
       <div className="preview-bar dock-like" data-glass>
         {apps.map((app, i) => (
           <PreviewIcon
@@ -88,6 +83,36 @@ function LivePreview({ config }: { config: Config }) {
         </span>
       </div>
     </div>
+  );
+}
+
+function PackSample({ entry, pack }: { entry: AppEntry; pack: IconPack }) {
+  const src = useAppIcon(entry, iconKeyForEntry(entry), true, pack);
+  return src ? <img src={src} alt="" /> : <span className="preview-fallback" />;
+}
+
+/** Cada pacote mostrado nos primeiros apps da própria dock. */
+function IconPackPicker({ apps, value, onChange }: { apps: AppEntry[]; value: IconPack; onChange: (pack: IconPack) => void }) {
+  const t = useT().appearance;
+  const packs: [IconPack, string][] = [
+    ["system", t.iconPackSystem],
+    ["original", t.iconPackOriginal],
+    ["mono-dark", t.iconPackMonoDark],
+    ["mono-white", t.iconPackMonoWhite],
+  ];
+  return (
+    <span className="pack-picker" role="radiogroup" aria-label={t.iconPack}>
+      {packs.map(([pack, label]) => (
+        <button key={pack} role="radio" aria-checked={pack === value} onClick={() => onChange(pack)}>
+          <span className="pack-samples">
+            {apps.slice(0, 4).map((app) => (
+              <PackSample key={app.id} entry={app} pack={pack} />
+            ))}
+          </span>
+          {label}
+        </button>
+      ))}
+    </span>
   );
 }
 
@@ -127,7 +152,10 @@ export function AppearanceTab({ config, update, platform }: TabProps) {
   return (
     <>
       <LivePreview config={config} />
-      <Section title={t.style} icon={Palette} tone="orange">
+      <Section title={t.style} icon={Palette}>
+        <Row label={t.iconPack}>
+          <IconPackPicker apps={config.pinnedApps} value={normalizePack(config.iconPack)} onChange={(iconPack) => update({ iconPack })} />
+        </Row>
         <Row label={t.material} description={glassAvailable ? undefined : t.noGlass}>
           <Segmented
             label={t.material}
@@ -151,25 +179,12 @@ export function AppearanceTab({ config, update, platform }: TabProps) {
         <Row label={t.reducedEffects}>
           <Checkbox label={t.reducedEffects} checked={config.reducedEffects} onChange={(reducedEffects) => update({ reducedEffects })} />
         </Row>
-        <Row label={t.iconPack}>
-          <Segmented
-            label={t.iconPack}
-            value={normalizePack(config.iconPack)}
-            onChange={(iconPack) => update({ iconPack })}
-            options={[
-              { value: "system", label: t.iconPackSystem },
-              { value: "original", label: t.iconPackOriginal },
-              { value: "mono-dark", label: t.iconPackMonoDark },
-              { value: "mono-white", label: t.iconPackMonoWhite },
-            ]}
-          />
-        </Row>
         <Row label={t.accent}>
           <AccentPicker label={t.accent} value={config.accent} onChange={(accent) => update({ accent })} />
         </Row>
       </Section>
 
-      <Section title={t.dock} icon={PanelBottom} tone="blue">
+      <Section title={t.dock} icon={PanelBottom}>
         <SliderRow id="icon-size" label={t.iconSize} value={config.iconSize} display={`${config.iconSize} px`} min={32} max={72} step={2} onChange={(iconSize) => update({ iconSize })} />
         <Row label={t.dockPosition}>
           <Segmented
@@ -220,7 +235,7 @@ export function AppearanceTab({ config, update, platform }: TabProps) {
         )}
       </Section>
 
-      <Section title={t.behavior} icon={MousePointer2} tone="gray">
+      <Section title={t.behavior} icon={MousePointer2}>
         <Row label={t.autoHide} description={config.autoHide === "never" ? labels().autoHideNever : undefined}>
           <Segmented
             label={t.autoHide}

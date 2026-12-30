@@ -154,7 +154,7 @@ export function GeneralTab({ config, update, platform }: TabProps) {
 
   return (
     <>
-      <Section title={t.behavior} icon={SlidersHorizontal} tone="gray">
+      <Section title={t.behavior} icon={SlidersHorizontal}>
         <Row label={platformLabels.autostart}>
           <Checkbox checked={!!autostart} disabled={autostart === null} label={platformLabels.autostart} onChange={toggleAutostart} />
         </Row>
@@ -170,7 +170,7 @@ export function GeneralTab({ config, update, platform }: TabProps) {
         )}
       </Section>
 
-      <Section title={t.system} icon={Monitor} tone="blue">
+      <Section title={t.system} icon={Monitor}>
         <Row label={t.language}>
           <LanguageSelect
             label={t.language}
@@ -197,7 +197,7 @@ export function GeneralTab({ config, update, platform }: TabProps) {
         </Row>
       </Section>
 
-      <Section title={`Pier ${version}`.trim()} icon={Download} tone="red">
+      <Section title={`Pier ${version}`.trim()} icon={Download}>
         <Row label={t.autoUpdate} description={t.autoUpdateHint}>
           <Checkbox checked={config.autoUpdate} label={t.autoUpdate} onChange={(autoUpdate) => update({ autoUpdate })} />
         </Row>

@@ -252,7 +252,7 @@ pub fn open_settings_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 fn open_settings_tab(app: &AppHandle, tab: &str) -> tauri::Result<WebviewWindow> {
     let title = crate::i18n::settings_title(crate::i18n::current(app));
     let existed = app.get_webview_window(SETTINGS_LABEL).is_some();
-    let window = app_window(app, SETTINGS_LABEL, tab, title, (1040.0, 720.0), (880.0, 600.0))?;
+    let window = app_window(app, SETTINGS_LABEL, tab, title, (1280.0, 800.0), (980.0, 600.0))?;
     if existed && !tab.is_empty() {
         let _ = app.emit_to(SETTINGS_LABEL, "settings-tab", tab);
     }
@@ -297,6 +297,8 @@ fn app_window(app: &AppHandle, label: &str, kind: &str, title: &str, size: (f64,
         .inner_size(size.0, size.1)
         .min_inner_size(min_size.0, min_size.1)
         .theme(Some(tauri::Theme::Dark))
+        // Numa tela menor que a janela, ela abre do tamanho da área útil.
+        .prevent_overflow()
         .center()
         .focused(true);
     // O cabeçalho da página faz as vezes da barra de título, com os semáforos por cima.
@@ -385,7 +387,7 @@ pub fn mica_applied() -> bool {
     !MICA_FAILED.load(Ordering::SeqCst)
 }
 
-/// Vibrancy escura no macOS; sem efeito com o material sólido. No Windows o Mica é aplicado por
+/// Vibrancy escura no macOS; sem efeito com os efeitos reduzidos. No Windows o Mica é aplicado por
 /// `apply_mica`.
 #[cfg(not(any(target_os = "linux", windows)))]
 fn settings_effects() -> tauri::utils::config::WindowEffectsConfig {

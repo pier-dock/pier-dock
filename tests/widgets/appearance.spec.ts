@@ -53,3 +53,15 @@ test("only the solid material is offered when the system has no glass", async ({
   await expect(options.first()).toHaveText("Solid");
   await expect(material.getByRole("slider", { name: "Glass opacity" })).toHaveCount(0);
 });
+
+test("the icon pack picker shows the dock's own apps in each style", async ({ page }) => {
+  await openAppearance(page);
+  const packs = page.getByRole("radiogroup", { name: "Icon pack" });
+  await expect(packs.getByRole("radio")).toHaveText(["System", "Original", "Black", "White"]);
+  const samples = (name: string) => packs.getByRole("radio", { name }).locator("img");
+  await expect(samples("Black")).toHaveCount(4);
+  expect(await samples("Black").first().getAttribute("src")).not.toBe(await samples("White").first().getAttribute("src"));
+  await packs.getByRole("radio", { name: "Black" }).click();
+  await expect(packs.getByRole("radio", { name: "Black" })).toBeChecked();
+  await expectCall(page, "save_config", { config: expect.objectContaining({ iconPack: "mono-dark" }) });
+});

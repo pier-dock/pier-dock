@@ -99,7 +99,6 @@ export function AppsTab({ config, update }: TabProps) {
         <Section
           title={t.pinned}
           icon={Pin}
-          tone="red"
           aside={
             <button className="btn" onClick={() => update((c) => addDivider(c))}>
               {dock.addDivider}
@@ -170,7 +169,7 @@ export function AppsTab({ config, update }: TabProps) {
       {showPinned && !q && <AppFolders config={config} update={update} />}
 
       {showInstalled && (!q || results.length > 0) && (
-        <Section title={t.installed} icon={LayoutGrid} tone="gray">
+        <Section title={t.installed} icon={LayoutGrid}>
           {installed === null && (
             <div className="section-foot">
               <p className="field-hint">{t.loadingApps}</p>

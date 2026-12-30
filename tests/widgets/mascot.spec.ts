@@ -64,8 +64,8 @@ test("the agents widget turns on a native sound alert, picks one and tests it", 
     useConfig.setState({ config: { ...config, widgets: [...config.widgets, { kind: "ai-agents", enabled: true, size: "small" }] } });
   });
   await page.getByRole("tab", { name: "Widgets", exact: true }).click();
-  await page.locator('[data-kind="ai-agents"] .table-name').click();
-  const options = page.locator('[data-kind="ai-agents"] .widget-detail');
+  await page.locator('.widget-card[data-kind="ai-agents"]').getByRole("button", { name: /^Configure/ }).click();
+  const options = page.locator('.widget-dialog[data-kind="ai-agents"]');
   const toggle = options.getByRole("checkbox", { name: "Sound alert" });
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(options.getByRole("combobox", { name: "Sound" })).toHaveCount(0);

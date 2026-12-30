@@ -34,8 +34,8 @@ test("the widget picks up to ten pokemon and keeps at least one", async ({ page 
   await page.addInitScript(() => Object.assign(window, { __PIER_TEST_CALLS__: [], __PIER_TEST_RESPONSES__: {}, __PIER_TEST_ERRORS__: {} }));
   await page.goto("/?view=settings");
   await page.getByRole("tab", { name: "Widgets", exact: true }).click();
-  await page.locator('[data-kind="pokemon"] .table-name').click();
-  const options = page.locator('[data-kind="pokemon"] .widget-detail');
+  await page.locator('.widget-card[data-kind="pokemon"]').getByRole("button", { name: /^Configure/ }).click();
+  const options = page.locator('.widget-dialog[data-kind="pokemon"]');
   await expect(options.getByText("1 of 10 selected")).toBeVisible();
   await expect(options.getByRole("button", { name: /^Remove / })).toBeDisabled();
 

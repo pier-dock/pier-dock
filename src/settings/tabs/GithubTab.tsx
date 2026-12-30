@@ -86,7 +86,7 @@ export function GithubTab({ config, update }: TabProps) {
 
   return (
     <>
-      <Section title={tt.account} icon={GitBranch} tone="graphite">
+      <Section title={tt.account} icon={GitBranch}>
         <Row
           label={
             <span className="account">
@@ -140,7 +140,7 @@ export function GithubTab({ config, update }: TabProps) {
         )}
       </Section>
 
-      <Section title={tt.inDock} icon={PanelBottom} tone="blue">
+      <Section title={tt.inDock} icon={PanelBottom}>
         {DOCK_WIDGETS.map((kind) => {
           const { label, description } = tt.widgets[kind];
           return (
@@ -151,7 +151,7 @@ export function GithubTab({ config, update }: TabProps) {
         })}
       </Section>
 
-      <Section title={tt.sync} icon={RefreshCw} tone="green">
+      <Section title={tt.sync} icon={RefreshCw}>
         <Row label={tt.every}>
           <Segmented
             label={tt.every}

@@ -33,8 +33,8 @@ const withFutureWidget = (config: Config) => ({
 test("the widgets tab skips a widget from a newer version", async ({ page }) => {
   const errors = await openWith(page, "settings", withFutureWidget);
   await page.getByRole("tab", { name: "Widgets", exact: true }).click();
-  await expect(page.locator('.table-item[data-kind="clock"]')).toBeVisible();
-  await expect(page.locator('.table-item[data-kind="future-widget"]')).toHaveCount(0);
+  await expect(page.locator('.widget-card[data-kind="clock"]')).toBeVisible();
+  await expect(page.locator('.widget-card[data-kind="future-widget"]')).toHaveCount(0);
   await expect(page.locator(".widget-group-row-name")).toHaveText(/^(Clock, Volume|Volume, Clock)$/);
   expect(errors).toEqual([]);
 });

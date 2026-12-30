@@ -20,33 +20,49 @@ test("the arrow keys walk the sidebar and wrap around", async ({ page }) => {
   await expect(tab(page, "GitHub")).toHaveAttribute("aria-selected", "true");
 });
 
-test("a sidebar shortcut opens its widget even when a search was hiding it", async ({ page }) => {
+test("widget cards filter by category and status, and turn the widget off", async ({ page }) => {
   await openSettings(page);
   await tab(page, "Widgets").click();
-  await page.getByPlaceholder("Search widgets…").fill("battery");
-  await expect(page.locator('[data-kind="pomodoro"]')).toHaveCount(0);
-  await page.getByRole("button", { name: "Pomodoro", exact: true }).click();
-  await expect(page.locator('[data-kind="pomodoro"] .widget-detail')).toBeInViewport();
-  await expect(tab(page, "Widgets")).toHaveAttribute("aria-selected", "true");
-  const shortcuts = page.getByRole("group", { name: "Configure widgets" });
-  await expect(shortcuts.locator('[aria-current="true"]')).toHaveText("Pomodoro");
-  await page.getByRole("button", { name: "Configure Clock" }).click();
-  await expect(shortcuts.locator('[aria-current="true"]')).toHaveText("Clock");
-  await tab(page, "Apps").click();
-  await expect(shortcuts.locator('[aria-current="true"]')).toHaveCount(0);
+  const clock = page.locator('.widget-card[data-kind="clock"]');
+  const categories = page.getByRole("group", { name: "Filter" });
+  await categories.getByRole("button", { name: /^GitHub/ }).click();
+  await expect(clock).toHaveCount(0);
+  await expect(page.locator('.widget-card[data-kind="github-mine"]')).toBeVisible();
+  await categories.getByRole("button", { name: /^All/ }).click();
+  await clock.getByRole("checkbox", { name: "Show Clock" }).click();
+  await expect(clock.getByRole("checkbox")).not.toBeChecked();
+  await expectCall(page, "save_config");
+  const status = page.getByRole("radiogroup", { name: "Status" });
+  await status.getByRole("radio", { name: "In the dock" }).click();
+  await expect(clock).toHaveCount(0);
+  await status.getByRole("radio", { name: "Off" }).click();
+  await expect(clock).toBeVisible();
 });
 
-test("only one widget stays expanded and the checkbox turns it off", async ({ page }) => {
+test("the widget dialog changes the format and turns the widget on", async ({ page }) => {
   await openSettings(page);
   await tab(page, "Widgets").click();
-  await page.getByRole("button", { name: "Configure Media" }).click();
-  await page.getByRole("button", { name: "Configure Clock" }).click();
-  await expect(page.locator(".widget-detail")).toHaveCount(1);
-  await page.getByRole("checkbox", { name: "Show Clock" }).click();
-  await expect(page.getByRole("checkbox", { name: "Show Clock" })).not.toBeChecked();
-  await expectCall(page, "save_config");
-  await page.getByRole("combobox", { name: "Filter" }).selectOption("dock");
-  await expect(page.locator('[data-kind="clock"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Configure Weather" }).click();
+  const dialog = page.getByRole("dialog", { name: "Weather" });
+  await dialog.getByRole("radio", { name: "Square" }).click();
+  await expect(dialog.getByRole("radio", { name: "Square" })).toBeChecked();
+  const show = dialog.getByRole("checkbox", { name: "Show in the dock" });
+  await expect(show).not.toBeChecked();
+  await show.click();
+  await expect(show).toBeChecked();
+  await expect(page.locator('.widget-card[data-kind="weather"]')).toHaveAttribute("data-on", "true");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test("a section collapses from its title", async ({ page }) => {
+  await openSettings(page);
+  await tab(page, "General").click();
+  const system = page.getByRole("region", { name: "System" });
+  await system.getByRole("button", { name: "System", exact: true }).click();
+  await expect(system.locator(".row")).toHaveCount(0);
+  await system.getByRole("button", { name: "System", exact: true }).click();
+  await expect(system.locator(".row").first()).toBeVisible();
 });
 
 test("an app row expands to move the app and its checkbox unpins it", async ({ page }) => {

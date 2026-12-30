@@ -47,6 +47,8 @@ export function App() {
     root.dataset.reducedEffects = String(reducedEffects);
     const glass = material === "glass" && glassSupported && !reducedEffects;
     root.dataset.material = glass ? "glass" : "solid";
+    // O sólido também desfoca o que está atrás dele; quem desliga isso é "reduzir efeitos".
+    root.dataset.blur = String(glassSupported && !reducedEffects);
     root.dataset.liquid = String(glass && liquidGlass);
     root.style.setProperty("--dock-opacity", String(glassOpacity));
   }, [accent, material, glassOpacity, reducedEffects, glassSupported, liquidGlass]);

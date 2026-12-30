@@ -1,28 +1,31 @@
-import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
 
-/** Cor do bloco atrás do ícone (`--tile-*` em `tokens.css`). */
-export type Tone = "gray" | "graphite" | "red" | "orange" | "green" | "sky" | "blue" | "violet" | "light";
-
-/** Ícone branco num bloco colorido: barra lateral, cabeçalhos de seção e linhas de widget. */
-export function Tile({ icon: Icon, tone }: { icon: LucideIcon; tone: Tone }) {
+/** Ícone num bloco escuro, como no pacote de ícones do Pier: cabeçalhos de seção e de widget. */
+export function IconTile({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <span className="icon-tile" data-tone={tone} aria-hidden>
+    <span className="icon-tile" aria-hidden>
       <Icon size={14} strokeWidth={2.2} />
     </span>
   );
 }
 
-/** Seção das configurações: cabeçalho com ícone e, embaixo, as linhas de ajuste ou uma tabela. */
-export function Section({ title, icon, tone, aside, children }: { title: string; icon: LucideIcon; tone: Tone; aside?: ReactNode; children?: ReactNode }) {
+/** Seção das configurações: cabeçalho com ícone, que recolhe as linhas de ajuste ou a tabela de baixo. */
+export function Section({ title, icon, aside, children }: { title: string; icon: LucideIcon; aside?: ReactNode; children?: ReactNode }) {
+  const [open, setOpen] = useState(true);
   return (
     <section className="section" aria-label={title}>
       <header className="section-head">
-        <Tile icon={icon} tone={tone} />
-        <h2>{title}</h2>
-        {aside && <span className="section-aside">{aside}</span>}
+        <IconTile icon={icon} />
+        <h2>
+          <button className="section-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {title}
+            <ChevronDown size={14} aria-hidden />
+          </button>
+        </h2>
+        {open && aside && <span className="section-aside">{aside}</span>}
       </header>
-      {children}
+      {open && children}
     </section>
   );
 }

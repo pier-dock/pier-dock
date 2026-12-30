@@ -101,21 +101,56 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   gap: 2px;
 }
 
-.settings-nav-group + .settings-nav-group {
-  padding-top: 14px;
-  border-top: 1px solid var(--border-subtle);
+.settings-account {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  text-align: left;
 }
 
-.settings-nav-title {
-  margin: 0;
-  padding: 0 8px 6px;
-  font-size: 12px;
-  font-weight: 500;
+.settings-account:is(:hover, [data-hover]) .settings-account-name {
+  color: var(--text-strong);
+}
+
+.settings-avatar {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 21px;
+  background: var(--fill-active);
+  color: var(--text-tertiary);
+}
+
+.settings-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.settings-account-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--text-secondary);
 }
 
+.settings-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  color: var(--text);
+}
+
 .settings-nav-item {
-  height: 36px;
+  height: 38px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -129,51 +164,34 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   background: var(--fill);
 }
 
-.settings-nav-item:is([aria-selected="true"], [aria-current="true"]) {
+.settings-nav-item[aria-selected="true"] {
   background: var(--fill-active);
 }
 
-/* Com um atalho aberto, o destaque é dele; a aba Widgets fica só marcada. */
-.settings-nav:has([aria-current="true"]) .settings-nav-item[aria-selected="true"] {
-  background: var(--fill);
+/* O bloco escuro do pacote de ícones do Pier. */
+.icon-tile {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--tile);
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    inset 0 1px 0 var(--border-window);
+  color: var(--text);
 }
 
-.icon-tile {
-  width: 22px;
-  height: 22px;
+/* Ícone do perfil na cor de destaque dele. */
+.profile-tile {
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
   border-radius: 6px;
-  background: var(--tile-gray);
-  box-shadow: inset 0 1px 0 var(--tile-highlight);
-  color: var(--white);
-}
-
-.icon-tile[data-tone="graphite"] {
-  background: var(--tile-graphite);
-}
-.icon-tile[data-tone="red"] {
-  background: var(--tile-red);
-}
-.icon-tile[data-tone="orange"] {
-  background: var(--tile-orange);
-}
-.icon-tile[data-tone="green"] {
-  background: var(--tile-green);
-}
-.icon-tile[data-tone="sky"] {
-  background: var(--tile-sky);
-}
-.icon-tile[data-tone="blue"] {
-  background: var(--tile-blue);
-}
-.icon-tile[data-tone="violet"] {
-  background: var(--tile-violet);
-}
-.icon-tile[data-tone="light"] {
-  background: var(--tile-light);
-  color: var(--tile-light-icon);
+  color: var(--text-on-accent);
 }
 
 /* Conteúdo */
@@ -207,7 +225,7 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
 }
 
 .settings-title h1 {
-  margin: 0;
+  margin: 0 auto 0 0;
   font-size: 18px;
   font-weight: 600;
 }
@@ -292,7 +310,22 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
 .section-head h2 {
   margin: 0;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
+}
+
+.section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-toggle svg {
+  color: var(--text-secondary);
+  transition: transform 0.15s ease;
+}
+
+.section-toggle[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
 }
 
 .section-aside {
@@ -457,6 +490,53 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   background: var(--border-window);
 }
 
+.row:has(> .row-control > .pack-picker) {
+  min-height: 90px;
+}
+
+.pack-picker {
+  display: flex;
+  gap: 8px;
+}
+
+.pack-picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 136px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: none;
+  font-size: 12px;
+}
+
+.pack-picker button:hover {
+  background: var(--fill);
+}
+
+.pack-picker button[aria-checked="true"] {
+  border-color: var(--text-tertiary);
+  background: var(--fill-active);
+}
+
+.pack-samples {
+  display: flex;
+  gap: 4px;
+  min-height: 26px;
+}
+
+.pack-samples :is(img, .preview-fallback) {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.pack-samples img {
+  object-fit: contain;
+}
+
 .settings .text-input {
   box-sizing: border-box;
   height: 28px;
@@ -554,6 +634,11 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   color: var(--text-secondary);
 }
 
+.settings .list-action {
+  height: 38px;
+  border-radius: var(--radius-control);
+}
+
 /* Tabelas */
 .table-head,
 .table-row {
@@ -579,10 +664,6 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
 
 .apps-grid {
   grid-template-columns: minmax(0, 1fr) 150px 18px;
-}
-
-.widgets-grid {
-  grid-template-columns: minmax(0, 1fr) 100px 18px;
 }
 
 .profiles-grid {
@@ -620,6 +701,14 @@ button.table-row:is(:hover, [data-hover]),
   color: var(--text-secondary);
 }
 
+.apps-grid .kbd {
+  padding: 0 4px 0 0;
+  background: none;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+}
+
 .profiles-grid > .table-value:last-child {
   text-align: right;
 }
@@ -655,57 +744,145 @@ button.table-row:is(:hover, [data-hover]),
   color: var(--text-secondary);
 }
 
-/* Widget aberto: prévia e formato à esquerda, opções à direita. */
-.widget-detail {
-  display: flex;
-  gap: 20px;
-  padding: 14px 16px;
-  border-top: 1px solid var(--border-subtle);
-  background: var(--fill-inset-soft);
+/* Aba de widgets */
+.widget-count {
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
-.widget-detail-preview {
-  width: 240px;
-  flex-shrink: 0;
+.widget-filters {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.widget-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.widget-category {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 15px;
+  background: var(--fill-hover);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.widget-category:is(:hover, [data-hover]) {
+  background: var(--fill-active);
+}
+
+.widget-category[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--ink);
+}
+
+.widget-category span {
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+.widget-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 12px;
 }
 
-/* O palco imita o papel de parede atrás da dock, com as duas cores de cada widget. */
+.widget-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-card);
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.widget-card[data-on] {
+  box-shadow: inset 0 0 0 1px var(--border-window);
+}
+
 .widget-stage {
-  width: 100%;
   height: 96px;
+  flex-shrink: 0;
   display: flex;
   overflow: hidden;
   border-radius: var(--radius-control);
-  background:
-    radial-gradient(circle at 15% 0%, var(--tint-a), transparent 60%),
-    radial-gradient(circle at 90% 110%, var(--tint-b), transparent 60%),
-    var(--stage-base);
+  background: var(--stage-widget);
 }
 
-.widget-detail-options {
-  flex: 1;
+.widget-card > .widget-stage {
+  margin: 6px 6px 0;
+}
+
+.widget-card:not([data-on]) > .widget-stage {
+  opacity: 0.45;
+}
+
+/* São mais de vinte prévias na tela, e o fundo delas é liso: o desfoque só custaria. */
+.widget-card .preview-bar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.widget-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 0;
+}
+
+.widget-card-head h2 {
+  margin: 0;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.widget-detail-options .row {
-  min-height: 36px;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  padding: 6px 0;
+.widget-card-category {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.widget-card-head .widget-card-category {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+.widget-card-summary {
+  flex: 1;
+  min-height: 34px;
+  margin: 6px 12px 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--text-secondary);
+}
+
+.widget-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 8px 8px 8px 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.widget-card-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
-}
-
-.widget-detail-options .row:not(.row-stack) > .row-text {
-  flex: 1 1 140px;
-}
-
-.widget-detail-options .row-control {
-  max-width: 100%;
-  flex-shrink: 1;
+  cursor: pointer;
 }
 
 .widget-group-members {
@@ -776,29 +953,6 @@ button.table-row:is(:hover, [data-hover]),
 .profile-icons button[aria-checked="true"] {
   background: var(--border-window);
   color: var(--text);
-}
-
-/* Perto da largura mínima da janela (880px). */
-@media (max-width: 980px) {
-  .settings-nav {
-    width: 190px;
-  }
-
-  .settings-main {
-    padding-inline: 24px;
-  }
-
-  .widget-detail {
-    flex-direction: column;
-  }
-
-  .widget-detail-preview {
-    width: 100%;
-  }
-
-  .widget-stage {
-    max-width: 280px;
-  }
 }
 
 /* Botões */
@@ -1026,7 +1180,8 @@ input[type="range"] {
   accent-color: var(--accent);
 }
 
-/* Pré-visualizações */
+/* Pré-visualizações. O sol de pontos é o do site (pier-dock/site, scripts/dither.mjs): um pixel do
+   PNG por ponto, e cada ponto ocupa 2px. */
 .preview-stage {
   position: relative;
   flex: 1;
@@ -1039,11 +1194,14 @@ input[type="range"] {
   border: 1px solid var(--border);
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 15% 35%, var(--stage-wine), transparent 45%),
-    radial-gradient(circle at 70% 85%, var(--stage-navy), transparent 50%),
-    radial-gradient(circle at 85% 15%, var(--stage-teal), transparent 35%),
-    var(--stage-base);
+  background: url("./dither/sun.png") center bottom / 1280px 320px no-repeat var(--stage-base);
+  background-origin: border-box;
+  image-rendering: pixelated;
+}
+
+.preview-stage > *,
+.widget-stage > * {
+  image-rendering: auto;
 }
 
 .preview-label {
@@ -1052,40 +1210,6 @@ input[type="range"] {
   top: 10px;
   font-size: 11px;
   color: var(--text-tertiary);
-}
-
-.preview-window {
-  position: absolute;
-  left: 40px;
-  top: 40px;
-  width: 300px;
-  height: 190px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-radius: var(--radius-card);
-  background: var(--stage-window);
-}
-
-.preview-window span {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--stage-window-line);
-}
-
-.preview-window span:first-child {
-  width: 120px;
-  height: 10px;
-  background: var(--stage-window-title);
-}
-
-.preview-window span:nth-child(2) {
-  width: 220px;
-}
-
-.preview-window span:nth-child(3) {
-  width: 180px;
 }
 
 .preview-bar {
@@ -1182,17 +1306,9 @@ input[type="range"] {
 .preview-stage.wide {
   flex: none;
   box-sizing: border-box;
-  height: 176px;
+  height: 208px;
   min-height: 0;
   padding-bottom: 20px;
-}
-
-.preview-stage.wide .preview-window {
-  left: 50%;
-  top: 50%;
-  width: 300px;
-  height: 100px;
-  margin: -50px 0 0 -150px;
 }
 
 .preview-stage.wide.vertical .preview-bar .divider,
@@ -1423,6 +1539,65 @@ select.text-input option {
 
 .confirm-dialog {
   width: min(440px, calc(100vw - 48px));
+}
+
+/* Diálogo de opções de um widget */
+.widget-options-dialog {
+  width: min(520px, calc(100vw - 48px));
+}
+
+.widget-options-dialog .widget-dialog-header {
+  height: 52px;
+  padding: 0 10px 0 16px;
+}
+
+.widget-options-dialog .widget-dialog-name {
+  font-size: 15px;
+}
+
+.widget-options-dialog .widget-dialog-body {
+  padding: 14px 16px;
+}
+
+.widget-options-dialog .widget-dialog-body > * {
+  flex-shrink: 0;
+}
+
+.widget-options-dialog .widget-stage {
+  height: 124px;
+  border-radius: 10px;
+  background: url("./dither/sun-small.png") center bottom / 440px 176px no-repeat var(--stage-base);
+  image-rendering: pixelated;
+}
+
+/* `zoom` refaz o layout no tamanho final; o `transform` do FitScale só esticaria a camada do vidro,
+   e o texto sairia borrado. */
+.widget-options-dialog .widget-pill {
+  zoom: 1.5;
+}
+
+.widget-options-dialog .widget-dialog-body > .field-hint {
+  margin: 10px 0 6px;
+}
+
+.widget-options-dialog .row {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 6px 0;
+}
+
+.widget-options-dialog .row:not(.row-stack) > .row-text {
+  flex: 1 1 140px;
+}
+
+.widget-options-dialog .row-control {
+  max-width: 100%;
+  flex-shrink: 1;
+}
+
+.widget-options-dialog .widget-dialog-footer {
+  height: 52px;
+  padding: 0 12px 0 16px;
 }
 
 /* Diálogo de criação de grupo */
