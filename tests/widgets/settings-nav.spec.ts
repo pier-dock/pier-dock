@@ -28,6 +28,12 @@ test("a sidebar shortcut opens its widget even when a search was hiding it", asy
   await page.getByRole("button", { name: "Pomodoro", exact: true }).click();
   await expect(page.locator('[data-kind="pomodoro"] .widget-detail')).toBeInViewport();
   await expect(tab(page, "Widgets")).toHaveAttribute("aria-selected", "true");
+  const shortcuts = page.getByRole("group", { name: "Configure widgets" });
+  await expect(shortcuts.locator('[aria-current="true"]')).toHaveText("Pomodoro");
+  await page.getByRole("button", { name: "Configure Clock" }).click();
+  await expect(shortcuts.locator('[aria-current="true"]')).toHaveText("Clock");
+  await tab(page, "Apps").click();
+  await expect(shortcuts.locator('[aria-current="true"]')).toHaveCount(0);
 });
 
 test("only one widget stays expanded and the checkbox turns it off", async ({ page }) => {

@@ -96,7 +96,10 @@ export function GithubTab({ config, update }: TabProps) {
           }
           description={data?.error}
         >
-          <span className="row-value">{connected ? tt.connected : source === undefined ? "…" : tt.notConnected}</span>
+          <span className="row-value">
+            {connected && <span className="connected-dot" aria-hidden />}
+            {connected ? tt.connected : source === undefined ? "…" : tt.notConnected}
+          </span>
         </Row>
         <Row label={tt.token} description={description}>
           {source === "pat" && (

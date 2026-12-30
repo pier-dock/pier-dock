@@ -544,10 +544,10 @@ export const pt = {
     tabs: { apps: "Apps", profiles: "Perfis", widgets: "Widgets", appearance: "Aparência", github: "GitHub", general: "Geral" },
     syncNow: "Sincronizar agora",
     filter: "Filtrar",
-    widgetShortcuts: "Atalhos para widgets",
+    widgetShortcuts: "Configurar widgets",
   },
   profiles: {
-    list: "Perfis",
+    list: "Seus perfis",
     new: "Novo perfil",
     name: "Nome",
     namePlaceholder: "Dê um nome ao perfil",

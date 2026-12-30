@@ -50,6 +50,7 @@ export function Settings() {
   const [platform, setPlatform] = useState<PlatformInfo | null>(null);
   // `visit` remonta a aba a cada atalho, para a busca e o filtro não esconderem o widget pedido.
   const [shortcut, setShortcut] = useState<{ kind: WidgetKind | null; visit: number }>({ kind: null, visit: 0 });
+  const [openKind, setOpenKind] = useState<WidgetKind | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const refreshPlatform = () => void ipc.platformInfo().then(setPlatform).catch(() => {});
   useEffect(refreshPlatform, []);
@@ -96,7 +97,7 @@ export function Settings() {
     openTab(target);
   };
   const props: TabProps = scoped
-    ? { config: profileView(config, editingId), update: (p) => void scopedUpdate(update, editingId)(p), platform, openWidget: shortcut.kind }
+    ? { config: profileView(config, editingId), update: (p) => void scopedUpdate(update, editingId)(p), platform, openWidget: shortcut.kind, onWidgetOpen: setOpenKind }
     : { config, update: (p) => void update(p), platform, editProfile };
   const { Content } = TABS.find((t) => t.id === tab)!;
   const contentKey = scoped ? `${tab}:${editingId}:${shortcut.visit}` : tab;
@@ -136,9 +137,12 @@ export function Settings() {
               </button>
             ))}
           </div>
-          <div className="settings-nav-group" role="group" aria-label={t.settings.widgetShortcuts}>
+          <div className="settings-nav-group" role="group" aria-labelledby="settings-nav-widgets">
+            <h2 id="settings-nav-widgets" className="settings-nav-title">
+              {t.settings.widgetShortcuts}
+            </h2>
             {SHORTCUTS.filter(({ kind }) => widgetSupported(kind)).map(({ kind, icon, tone }) => (
-              <button key={kind} className="settings-nav-item" onClick={() => openWidget(kind)}>
+              <button key={kind} className="settings-nav-item" aria-current={tab === "widgets" && openKind === kind ? "true" : undefined} onClick={() => openWidget(kind)}>
                 <Tile icon={icon} tone={tone} />
                 {t.widgets.info[kind].name}
               </button>
@@ -146,13 +150,13 @@ export function Settings() {
           </div>
         </nav>
         <main ref={main} className="settings-main" id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-          <PlatformNotice platform={platform} refresh={refreshPlatform} />
-          {firstRun && <Welcome platform={platform} update={props.update} done={() => setFirstRun(false)} />}
           <div className="settings-title">
             <h1>{t.settings.tabs[tab]}</h1>
             {scoped && <ProfileScope config={config} editingId={editingId} onChange={setEditing} />}
             {tab === "appearance" && <RestoreAppearance config={config} update={props.update} />}
           </div>
+          <PlatformNotice platform={platform} refresh={refreshPlatform} />
+          {firstRun && <Welcome platform={platform} update={props.update} done={() => setFirstRun(false)} />}
           {scoped && editingId !== config.activeProfile && <p className="field-hint profile-scope-hint">{t.profiles.notActive}</p>}
           <ErrorBoundary key={contentKey}>
             <Content {...props} />

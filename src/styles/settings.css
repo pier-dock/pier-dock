@@ -101,6 +101,19 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   gap: 2px;
 }
 
+.settings-nav-group + .settings-nav-group {
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.settings-nav-title {
+  margin: 0;
+  padding: 0 8px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
 .settings-nav-item {
   height: 36px;
   flex-shrink: 0;
@@ -116,8 +129,13 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   background: var(--fill);
 }
 
-.settings-nav-item[aria-selected="true"] {
+.settings-nav-item:is([aria-selected="true"], [aria-current="true"]) {
   background: var(--fill-active);
+}
+
+/* Com um atalho aberto, o destaque é dele; a aba Widgets fica só marcada. */
+.settings-nav:has([aria-current="true"]) .settings-nav-item[aria-selected="true"] {
+  background: var(--fill);
 }
 
 .icon-tile {
@@ -412,11 +430,6 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
 .settings .btn-primary:is(:hover, [data-hover]):not(:disabled) {
   background: var(--text);
   color: var(--ink);
-}
-
-.settings .btn-warning,
-.settings .btn-warning:is(:hover, [data-hover]):not(:disabled) {
-  background: var(--warning);
 }
 
 .settings .btn-icon {
@@ -824,21 +837,6 @@ button.table-row:is(:hover, [data-hover]),
   filter: brightness(1.08);
 }
 
-.btn-warning {
-  height: 30px;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 600;
-  background: var(--warning);
-  border-color: transparent;
-  color: var(--text-on-warning);
-}
-
-.btn-warning:is(:hover, [data-hover]):not(:disabled) {
-  background: var(--warning);
-  filter: brightness(1.08);
-}
-
 .btn-danger {
   background: none;
   color: var(--text-danger);
@@ -1200,6 +1198,15 @@ input[type="range"] {
 .preview-stage.wide.vertical .preview-bar .divider,
 .preview-stage.wide.vertical .preview-clock {
   display: none;
+}
+
+.connected-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 4px;
+  background: var(--success);
 }
 
 .status-pill {

@@ -543,10 +543,10 @@ export const tr: Dict = {
     tabs: { apps: "Uygulamalar", profiles: "Profiller", widgets: "Widget'lar", appearance: "Görünüm", github: "GitHub", general: "Genel" },
     syncNow: "Şimdi eşitle",
     filter: "Filtrele",
-    widgetShortcuts: "Widget kısayolları",
+    widgetShortcuts: "Widget ayarları",
   },
   profiles: {
-    list: "Profiller",
+    list: "Profilleriniz",
     new: "Yeni profil",
     name: "Ad",
     namePlaceholder: "Profile bir ad verin",

@@ -544,10 +544,10 @@ export const en: Dict = {
     tabs: { apps: "Apps", profiles: "Profiles", widgets: "Widgets", appearance: "Appearance", github: "GitHub", general: "General" },
     syncNow: "Sync now",
     filter: "Filter",
-    widgetShortcuts: "Widget shortcuts",
+    widgetShortcuts: "Configure widgets",
   },
   profiles: {
-    list: "Profiles",
+    list: "Your profiles",
     new: "New profile",
     name: "Name",
     namePlaceholder: "Name this profile",

@@ -8,4 +8,6 @@ export interface TabProps {
   editProfile?: (id: string, tab: "apps" | "widgets") => void;
   /** Widget que a aba de widgets abre expandido (atalhos da barra lateral). */
   openWidget?: WidgetKind | null;
+  /** Avisa qual widget está expandido, para a barra lateral marcar o atalho dele. */
+  onWidgetOpen?: (kind: WidgetKind | null) => void;
 }

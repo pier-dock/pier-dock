@@ -313,7 +313,7 @@ const GROUPS: { id: Category; icon: LucideIcon; tone: Tone }[] = [
   { id: "fun", icon: Ghost, tone: "red" },
 ];
 
-export function WidgetsTab({ config, update, openWidget }: TabProps) {
+export function WidgetsTab({ config, update, openWidget, onWidgetOpen }: TabProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "dock">("all");
   const [open, setOpen] = useState<WidgetKind | null>(openWidget ?? null);
@@ -322,6 +322,7 @@ export function WidgetsTab({ config, update, openWidget }: TabProps) {
   const { widgets: t, dock, settings } = useT();
 
   // Pelo atalho da barra lateral a aba já abre no widget pedido.
+  useEffect(() => onWidgetOpen?.(open), [open, onWidgetOpen]);
   useEffect(() => {
     if (openWidget) root.current?.querySelector(`[data-kind="${openWidget}"]`)?.scrollIntoView({ block: "start" });
   }, [openWidget]);
