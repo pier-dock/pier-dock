@@ -57,25 +57,25 @@ test("walking mascot changes orientation and facing without waiting for a turnar
 test("the agents widget turns on a native sound alert, picks one and tests it", async ({ page }) => {
   await page.addInitScript(() => Object.assign(window, { __PIER_TEST_CALLS__: [], __PIER_TEST_RESPONSES__: {}, __PIER_TEST_ERRORS__: {} }));
   await page.goto("/?view=settings");
-  // O mock não traz o widget das sessões: entra na lista para o card aparecer na galeria.
+  // O mock não traz o widget das sessões: entra na lista para o card aparecer na aba.
   await page.evaluate(async () => {
     const { useConfig } = await import("/src/store/config.ts");
     const config = useConfig.getState().config!;
     useConfig.setState({ config: { ...config, widgets: [...config.widgets, { kind: "ai-agents", enabled: true, size: "small" }] } });
   });
   await page.getByRole("tab", { name: "Widgets", exact: true }).click();
-  await page.locator('[data-kind="ai-agents"] .widget-card-configure').click();
-  const dialog = page.getByRole("dialog");
-  const toggle = dialog.getByRole("switch", { name: "Sound alert" });
+  await page.locator('.widget-card[data-kind="ai-agents"]').getByRole("button", { name: /^Configure/ }).click();
+  const options = page.locator('.widget-dialog[data-kind="ai-agents"]');
+  const toggle = options.getByRole("checkbox", { name: "Sound alert" });
   await expect(toggle).toHaveAttribute("aria-checked", "false");
-  await expect(dialog.getByRole("combobox", { name: "Sound" })).toHaveCount(0);
+  await expect(options.getByRole("combobox", { name: "Sound" })).toHaveCount(0);
 
   await toggle.click();
   await expectCall(page, "save_config", { config: expect.objectContaining({ agentAlertSound: "Notification.Default" }) });
-  const select = dialog.getByRole("combobox", { name: "Sound" });
+  const select = options.getByRole("combobox", { name: "Sound" });
   await select.selectOption("Notification.IM");
   await expectCall(page, "save_config", { config: expect.objectContaining({ agentAlertSound: "Notification.IM" }) });
-  await dialog.getByRole("button", { name: "Test", exact: true }).click();
+  await options.getByRole("button", { name: "Test", exact: true }).click();
   await expectCall(page, "play_alert_sound", { id: "Notification.IM" });
 
   await toggle.click();

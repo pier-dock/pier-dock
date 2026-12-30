@@ -95,3 +95,13 @@ Full machine-readable list is in [`apps.json`](apps.json).
 ## Test run
 
 `python iconpack.py test-inputs --out test-output` converted 5 icons (VS Code SVG, T3 PNG with solid background removal, Brave PNG with white background removal, Discord WebP, Spotify ICO) into all four variants. `test-output/review.txt` flags `discord.webp` as low resolution (under 256 px). Preview: [`test-output/preview.png`](test-output/preview.png).
+
+## How Pier uses the pack
+
+The app does not load the PNGs in `pack/`. `src/lib/iconStyle.ts` restyles the icon the system gives for each app: it drops the icon's own plate, keeps the logo and sets it on the pack's tile. The logos bundled in `src/lib/packIcons.generated.ts` are used when that icon has its own plate, and always in **Black** and **White**. The file manager always gets the pack's folder. Generic drawings (settings, clock…) only fill in for apps with no icon.
+
+| Style | Tile, top to bottom | Logo |
+| --- | --- | --- |
+| Original | `#36363A` → `#151517` | the app's colors |
+| Black (`mono-dark`) | `#111112` → `#000000` | shades of white |
+| White (`mono-white`) | `#FFFFFF` → `#E9E9ED` | shades of black |

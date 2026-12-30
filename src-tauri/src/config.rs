@@ -161,7 +161,7 @@ pub struct Config {
     pub reduced_effects: bool,
     /// Opacidade da tinta sobre o vidro da dock (0 a 1).
     pub glass_opacity: f32,
-    /// Cor de destaque: "coral", "blue", "green", "amber" ou "lilac".
+    /// Cor de destaque: "coral", "blue", "green", "amber", "lilac" ou "frost".
     pub accent: String,
     pub icon_size: u32,
     pub magnification: f32,
@@ -390,8 +390,9 @@ fn copy_profile_to_top_level(profile: &DockProfile, config: &mut Config) {
 }
 
 impl Config {
-    pub fn effective_material(&self) -> &str {
-        if self.reduced_effects { "solid" } else { &self.material }
+    /// Os dois materiais desfocam o que está atrás; só "reduzir efeitos" desliga.
+    pub fn blur(&self) -> bool {
+        !self.reduced_effects
     }
 }
 
@@ -755,7 +756,7 @@ pub fn apply(app: &AppHandle, state: &ConfigState, config: Config) -> Result<(),
     crate::dock_window::set_auto_hide(app, &config.auto_hide);
     crate::dock_window::set_position(app, &config.dock_position);
     crate::dock_window::set_monitor(app, &config.dock_monitor);
-    crate::backdrop::set_material(app, config.effective_material());
+    crate::backdrop::set_blur(app, config.blur());
     crate::pomodoro::config_changed(app);
     if old_hide != config.hide_taskbar {
         if config.hide_taskbar {
@@ -910,19 +911,18 @@ mod tests {
     }
 
     #[test]
-    fn reduced_effects_override_material_without_losing_the_choice() {
+    fn reduced_effects_turn_the_blur_off_without_losing_the_material() {
         let old: Config = serde_json::from_str(r#"{"material":"glass"}"#).unwrap();
         assert!(!old.reduced_effects);
-        assert_eq!(old.effective_material(), "glass");
+        assert!(old.blur());
         let mut reduced = Config { reduced_effects: true, ..old };
-        assert_eq!(reduced.effective_material(), "solid");
+        assert!(!reduced.blur());
         assert_eq!(reduced.material, "glass");
         let json = serde_json::to_string(&reduced).unwrap();
         assert!(serde_json::from_str::<Config>(&json).unwrap().reduced_effects);
         reduced.reduced_effects = false;
-        assert_eq!(reduced.effective_material(), "glass");
         reduced.material = "solid".into();
-        assert_eq!(reduced.effective_material(), "solid");
+        assert!(reduced.blur());
     }
 
     #[test]

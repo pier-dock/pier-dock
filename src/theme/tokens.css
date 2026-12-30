@@ -16,6 +16,7 @@
   --amber: #f5a524;
   --weather-sun: #f5c451;
   --lilac: #b48cff;
+  --frost: #bcc8da;
   --white: #ffffff;
 
   /* Lembretes */
@@ -80,6 +81,11 @@
   --fill-active: rgba(255, 255, 255, 0.1);
   --fill-track: rgba(255, 255, 255, 0.1);
   --scrim: rgba(0, 0, 0, 0.45);
+  --fill-inset: rgba(0, 0, 0, 0.35);
+  --fill-inset-soft: rgba(0, 0, 0, 0.18);
+
+  /* Bloco atrás dos ícones das configurações (o fundo do pacote de ícones) */
+  --tile: linear-gradient(180deg, #2f3138, #191b20);
 
   /* Mapa de contribuições (escala do GitHub) */
   --heat-0: rgba(255, 255, 255, 0.07);
@@ -88,14 +94,9 @@
   --heat-3: #26a641;
   --heat-4: #39d353;
 
-  /* Fundo das pré-visualizações nas configurações (o mesmo do design) */
-  --stage-base: #0e0f14;
-  --stage-wine: #7a2e3a;
-  --stage-navy: #1e3a8a;
-  --stage-teal: #0f5257;
-  --stage-window: rgba(240, 240, 244, 0.9);
-  --stage-window-line: #dadadf;
-  --stage-window-title: #c8c8cc;
+  /* Fundo das pré-visualizações nas configurações (o sol é uma imagem) */
+  --stage-base: #060607;
+  --stage-widget: radial-gradient(120% 140% at 50% 0%, #343438, #0c0c0d 75%);
 
   /* Raios */
   --radius-kbd: 4px;
@@ -122,7 +123,7 @@
   --solid-opacity: 0.94;
 
   /* A opacidade da dock vem das configurações (o App sobrescreve); popovers e janelas acompanham
-     com a mesma folga sobre a dock que têm no padrão (0.4 → 0.55 → 0.72), para manter a leitura. */
+     com a mesma folga sobre a dock que têm no padrão (0.4 → 0.55 → 0.9), para manter a leitura. */
   --dock-opacity: 0.4;
   --dock-blur: 28px;
   --dock-tint-opacity: var(--dock-opacity);
@@ -137,8 +138,8 @@
   --popover-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.55), 0 1px 4px rgba(0, 0, 0, 0.25);
 
   /* Janela de configurações: mais opaca, pela legibilidade. */
-  --window-tint: 24 24 28;
-  --window-opacity: min(var(--solid-opacity), calc(var(--dock-opacity) + 0.32));
+  --window-tint: 18 18 19;
+  --window-opacity: min(var(--solid-opacity), calc(var(--dock-opacity) + 0.5));
   --window-blur: 40px;
   --window-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
@@ -176,12 +177,26 @@ html[data-liquid="true"] .popover {
 
 /* Material sólido: escolhido nas configurações ou sem suporte a vidro no sistema. */
 html[data-material="solid"] {
+  /* A cor da janela de configurações, quase opaca. Sem desfoque no sistema deixa passar menos,
+     porque o que está atrás aparece nítido. */
+  --glass-tint: var(--window-tint);
+  --solid-opacity: 0.9;
   --dock-opacity: var(--solid-opacity) !important;
   --popover-opacity: var(--solid-opacity);
-  --window-opacity: var(--solid-opacity);
+  --window-opacity: 1;
   --dock-blur: 0px;
   --popover-blur: 0px;
   --window-blur: 0px;
+}
+
+html[data-material="solid"][data-blur="true"] {
+  --solid-opacity: 0.85;
+  --dock-blur: 28px;
+  --popover-blur: 30px;
+}
+
+html[data-material="solid"][data-reduced-effects="true"] {
+  --solid-opacity: 1;
 }
 
 /* Cor de destaque escolhida nas configurações. */
@@ -196,4 +211,7 @@ html[data-accent="amber"] {
 }
 html[data-accent="lilac"] {
   --accent: var(--lilac);
+}
+html[data-accent="frost"] {
+  --accent: var(--frost);
 }
