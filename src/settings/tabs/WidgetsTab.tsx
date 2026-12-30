@@ -1,6 +1,40 @@
 import { normalize } from "../../popovers/launcherSearch";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ArrowDown, ArrowUp, Plus, Search, Settings, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  BatteryMedium,
+  Bell,
+  BellOff,
+  Bluetooth,
+  Bot,
+  Calendar,
+  Clock,
+  CloudSun,
+  Cpu,
+  Eye,
+  FolderGit2,
+  Ghost,
+  GitBranch,
+  GitCommitHorizontal,
+  GitPullRequest,
+  Group,
+  Inbox,
+  Keyboard,
+  LayoutGrid,
+  Monitor,
+  Music,
+  Plug,
+  Sparkles,
+  StickyNote,
+  Timer,
+  TrendingUp,
+  Volume2,
+  Wifi,
+  Workflow,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import type { BluetoothState, Config, DoNotDisturbState, KeyboardLayouts, WidgetConfig, WidgetGroup, WidgetKind, WidgetSize } from "../../lib/ipc";
 import { os, widgetSupported } from "../../lib/platform";
 import { activeGroups, moveAmong, widgetKey } from "../../dock/order";
@@ -16,47 +50,48 @@ import { useNotes } from "../../hooks/useNotes";
 import { RESIZABLE, WidgetView, formatsOf, type WidgetData } from "../../widgets/WidgetView";
 import { FitScale } from "../../widgets/FitScale";
 import { AgentSessionsOptions, AiUsageOptions, CalendarOptions, GitStatusOptions, MarketOptions, PokemonOptions, PomodoroOptions, WeatherOptions } from "./WidgetOptions";
-import { Card, Row } from "../../ui/Card";
+import { Row, Section, Tile, type Tone } from "../../ui/Card";
+import { Checkbox } from "../../ui/Checkbox";
 import { Segmented } from "../../ui/Segmented";
-import { Switch } from "../../ui/Switch";
+import { ListToolbar } from "../ListToolbar";
 import type { TabProps } from "../shared";
-import { dict, useT, type Dict } from "../../i18n";
+import { useT, type Dict } from "../../i18n";
 
-type Group = keyof Dict["widgets"]["groups"];
+type Category = keyof Dict["widgets"]["groups"];
 
 const groupOf = (config: Config, kind: WidgetKind) => (config.widgetGroups ?? []).find((group) => group.members.includes(kind));
 
 const groupTitle = (group: WidgetGroup, t: Dict["widgets"]) => group.members.filter(widgetSupported).map((kind) => t.info[kind].name).join(", ");
 
-/** Grupo e as duas cores de fundo do palco de cada widget; nome e textos vêm do dicionário. */
-const WIDGETS: Record<WidgetKind, { group: Group; tint: [string, string] }> = {
-  media: { group: "nowPlaying", tint: ["#1F6B3A", "#3A2A12"] },
-  "github-mine": { group: "github", tint: ["#1E2A22", "#20242C"] },
-  "github-review": { group: "github", tint: ["#3A1A1E", "#20242C"] },
-  "github-commits": { group: "github", tint: ["#1E2A3A", "#20242C"] },
-  "github-contrib": { group: "github", tint: ["#14432A", "#20242C"] },
-  tray: { group: "system", tint: ["#2A2A3A", "#1E2A4A"] },
-  network: { group: "system", tint: ["#1E2A4A", "#20242C"] },
-  volume: { group: "system", tint: ["#2A2A3A", "#20242C"] },
-  bluetooth: { group: "system", tint: ["#1E3A6A", "#20242C"] },
-  battery: { group: "system", tint: ["#1E3A2A", "#20242C"] },
-  clock: { group: "system", tint: ["#2A2A3A", "#3A1E2A"] },
-  "show-desktop": { group: "system", tint: ["#2A2A3A", "#1E3A3A"] },
-  "do-not-disturb": { group: "system", tint: ["#2A2A3A", "#2E1E4A"] },
-  "keyboard-layout": { group: "system", tint: ["#2A2A3A", "#1E3A4A"] },
-  weather: { group: "productivity", tint: ["#1E3A6A", "#6A4A12"] },
-  pomodoro: { group: "productivity", tint: ["#6A1E22", "#3A1A2A"] },
-  "system-usage": { group: "system", tint: ["#3A1E6A", "#1E2A4A"] },
-  calendar: { group: "productivity", tint: ["#1E2A6A", "#2A1E5A"] },
-  market: { group: "productivity", tint: ["#123A2A", "#1E2A4A"] },
-  notes: { group: "productivity", tint: ["#6A5A12", "#5A2E3A"] },
-  "ai-usage": { group: "productivity", tint: ["#5A2E1E", "#20242C"] },
-  "ai-agents": { group: "productivity", tint: ["#3A2E1E", "#20242C"] },
-  pokemon: { group: "fun", tint: ["#3A3A12", "#1E2A4A"] },
-  notifications: { group: "system", tint: ["#3A1E2A", "#20242C"] },
-  "git-status": { group: "productivity", tint: ["#4A2418", "#20242C"] },
-  "local-ports": { group: "productivity", tint: ["#123A3A", "#20242C"] },
-  pipeline: { group: "github", tint: ["#1E3A24", "#20242C"] },
+/** Grupo, ícone e as duas cores de fundo do palco de cada widget; nome e textos vêm do dicionário. */
+const WIDGETS: Record<WidgetKind, { group: Category; icon: LucideIcon; tone: Tone; tint: [string, string] }> = {
+  media: { group: "nowPlaying", icon: Music, tone: "green", tint: ["#1F6B3A", "#3A2A12"] },
+  "github-mine": { group: "github", icon: GitPullRequest, tone: "graphite", tint: ["#1E2A22", "#20242C"] },
+  "github-review": { group: "github", icon: Eye, tone: "red", tint: ["#3A1A1E", "#20242C"] },
+  "github-commits": { group: "github", icon: GitCommitHorizontal, tone: "graphite", tint: ["#1E2A3A", "#20242C"] },
+  "github-contrib": { group: "github", icon: LayoutGrid, tone: "green", tint: ["#14432A", "#20242C"] },
+  tray: { group: "system", icon: Inbox, tone: "gray", tint: ["#2A2A3A", "#1E2A4A"] },
+  network: { group: "system", icon: Wifi, tone: "blue", tint: ["#1E2A4A", "#20242C"] },
+  volume: { group: "system", icon: Volume2, tone: "gray", tint: ["#2A2A3A", "#20242C"] },
+  bluetooth: { group: "system", icon: Bluetooth, tone: "blue", tint: ["#1E3A6A", "#20242C"] },
+  battery: { group: "system", icon: BatteryMedium, tone: "green", tint: ["#1E3A2A", "#20242C"] },
+  clock: { group: "system", icon: Clock, tone: "gray", tint: ["#2A2A3A", "#3A1E2A"] },
+  "show-desktop": { group: "system", icon: Monitor, tone: "sky", tint: ["#2A2A3A", "#1E3A3A"] },
+  "do-not-disturb": { group: "system", icon: BellOff, tone: "violet", tint: ["#2A2A3A", "#2E1E4A"] },
+  "keyboard-layout": { group: "system", icon: Keyboard, tone: "gray", tint: ["#2A2A3A", "#1E3A4A"] },
+  weather: { group: "productivity", icon: CloudSun, tone: "sky", tint: ["#1E3A6A", "#6A4A12"] },
+  pomodoro: { group: "productivity", icon: Timer, tone: "red", tint: ["#6A1E22", "#3A1A2A"] },
+  "system-usage": { group: "system", icon: Cpu, tone: "violet", tint: ["#3A1E6A", "#1E2A4A"] },
+  calendar: { group: "productivity", icon: Calendar, tone: "light", tint: ["#1E2A6A", "#2A1E5A"] },
+  market: { group: "productivity", icon: TrendingUp, tone: "green", tint: ["#123A2A", "#1E2A4A"] },
+  notes: { group: "productivity", icon: StickyNote, tone: "orange", tint: ["#6A5A12", "#5A2E3A"] },
+  "ai-usage": { group: "productivity", icon: Sparkles, tone: "orange", tint: ["#5A2E1E", "#20242C"] },
+  "ai-agents": { group: "productivity", icon: Bot, tone: "orange", tint: ["#3A2E1E", "#20242C"] },
+  pokemon: { group: "fun", icon: Ghost, tone: "red", tint: ["#3A3A12", "#1E2A4A"] },
+  notifications: { group: "system", icon: Bell, tone: "red", tint: ["#3A1E2A", "#20242C"] },
+  "git-status": { group: "productivity", icon: FolderGit2, tone: "orange", tint: ["#4A2418", "#20242C"] },
+  "local-ports": { group: "productivity", icon: Plug, tone: "sky", tint: ["#123A3A", "#20242C"] },
+  pipeline: { group: "github", icon: Workflow, tone: "blue", tint: ["#1E3A24", "#20242C"] },
 };
 
 const isWidget = (key: string) => key.startsWith("widget:");
@@ -96,19 +131,14 @@ function available(kind: WidgetKind, data: WidgetData): boolean {
 }
 
 /** Palco com o widget de verdade, em vidro como na dock, mas inerte (não abre painel nem pega foco). */
-function Stage({ kind, sizes, data, large }: { kind: WidgetKind; sizes: WidgetSize[]; data: WidgetData; large?: boolean }) {
+function Stage({ kind, size, data }: { kind: WidgetKind; size: WidgetSize; data: WidgetData }) {
   const t = useT().widgets;
   return (
-    <div className={`widget-stage ${large ? "large" : ""}`} style={tintStyle(kind)} aria-hidden ref={(el) => el && (el.inert = true)}>
-      {large && <span className="preview-label">{t.preview}</span>}
+    <div className="widget-stage" style={tintStyle(kind)} aria-hidden ref={(el) => el && (el.inert = true)}>
       {available(kind, data) ? (
-        <FitScale max={large ? 1.6 : 1}>
-          <div className="widget-pills">
-            {sizes.map((size) => (
-              <div key={size} className="preview-bar widget-pill" data-glass>
-                <WidgetView kind={kind} size={size} data={data} />
-              </div>
-            ))}
+        <FitScale max={1.3}>
+          <div className="preview-bar widget-pill" data-glass>
+            <WidgetView kind={kind} size={size} data={data} />
           </div>
         </FitScale>
       ) : (
@@ -123,140 +153,92 @@ interface WidgetActions {
   set: (kind: WidgetKind, patch: Partial<WidgetConfig>) => void;
 }
 
-function WidgetCard({ widget, active, data, actions, onConfigure }: { widget: WidgetConfig; active: boolean; data: WidgetData; actions: WidgetActions; onConfigure: () => void }) {
+const formatLabel = (kind: WidgetKind, size: WidgetSize, t: Dict["widgets"]) =>
+  kind === "github-review" || kind === "github-mine" ? t.counterFormats[size as "small" | "count"] : t.formats[size];
+
+interface WidgetRowProps extends Pick<TabProps, "config" | "update"> {
+  widget: WidgetConfig;
+  data: WidgetData;
+  actions: WidgetActions;
+  open: boolean;
+  onToggleOpen: () => void;
+}
+
+/** Linha da tabela; aberta, mostra a prévia, o formato e as opções do widget. */
+function WidgetRow({ widget, data, actions, config, update, open, onToggleOpen }: WidgetRowProps) {
   const t = useT().widgets;
   const info = t.info[widget.kind];
-  const sizes = RESIZABLE.has(widget.kind) ? formatsOf(widget.kind) : [widget.size];
+  const { icon, tone } = WIDGETS[widget.kind];
   return (
-    <article className={`widget-card ${active ? "" : "off"}`} data-kind={widget.kind} aria-label={info.name}>
-      <Stage kind={widget.kind} sizes={sizes} data={data} />
-      <div className="widget-card-text">
-        <span className="widget-card-title">
-          <span className="widget-card-name">{info.name}</span>
-          <span className="widget-card-group">{t.groups[WIDGETS[widget.kind].group]}</span>
-        </span>
-        <span className="widget-card-summary">{info.summary}</span>
-      </div>
-      <div className="widget-card-actions">
-        <Switch checked={active} label={t.show(info.name)} onChange={() => actions.toggle(widget.kind)} />
-        <span className="widget-card-state" aria-hidden>
-          {active ? t.stateOn : t.stateOff}
-        </span>
-        <button className="icon-button bordered widget-card-configure" aria-label={t.configure(info.name)} onClick={onConfigure}>
-          <Settings size={15} />
+    <div className="table-item" data-kind={widget.kind} data-open={open || undefined}>
+      <div className="table-row widgets-grid">
+        <button className="table-name" aria-expanded={open} aria-label={t.configure(info.name)} onClick={onToggleOpen}>
+          <Tile icon={icon} tone={tone} />
+          <span>{info.name}</span>
+          <span className="table-text table-value">{info.summary}</span>
         </button>
+        <span className="table-value">{RESIZABLE.has(widget.kind) && formatLabel(widget.kind, widget.size, t)}</span>
+        <Checkbox checked={inUse(config, widget)} label={t.show(info.name)} onChange={() => actions.toggle(widget.kind)} />
       </div>
-    </article>
+      {open && <WidgetDetail widget={widget} data={data} actions={actions} config={config} update={update} />}
+    </div>
   );
 }
 
-function WidgetDialog({
-  widget,
-  data,
-  actions,
-  config,
-  update,
-  onClose,
-}: { widget: WidgetConfig; data: WidgetData; actions: WidgetActions; onClose: () => void } & Pick<TabProps, "config" | "update">) {
-  const ref = useRef<HTMLDialogElement>(null);
+function WidgetDetail({ widget, data, actions, config, update }: Omit<WidgetRowProps, "open" | "onToggleOpen">) {
   const { widgets: t, common, dock } = useT();
-  const info = t.info[widget.kind];
   const group = groupOf(config, widget.kind);
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
-  }, []);
-
   const enabled = config.widgets.filter((w) => w.enabled && widgetSupported(w.kind) && !groupOf(config, w.kind));
   const position = enabled.findIndex((w) => w.kind === widget.kind) + 1;
   const move = (delta: -1 | 1) => {
     const patch = moveAmong(config, widgetKey(widget.kind), delta, isWidget);
     if (patch) update(patch);
   };
-  const close = () => ref.current?.close();
-
   return (
-    <dialog
-      ref={ref}
-      className="widget-dialog"
-      aria-labelledby="widget-dialog-title"
-      onClose={onClose}
-      // O clique fora do conteúdo cai no próprio <dialog> (o fundo escurecido).
-      onClick={(e) => e.target === ref.current && close()}
-    >
-      <div className="widget-dialog-content">
-        <header className="widget-dialog-header">
-          <span id="widget-dialog-title" className="widget-dialog-name">
-            {info.name}
-          </span>
-          <span className="widget-card-group">{t.groups[WIDGETS[widget.kind].group]}</span>
-          <button className="icon-button widget-dialog-close" aria-label={t.close} onClick={close}>
-            <X size={16} />
-          </button>
-        </header>
-        <div className="widget-dialog-body">
-          <Stage kind={widget.kind} sizes={[widget.size]} data={data} large />
-          <p className="widget-dialog-description">{info.description}</p>
-          <Card>
-            {RESIZABLE.has(widget.kind) && (
-              <Row label={t.format}>
-                <Segmented
-                  label={t.format}
-                  value={widget.size}
-                  onChange={(size) => actions.set(widget.kind, { size })}
-                  options={formatsOf(widget.kind).map((value) => ({
-                    value,
-                    label: widget.kind === "github-review" || widget.kind === "github-mine" ? t.counterFormats[value as "small" | "count"] : t.formats[value],
-                  }))}
-                />
-              </Row>
-            )}
-            {widget.kind === "media" && (
-              <Row label={t.source} description={t.mediaSource[os]}>
-                <span className="row-value">{t.automatic}</span>
-              </Row>
-            )}
-            {widget.kind === "weather" && <WeatherOptions config={config} update={update} />}
-            {widget.kind === "market" && <MarketOptions config={config} update={update} />}
-            {widget.kind === "pomodoro" && <PomodoroOptions config={config} update={update} />}
-            {widget.kind === "calendar" && <CalendarOptions />}
-            {(widget.kind === "git-status" || widget.kind === "pipeline") && <GitStatusOptions config={config} update={update} />}
-            {widget.kind === "ai-usage" && <AiUsageOptions config={config} update={update} />}
-            {widget.kind === "ai-agents" && <AgentSessionsOptions config={config} update={update} />}
-            {widget.kind === "pokemon" && <PokemonOptions config={config} update={update} />}
-            {widget.enabled && group && (
-              <Row label={t.position} description={dock.groupInGroup(groupTitle(group, t))}>
-                <span className="row-value">{groupTitle(group, t)}</span>
-              </Row>
-            )}
-            {widget.enabled && !group && (
-              <Row label={t.position} description={common.dragInDock}>
-                <span className="row-value">{common.positionOf(position, enabled.length)}</span>
-                <button className="icon-button bordered" aria-label={common.moveUp} disabled={position <= 1} onClick={() => move(-1)}>
-                  <ArrowUp size={16} />
-                </button>
-                <button className="icon-button bordered" aria-label={common.moveDown} disabled={position >= enabled.length} onClick={() => move(1)}>
-                  <ArrowDown size={16} />
-                </button>
-              </Row>
-            )}
-          </Card>
-        </div>
-        <footer className="widget-dialog-footer">
-          <Switch checked={inUse(config, widget)} label={t.show(info.name)} onChange={() => actions.toggle(widget.kind)} />
-          <span aria-hidden>{t.showInDock}</span>
-          <button className="btn btn-primary" onClick={close}>
-            {t.done}
-          </button>
-        </footer>
+    <div className="widget-detail">
+      <div className="widget-detail-preview">
+        <Stage kind={widget.kind} size={widget.size} data={data} />
+        {RESIZABLE.has(widget.kind) && (
+          <Segmented
+            label={t.format}
+            value={widget.size}
+            onChange={(size) => actions.set(widget.kind, { size })}
+            options={formatsOf(widget.kind).map((value) => ({ value, label: formatLabel(widget.kind, value, t) }))}
+          />
+        )}
+        <p className="field-hint">{t.info[widget.kind].description}</p>
       </div>
-    </dialog>
+      <div className="widget-detail-options">
+        {widget.kind === "media" && (
+          <Row label={t.source} description={t.mediaSource[os]}>
+            <span className="row-value">{t.automatic}</span>
+          </Row>
+        )}
+        {widget.kind === "weather" && <WeatherOptions config={config} update={update} />}
+        {widget.kind === "market" && <MarketOptions config={config} update={update} />}
+        {widget.kind === "pomodoro" && <PomodoroOptions config={config} update={update} />}
+        {widget.kind === "calendar" && <CalendarOptions />}
+        {(widget.kind === "git-status" || widget.kind === "pipeline") && <GitStatusOptions config={config} update={update} />}
+        {widget.kind === "ai-usage" && <AiUsageOptions config={config} update={update} />}
+        {widget.kind === "ai-agents" && <AgentSessionsOptions config={config} update={update} />}
+        {widget.kind === "pokemon" && <PokemonOptions config={config} update={update} />}
+        {widget.enabled && group && <Row label={t.position} description={dock.groupInGroup(groupTitle(group, t))} />}
+        {widget.enabled && !group && (
+          <Row label={t.position} description={common.dragInDock}>
+            <span className="stepper">
+              {common.positionOf(position, enabled.length)}
+              <button className="btn btn-icon" aria-label={common.moveUp} disabled={position <= 1} onClick={() => move(-1)}>
+                <ArrowUp size={14} />
+              </button>
+              <button className="btn btn-icon" aria-label={common.moveDown} disabled={position >= enabled.length} onClick={() => move(1)}>
+                <ArrowDown size={14} />
+              </button>
+            </span>
+          </Row>
+        )}
+      </div>
+    </div>
   );
-}
-
-/** Roda `f` com o widget do card que está com o foco do teclado, para os atalhos do rodapé. */
-function withFocused(f: (kind: WidgetKind) => void) {
-  const kind = document.activeElement?.closest<HTMLElement>(".widget-card")?.dataset.kind;
-  if (kind) f(kind as WidgetKind);
 }
 
 function CreateGroupDialog({ config, update, onClose }: Pick<TabProps, "config" | "update"> & { onClose: () => void }) {
@@ -305,7 +287,7 @@ function CreateGroupDialog({ config, update, onClose }: Pick<TabProps, "config" 
               ))}
             </div>
           ) : (
-            <p className="gallery-empty">{dock.groupHint}</p>
+            <p className="table-empty">{dock.groupHint}</p>
           )}
         </div>
         <footer className="widget-dialog-footer">
@@ -322,11 +304,27 @@ function CreateGroupDialog({ config, update, onClose }: Pick<TabProps, "config" 
   );
 }
 
-export function WidgetsTab({ config, update, setFooter }: TabProps) {
+/** Ordem das categorias na aba, com o ícone de cada cabeçalho. */
+const GROUPS: { id: Category; icon: LucideIcon; tone: Tone }[] = [
+  { id: "nowPlaying", icon: Music, tone: "green" },
+  { id: "productivity", icon: Calendar, tone: "orange" },
+  { id: "system", icon: Cpu, tone: "gray" },
+  { id: "github", icon: GitBranch, tone: "graphite" },
+  { id: "fun", icon: Ghost, tone: "red" },
+];
+
+export function WidgetsTab({ config, update, openWidget }: TabProps) {
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<WidgetKind | null>(null);
+  const [filter, setFilter] = useState<"all" | "dock">("all");
+  const [open, setOpen] = useState<WidgetKind | null>(openWidget ?? null);
+  const root = useRef<HTMLDivElement>(null);
   const [groupOpen, setGroupOpen] = useState(false);
-  const { widgets: t, dock } = useT();
+  const { widgets: t, dock, settings } = useT();
+
+  // Pelo atalho da barra lateral a aba já abre no widget pedido.
+  useEffect(() => {
+    if (openWidget) root.current?.querySelector(`[data-kind="${openWidget}"]`)?.scrollIntoView({ block: "start" });
+  }, [openWidget]);
 
   const enabled = (kind: WidgetKind) => config.widgets.some((w) => w.kind === kind && w.enabled);
   const [bluetooth] = useBluetooth(enabled("bluetooth"));
@@ -377,67 +375,49 @@ export function WidgetsTab({ config, update, setFooter }: TabProps) {
   );
   const q = normalize(query);
   const visible = supported.filter((w) => {
+    if (filter === "dock" && !inUse(config, w)) return false;
     if (!q) return true;
     const info = t.info[w.kind];
     return normalize(`${info.name} ${t.groups[WIDGETS[w.kind].group]}`).includes(q);
   });
 
-  useEffect(() => {
-    const context = t.footer(supported.length, active);
-    if (open) {
-      setFooter({ context, actions: [] });
-      return;
-    }
-    setFooter({
-      context,
-      actions: [
-        { label: t.toggleAction, keys: dict().keys.space, onClick: () => withFocused(actions.toggle) },
-        { label: t.configureAction, keys: "↵", onClick: () => withFocused(setOpen) },
-      ],
-    });
-    // `actions` só repassa ao `update` do store, que não muda; o rodapé depende só destes valores.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, supported.length, active, t]);
-  useEffect(() => () => setFooter(null), [setFooter]);
-
-  const openWidget = open && config.widgets.find((w) => w.kind === open);
-
   return (
-    <div className="widget-gallery">
-      <div className="gallery-toolbar">
-        <label className="gallery-search">
-          <Search size={15} aria-hidden />
-          <span className="visually-hidden">{t.search}</span>
-          <input placeholder={t.searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        <span className="gallery-count">{t.inDock(active, supported.length)}</span>
-        <span className="gallery-hint">{t.dragHint}</span>
-      </div>
-      <section className="widget-groups" aria-label={dock.groupSection}>
-        <header className="widget-groups-head">
-          <h2>{dock.groupSection}</h2>
-          <button className="btn" onClick={() => setGroupOpen(true)}>
-            <Plus size={14} aria-hidden />
-            {dock.groupCreate}
-          </button>
-        </header>
-        {groups.length ? (
-          <div className="widget-groups-list">
-            {groups.map((group) => {
-              const members = group.members
-                .map((kind) => config.widgets.find((w) => w.kind === kind))
-                .filter((w): w is WidgetConfig => !!w && w.enabled && widgetSupported(w.kind));
-              return (
-                <article key={group.id} className="widget-group-row">
-                  <div className="widget-group-row-head">
-                    <span className="widget-group-row-name">{groupTitle(group, t)}</span>
-                    <button className="btn widget-group-row-action" onClick={() => update((c) => dissolveGroup(c, group.id))}>
-                      {dock.groupUngroup}
-                    </button>
-                  </div>
-                  <div className="widget-group-row-members">
+    <div className="tab-content" ref={root}>
+      <ListToolbar
+        label={t.search}
+        placeholder={t.searchPlaceholder}
+        query={query}
+        onQuery={setQuery}
+        filterLabel={settings.filter}
+        filter={filter}
+        onFilter={setFilter}
+        filters={[
+          { value: "all", label: `${t.filterAll} (${supported.length})` },
+          { value: "dock", label: `${t.filterDock} (${active})` },
+        ]}
+      />
+      {!q && (
+        <Section
+          title={dock.groupSection}
+          icon={Group}
+          tone="blue"
+          aside={
+            <button className="btn" onClick={() => setGroupOpen(true)}>
+              {dock.groupCreate}
+            </button>
+          }
+        >
+          {groups.map((group) => {
+            const members = group.members
+              .map((kind) => config.widgets.find((w) => w.kind === kind))
+              .filter((w): w is WidgetConfig => !!w && w.enabled && widgetSupported(w.kind));
+            return (
+              <div key={group.id} className="row widget-group-row">
+                <div className="row-text">
+                  <span className="widget-group-row-name">{groupTitle(group, t)}</span>
+                  <span className="widget-group-members">
                     {members.map((w) => (
-                      <span key={w.kind} className="widget-group-chip">
+                      <span key={w.kind} className="widget-group-member">
                         {t.info[w.kind].name}
                         <button
                           className="icon-button"
@@ -448,29 +428,46 @@ export function WidgetsTab({ config, update, setFooter }: TabProps) {
                         </button>
                       </span>
                     ))}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="widget-groups-empty">{dock.groupHint}</p>
-        )}
-      </section>
-      <div className="gallery-scroll">
-        {visible.length ? (
-          <div className="gallery-grid">
-            {visible.map((w) => (
-              <WidgetCard key={w.kind} widget={w} active={inUse(config, w)} data={data} actions={actions} onConfigure={() => setOpen(w.kind)} />
-            ))}
-          </div>
-        ) : (
-          <p className="gallery-empty">{t.empty(query.trim())}</p>
-        )}
-      </div>
-      {openWidget && (
-        <WidgetDialog widget={openWidget} data={data} actions={actions} config={config} update={update} onClose={() => setOpen(null)} />
+                  </span>
+                </div>
+                <button className="btn" onClick={() => update((c) => dissolveGroup(c, group.id))}>
+                  {dock.groupUngroup}
+                </button>
+              </div>
+            );
+          })}
+          {!groups.length && (
+            <div className="section-foot">
+              <p className="field-hint">{dock.groupHint}</p>
+            </div>
+          )}
+        </Section>
       )}
+      {GROUPS.map(({ id, icon, tone }) => {
+        const rows = visible.filter((w) => WIDGETS[w.kind].group === id);
+        if (!rows.length) return null;
+        return (
+          <Section key={id} title={t.groups[id]} icon={icon} tone={tone}>
+            <div className="table-head widgets-grid" aria-hidden>
+              <span>{t.name}</span>
+              <span>{t.formatColumn}</span>
+            </div>
+            {rows.map((w) => (
+              <WidgetRow
+                key={w.kind}
+                widget={w}
+                data={data}
+                actions={actions}
+                config={config}
+                update={update}
+                open={open === w.kind}
+                onToggleOpen={() => setOpen(open === w.kind ? null : w.kind)}
+              />
+            ))}
+          </Section>
+        );
+      })}
+      {!visible.length && <p className="table-empty">{q ? t.empty(query.trim()) : t.emptyDock}</p>}
       {groupOpen && <CreateGroupDialog config={config} update={update} onClose={() => setGroupOpen(false)} />}
     </div>
   );

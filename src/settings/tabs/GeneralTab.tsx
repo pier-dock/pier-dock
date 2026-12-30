@@ -2,13 +2,12 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as autostartEnabled } from "@tauri-apps/plugin-autostart";
-import { Bug, Globe, Lightbulb, Sparkles } from "lucide-react";
+import { Download, Globe, Monitor, SlidersHorizontal } from "lucide-react";
 import { ipc, type MonitorInfo, type Permission, type ReportKind, type UpdateInfo } from "../../lib/ipc";
 import { labels, os } from "../../lib/platform";
-import { Card, Row, SectionLabel } from "../../ui/Card";
-import { Logo } from "../../ui/Logo";
+import { Row, Section } from "../../ui/Card";
+import { Checkbox } from "../../ui/Checkbox";
 import { Segmented } from "../../ui/Segmented";
-import { Switch } from "../../ui/Switch";
 import type { TabProps } from "../shared";
 import { ReportDialog } from "../ReportDialog";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -154,108 +153,90 @@ export function GeneralTab({ config, update, platform }: TabProps) {
   };
 
   return (
-    <div className="column">
-      <div className="field">
-        <SectionLabel>{t.behavior}</SectionLabel>
-        <Card>
-          <Row label={t.language}>
-            <LanguageSelect
-              label={t.language}
-              value={config.language}
-              onChange={(language) => update({ language })}
-              options={[{ value: "system", label: t.languageSystem, icon: <Globe size={16} aria-hidden /> }, ...LANGUAGES]}
-            />
+    <>
+      <Section title={t.behavior} icon={SlidersHorizontal} tone="gray">
+        <Row label={platformLabels.autostart}>
+          <Checkbox checked={!!autostart} disabled={autostart === null} label={platformLabels.autostart} onChange={toggleAutostart} />
+        </Row>
+        {(monitors.length > 1 || config.dockMonitor !== "primary") && (
+          <Row label={t.dockMonitor} description={monitorHint}>
+            <Segmented label={t.dockMonitor} value={config.dockMonitor} onChange={(dockMonitor) => update({ dockMonitor })} options={monitorOptions} />
           </Row>
-          <Row label={platformLabels.autostart}>
-            <Switch checked={!!autostart} disabled={autostart === null} label={platformLabels.autostart} onChange={toggleAutostart} />
-          </Row>
-          <Row label={t.autoUpdate} description={t.autoUpdateHint}>
-            <Switch checked={config.autoUpdate} label={t.autoUpdate} onChange={(autoUpdate) => update({ autoUpdate })} />
-          </Row>
-          {(monitors.length > 1 || config.dockMonitor !== "primary") && (
-            <Row label={t.dockMonitor} description={monitorHint}>
-              <Segmented label={t.dockMonitor} value={config.dockMonitor} onChange={(dockMonitor) => update({ dockMonitor })} options={monitorOptions} />
-            </Row>
-          )}
-          {platform?.hideNative && (
-            <Row label={t.replaceBar} description={platformLabels.nativeBar}>
-              <Switch checked={config.hideTaskbar} label={t.replaceBar} onChange={(hideTaskbar) => update({ hideTaskbar })} />
-            </Row>
-          )}
-        </Card>
-      </div>
-
-      {platform && (os === "linux" || permissions.length > 0) && (
-        <div className="field">
-          <SectionLabel>{t.system}</SectionLabel>
-          <Card>
-            {os === "linux" && <Row label={t.openWindows} description={t.permission[platform.windowList]} />}
-            {permissions.length > 0 && (
-              <Row label={permissionsT.row} description={permissionSummary(permissions, permissionsT)}>
-                <button className="btn" onClick={() => setReviewing(true)}>
-                  {permissionsT.review}
-                </button>
-              </Row>
-            )}
-          </Card>
-        </div>
-      )}
-      {reviewing && <PermissionsDialog permissions={permissions} refresh={refreshSystem} onClose={() => setReviewing(false)} />}
-
-      <div className="field">
-        <SectionLabel>{t.settingsFile}</SectionLabel>
-        <Card>
-          <Row label={t.transfer} description={transfer ?? t.transferHint}>
-            <button className="btn" onClick={() => transferConfig(ipc.importConfig, t.imported)}>
-              {t.importConfig}
-            </button>
-            <button className="btn" onClick={() => transferConfig(ipc.exportConfig, t.exported)}>
-              {t.exportConfig}
-            </button>
-          </Row>
-        </Card>
-      </div>
-
-      <div className="version-card">
-        <span className="version-logo">
-          <Logo size={30} />
-        </span>
-        <div className="account-text">
-          <span className="version-name">Pier {version}</span>
-          <span className="account-sub">{updateText(updateStatus, t)}</span>
-        </div>
-        {updateStatus.kind === "available" ? (
-          <button className="btn btn-primary" onClick={() => installUpdate(updateStatus.version)}>
-            {t.installRestart}
-          </button>
-        ) : (
-          <button className="btn" disabled={updateStatus.kind === "checking" || updateStatus.kind === "installing"} onClick={checkUpdate}>
-            {t.checkUpdates}
-          </button>
         )}
-      </div>
+        {platform?.hideNative && (
+          <Row label={t.replaceBar} description={platformLabels.nativeBar}>
+            <Checkbox checked={config.hideTaskbar} label={t.replaceBar} onChange={(hideTaskbar) => update({ hideTaskbar })} />
+          </Row>
+        )}
+      </Section>
 
-      <div className="report-actions">
-        <button className="btn" onClick={() => setReport("bug")}>
-          <Bug size={14} />
-          {reportT.reportProblem}
-        </button>
-        <button className="btn-text" onClick={() => setReport("feature")}>
-          <Lightbulb size={14} />
-          {reportT.suggestFeature}
-        </button>
-        <button className="btn-text" onClick={() => ipc.openWhatsNew().catch(console.error)}>
-          <Sparkles size={14} />
-          {t.whatsNew}
-        </button>
-      </div>
+      <Section title={t.system} icon={Monitor} tone="blue">
+        <Row label={t.language}>
+          <LanguageSelect
+            label={t.language}
+            value={config.language}
+            onChange={(language) => update({ language })}
+            options={[{ value: "system", label: t.languageSystem, icon: <Globe size={16} aria-hidden /> }, ...LANGUAGES]}
+          />
+        </Row>
+        {platform && os === "linux" && <Row label={t.openWindows} description={t.permission[platform.windowList]} />}
+        {permissions.length > 0 && (
+          <Row label={permissionsT.row} description={permissionSummary(permissions, permissionsT)}>
+            <button className="btn" onClick={() => setReviewing(true)}>
+              {permissionsT.review}
+            </button>
+          </Row>
+        )}
+        <Row label={t.transfer} description={transfer ?? t.transferHint}>
+          <button className="btn" onClick={() => transferConfig(ipc.importConfig, t.imported)}>
+            {t.importConfig}
+          </button>
+          <button className="btn" onClick={() => transferConfig(ipc.exportConfig, t.exported)}>
+            {t.exportConfig}
+          </button>
+        </Row>
+      </Section>
+
+      <Section title={`Pier ${version}`.trim()} icon={Download} tone="red">
+        <Row label={t.autoUpdate} description={t.autoUpdateHint}>
+          <Checkbox checked={config.autoUpdate} label={t.autoUpdate} onChange={(autoUpdate) => update({ autoUpdate })} />
+        </Row>
+        <Row label={t.update} description={updateText(updateStatus, t)}>
+          <button className="btn" onClick={() => ipc.openWhatsNew().catch(console.error)}>
+            {t.whatsNew}
+          </button>
+          {updateStatus.kind === "available" ? (
+            <button className="btn btn-primary" onClick={() => installUpdate(updateStatus.version)}>
+              {t.installRestart}
+            </button>
+          ) : (
+            <button className="btn" disabled={updateStatus.kind === "checking" || updateStatus.kind === "installing"} onClick={checkUpdate}>
+              {t.checkUpdates}
+            </button>
+          )}
+        </Row>
+        <Row label={t.feedback}>
+          <button className="btn" onClick={() => setReport("feature")}>
+            {reportT.suggestFeature}
+          </button>
+          <button className="btn" onClick={() => setReport("bug")}>
+            {reportT.reportProblem}
+          </button>
+        </Row>
+        <Row label={t.resetRow}>
+          <button className="btn btn-danger" onClick={() => setConfirmReset(true)}>
+            {t.resetAll}
+          </button>
+        </Row>
+        <Row label={platformLabels.quit} description={t.restoreHint[os]}>
+          <button className="btn" onClick={() => ipc.quit()}>
+            {t.quit}
+          </button>
+        </Row>
+      </Section>
+
+      {reviewing && <PermissionsDialog permissions={permissions} refresh={refreshSystem} onClose={() => setReviewing(false)} />}
       {report && <ReportDialog kind={report} onClose={() => setReport(null)} />}
-
-      <div className="reset-actions">
-        <button className="btn btn-danger" onClick={() => setConfirmReset(true)}>
-          {t.resetAll}
-        </button>
-      </div>
       {confirmReset && (
         <ConfirmDialog
           title={t.resetTitle}
@@ -265,8 +246,6 @@ export function GeneralTab({ config, update, platform }: TabProps) {
           onClose={() => setConfirmReset(false)}
         />
       )}
-
-      <p className="field-hint">{t.restoreHint[os]}</p>
-    </div>
+    </>
   );
 }

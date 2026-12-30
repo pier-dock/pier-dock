@@ -10,16 +10,16 @@ async function openAppearance(page: Page, responses: Record<string, unknown> = {
   await page.getByRole("region", { name: "Dock" }).waitFor();
 }
 
-test("groups the controls in style, dock and behavior cards", async ({ page }) => {
+test("groups the controls in style, dock and behavior sections", async ({ page }) => {
   await openAppearance(page);
-  await expect(page.getByRole("region", { name: "Style" }).getByRole("switch", { name: "Reduce visual effects" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Style" }).getByRole("checkbox", { name: "Reduce visual effects" })).toBeVisible();
   const dock = page.getByRole("region", { name: "Dock" });
   await expect(dock.getByRole("radiogroup", { name: "Position" })).toBeVisible();
   await expect(dock.getByRole("radiogroup", { name: "Dock width" })).toBeVisible();
   await expect(dock.getByRole("radiogroup", { name: "Panel height" })).toBeVisible();
   const behavior = page.getByRole("region", { name: "Behavior" });
   await expect(behavior.getByRole("radiogroup", { name: "Hide automatically" })).toBeVisible();
-  await expect(behavior.getByRole("switch", { name: "Show open apps that aren't pinned" })).toBeVisible();
+  await expect(behavior.getByRole("checkbox", { name: "Show open apps that aren't pinned" })).toBeVisible();
 });
 
 test("the live preview follows the dock position", async ({ page }) => {
@@ -35,7 +35,7 @@ test("the live preview follows the dock position", async ({ page }) => {
 test("magnification slider only shows while magnify is on", async ({ page }) => {
   await openAppearance(page);
   const behavior = page.getByRole("region", { name: "Behavior" });
-  const magnify = behavior.getByRole("switch", { name: "Magnify icons on hover" });
+  const magnify = behavior.getByRole("checkbox", { name: "Magnify icons on hover" });
   const slider = behavior.getByRole("slider", { name: "Magnification" });
   const on = (await magnify.getAttribute("aria-checked")) === "true";
   if (on) await magnify.click();

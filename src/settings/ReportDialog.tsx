@@ -4,7 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { ipc, type ReportEnvironment, type ReportKind, type ReportResult } from "../lib/ipc";
 import { issueRef } from "../lib/report";
 import { Card, Row } from "../ui/Card";
-import { Switch } from "../ui/Switch";
+import { Checkbox } from "../ui/Checkbox";
 import { useT } from "../i18n";
 
 type Step = { step: "editing" } | { step: "sending" } | { step: "done"; result: ReportResult } | { step: "error"; message: string };
@@ -156,7 +156,7 @@ export function ReportDialog({ kind, onClose }: { kind: ReportKind; onClose: () 
                 <Card>
                   <Row label={t.environment} description={env ? <span className="report-env">{environmentLines(env)}</span> : undefined} />
                   <Row label={t.attachLogs} description={t.logsHint}>
-                    <Switch checked={attachLogs} label={t.attachLogs} disabled={!editable} onChange={toggleLogs} />
+                    <Checkbox checked={attachLogs} label={t.attachLogs} disabled={!editable} onChange={toggleLogs} />
                   </Row>
                 </Card>
               )}

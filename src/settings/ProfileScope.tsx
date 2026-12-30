@@ -10,7 +10,6 @@ export function ProfileScope({ config, editingId, onChange }: { config: Config; 
     <div className="profile-scope">
       <span>{t.editing}</span>
       <Segmented label={t.editing} value={editingId} onChange={onChange} options={config.dockProfiles.map((p) => ({ value: p.id, label: p.name }))} />
-      {editingId !== config.activeProfile && <span className="profile-scope-hint">{t.notActive}</span>}
     </div>
   );
 }

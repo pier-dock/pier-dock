@@ -22,7 +22,7 @@ test("a config that fails to load shows an error and recovers on retry", async (
 test("a failed save puts the previous value back", async ({ page }) => {
   await openSettings(page, { save_config: "disk full" });
   await page.getByRole("tab", { name: "General", exact: true }).click();
-  const autoUpdate = page.getByRole("switch", { name: "Check for updates automatically", exact: true });
+  const autoUpdate = page.getByRole("checkbox", { name: "Check for updates automatically", exact: true });
   await expect(autoUpdate).toHaveAttribute("aria-checked", "true");
   await autoUpdate.click();
   await expectCall(page, "save_config", { config: expect.objectContaining({ autoUpdate: false }) });
@@ -36,15 +36,17 @@ test("a tab that fails to render leaves the other tabs reachable", async ({ page
   });
   await page.goto("/?view=settings");
   await page.getByRole("tab", { name: "Widgets", exact: true }).click();
+  await page.getByRole("button", { name: "Configure Battery" }).click();
   await expect(page.getByRole("alert")).toContainText("This section couldn't be shown.");
 
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Widgets", exact: true }).click();
+  await page.getByRole("button", { name: "Configure Battery" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   await page.evaluate(() => { (window as unknown as { __PIER_TEST_RESPONSES__: object }).__PIER_TEST_RESPONSES__ = {}; });
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(page.locator(".widget-card").first()).toBeVisible();
+  await expect(page.locator(".table-item").first()).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

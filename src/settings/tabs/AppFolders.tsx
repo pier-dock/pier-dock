@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Folder } from "lucide-react";
 import { createFolderFromApps } from "../../dock/appFolders";
 import { activeFolders, dissolveFolder } from "../../dock/order";
 import { useT } from "../../i18n";
-import { SectionLabel } from "../../ui/Card";
+import { Row, Section } from "../../ui/Card";
+import { Checkbox } from "../../ui/Checkbox";
 import type { TabProps } from "../shared";
 
-/** As pastas de apps na lista da aba Apps: desfazer as que existem e criar uma com os soltos. */
+/** As pastas de apps na aba Apps: desfazer as que existem e criar uma com os soltos. */
 export function AppFolders({ config, update }: Pick<TabProps, "config" | "update">) {
   const t = useT();
   const [picking, setPicking] = useState<string[] | null>(null);
@@ -24,50 +25,49 @@ export function AppFolders({ config, update }: Pick<TabProps, "config" | "update
   };
 
   return (
-    <>
-      <SectionLabel aside={folders.length}>{t.folders.section}</SectionLabel>
+    <Section
+      title={t.folders.section}
+      icon={Folder}
+      tone="blue"
+      aside={
+        picking === null &&
+        free.length >= 2 && (
+          <button className="btn" onClick={() => setPicking([])}>
+            {t.folders.create}
+          </button>
+        )
+      }
+    >
       {folders.map((folder) => {
         const name = folder.name || t.folders.defaultName;
         return (
-          <div key={folder.id} className="list-item static">
-            <span className="list-item-name">
-              {name} <span className="muted">· {folder.members.map((id) => nameOf.get(id)).join(", ")}</span>
-            </span>
-            <button
-              className="icon-button"
-              aria-label={`${t.folders.ungroup}: ${name}`}
-              title={t.folders.ungroup}
-              onClick={() => update(dissolveFolder(config, folder.id))}
-            >
-              <Trash2 size={15} />
+          <Row key={folder.id} label={name} description={folder.members.map((id) => nameOf.get(id)).join(", ")}>
+            <button className="btn" aria-label={`${t.folders.ungroup}: ${name}`} onClick={() => update(dissolveFolder(config, folder.id))}>
+              {t.folders.ungroup}
             </button>
-          </div>
+          </Row>
         );
       })}
-      {picking === null ? (
-        free.length >= 2 && (
-          <button className="btn-text" onClick={() => setPicking([])}>
-            <Plus size={14} aria-hidden /> {t.folders.create}
-          </button>
-        )
-      ) : (
+      {picking && (
         <>
-          <p className="list-hint">{t.folders.createHint}</p>
           {free.map((app) => (
-            <label key={app.id} className="list-item static">
-              <input type="checkbox" checked={picking.includes(app.id)} onChange={() => toggle(app.id)} />
-              <span className="list-item-name">{app.name}</span>
-            </label>
+            <Row key={app.id} label={app.name}>
+              <Checkbox checked={picking.includes(app.id)} label={app.name} onChange={() => toggle(app.id)} />
+            </Row>
           ))}
-          <button className="btn-text" disabled={picking.length < 2} onClick={create}>
-            {t.folders.create}
-          </button>
-          <button className="btn-text" onClick={() => setPicking(null)}>
-            {t.confirm.cancel}
-          </button>
+          <Row label={t.folders.createHint}>
+            <button className="btn" onClick={() => setPicking(null)}>
+              {t.confirm.cancel}
+            </button>
+            <button className="btn btn-primary" disabled={picking.length < 2} onClick={create}>
+              {t.folders.create}
+            </button>
+          </Row>
         </>
       )}
-      <p className="list-hint">{t.folders.dragHint}</p>
-    </>
+      <div className="section-foot">
+        <p className="field-hint">{t.folders.dragHint}</p>
+      </div>
+    </Section>
   );
 }

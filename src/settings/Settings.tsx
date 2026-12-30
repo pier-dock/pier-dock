@@ -1,41 +1,46 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Activity, GitBranch, LayoutGrid, Menu, Palette, Layers } from "lucide-react";
-import { ipc, type PlatformInfo } from "../lib/ipc";
+import { AppWindow, Calendar, Clock, CloudSun, GitBranch, LayoutGrid, Layers, Music, Palette, SlidersHorizontal, Timer, type LucideIcon } from "lucide-react";
+import { ipc, type PlatformInfo, type WidgetKind } from "../lib/ipc";
 import { currentView } from "../lib/view";
-import { keys, labels, os } from "../lib/platform";
+import { os, widgetSupported } from "../lib/platform";
 import { useConfig } from "../store/config";
-import { ActionFooter, type Action } from "../ui/ActionFooter";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Logo } from "../ui/Logo";
+import { Tile, type Tone } from "../ui/Card";
 import { PlatformNotice } from "./PlatformNotice";
 import { Welcome } from "./Welcome";
-import type { TabFooter, TabProps } from "./shared";
+import type { TabProps } from "./shared";
 import { AppsTab } from "./tabs/AppsTab";
 import { WidgetsTab } from "./tabs/WidgetsTab";
-import { AppearanceTab } from "./tabs/AppearanceTab";
+import { AppearanceTab, RestoreAppearance } from "./tabs/AppearanceTab";
 import { GithubTab } from "./tabs/GithubTab";
 import { GeneralTab } from "./tabs/GeneralTab";
-import { refreshGithub } from "../popovers/PullRequests";
-import { addDivider } from "../dock/order";
 import { profileView, scopedUpdate } from "../dock/profiles";
 import { ProfileScope } from "./ProfileScope";
 import { ProfilesTab } from "./tabs/ProfilesTab";
 import { useT } from "../i18n";
 
 const TABS = [
-  { id: "apps", Icon: LayoutGrid, Content: AppsTab },
-  { id: "profiles", Icon: Layers, Content: ProfilesTab },
-  { id: "widgets", Icon: Activity, Content: WidgetsTab },
-  { id: "appearance", Icon: Palette, Content: AppearanceTab },
-  { id: "github", Icon: GitBranch, Content: GithubTab },
-  { id: "general", Icon: Menu, Content: GeneralTab },
+  { id: "general", icon: SlidersHorizontal, tone: "gray", Content: GeneralTab },
+  { id: "apps", icon: AppWindow, tone: "red", Content: AppsTab },
+  { id: "profiles", icon: Layers, tone: "violet", Content: ProfilesTab },
+  { id: "widgets", icon: LayoutGrid, tone: "blue", Content: WidgetsTab },
+  { id: "appearance", icon: Palette, tone: "orange", Content: AppearanceTab },
+  { id: "github", icon: GitBranch, tone: "graphite", Content: GithubTab },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-const tabId = (id: string) => TABS.find((t) => t.id === id)?.id;
+/** Widgets com atalho na barra lateral: abrem a aba de widgets já com as opções expandidas. */
+const SHORTCUTS: { kind: WidgetKind; icon: LucideIcon; tone: Tone }[] = [
+  { kind: "media", icon: Music, tone: "green" },
+  { kind: "weather", icon: CloudSun, tone: "sky" },
+  { kind: "pomodoro", icon: Timer, tone: "red" },
+  { kind: "calendar", icon: Calendar, tone: "light" },
+  { kind: "clock", icon: Clock, tone: "gray" },
+];
 
-const OS_NAMES = { windows: "Windows", linux: "Linux", macos: "macOS" };
+const tabId = (id: string) => TABS.find((t) => t.id === id)?.id;
 
 export function Settings() {
   const config = useConfig((s) => s.config)!;
@@ -43,7 +48,8 @@ export function Settings() {
   const t = useT();
   const [tab, setTab] = useState<TabId>(() => tabId(currentView.kind) ?? "apps");
   const [platform, setPlatform] = useState<PlatformInfo | null>(null);
-  const [footer, setFooter] = useState<TabFooter | null>(null);
+  // `visit` remonta a aba a cada atalho, para a busca e o filtro não esconderem o widget pedido.
+  const [shortcut, setShortcut] = useState<{ kind: WidgetKind | null; visit: number }>({ kind: null, visit: 0 });
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const refreshPlatform = () => void ipc.platformInfo().then(setPlatform).catch(() => {});
   useEffect(refreshPlatform, []);
@@ -51,10 +57,19 @@ export function Settings() {
   useEffect(() => {
     ipc.firstRun().then(setFirstRun).catch(() => {});
   }, []);
+
+  const openTab = (id: TabId) => {
+    setTab(id);
+    setShortcut((s) => (s.kind ? { ...s, kind: null } : s));
+  };
+  const openWidget = (kind: WidgetKind) => {
+    setTab("widgets");
+    setShortcut((s) => ({ kind, visit: s.visit + 1 }));
+  };
   useEffect(() => {
     const unlisten = listen<string>("settings-tab", (e) => {
       const id = tabId(e.payload);
-      if (id) setTab(id);
+      if (id) openTab(id);
     });
     return () => {
       unlisten.then((f) => f());
@@ -64,11 +79,11 @@ export function Settings() {
   // Setas e Home/End andam entre as abas, como num tablist nativo.
   const onTabKey = (e: React.KeyboardEvent) => {
     const i = TABS.findIndex((t) => t.id === tab);
-    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+    const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
     if (next === undefined) return;
     e.preventDefault();
     const target = TABS[(next + TABS.length) % TABS.length];
-    setTab(target.id);
+    openTab(target.id);
     tabRefs.current[target.id]?.focus();
   };
 
@@ -78,59 +93,72 @@ export function Settings() {
   const scoped = tab === "apps" || tab === "widgets";
   const editProfile = (id: string, target: "apps" | "widgets") => {
     setEditing(id);
-    setTab(target);
+    openTab(target);
   };
   const props: TabProps = scoped
-    ? { config: profileView(config, editingId), update: (p) => void scopedUpdate(update, editingId)(p), platform, setFooter }
-    : { config, update: (p) => void update(p), platform, setFooter, editProfile };
+    ? { config: profileView(config, editingId), update: (p) => void scopedUpdate(update, editingId)(p), platform, openWidget: shortcut.kind }
+    : { config, update: (p) => void update(p), platform, editProfile };
   const { Content } = TABS.find((t) => t.id === tab)!;
-  const actions: Record<TabId, Action[]> = {
-    apps: [{ label: t.dock.addDivider, onClick: () => props.update((c) => addDivider(c)) }],
-    profiles: [],
-    widgets: [],
-    appearance: [],
-    github: [{ label: t.settings.syncNow, loadingLabel: t.common.syncing, keys: `${keys.command} R`, onClick: refreshGithub }],
-    general: [{ label: labels().quit, onClick: () => ipc.quit() }],
-  };
+  const contentKey = scoped ? `${tab}:${editingId}:${shortcut.visit}` : tab;
+
+  // Cada aba começa do topo; a de widgets rola sozinha até o widget de um atalho.
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!shortcut.kind) main.current?.scrollTo(0, 0);
+  }, [tab, shortcut.kind]);
 
   return (
     <div className="settings" data-glass>
-      <header className="settings-header" data-tauri-drag-region>
-        {/* No macOS a barra de título é a do app (os semáforos ficam por cima); nos outros, a nativa. */}
-        {os === "macos" && (
-          <span className="settings-title" data-tauri-drag-region>
-            <Logo size={16} />
-            {t.settings.title}
-          </span>
-        )}
-        <div className="settings-tabs" role="tablist" aria-label={t.settings.sections} onKeyDown={onTabKey}>
-          {TABS.map(({ id, Icon }) => (
-            <button
-              key={id}
-              ref={(el) => (tabRefs.current[id] = el)}
-              id={`tab-${id}`}
-              role="tab"
-              aria-selected={tab === id}
-              aria-controls="settings-panel"
-              tabIndex={tab === id ? 0 : -1}
-              className="settings-tab"
-              onClick={() => setTab(id)}
-            >
-              <Icon size={18} strokeWidth={1.8} aria-hidden />
-              {t.settings.tabs[id]}
-            </button>
-          ))}
-        </div>
-      </header>
-      <PlatformNotice platform={platform} refresh={refreshPlatform} />
-      {firstRun && <Welcome platform={platform} update={props.update} done={() => setFirstRun(false)} />}
-      <main className="settings-main" id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        <ErrorBoundary key={scoped ? `${tab}:${editingId}` : tab}>
-          {scoped && <ProfileScope config={config} editingId={editingId} onChange={setEditing} />}
-          <Content {...props} />
-        </ErrorBoundary>
-      </main>
-      <ActionFooter keyboard context={footer?.context ?? `Pier · ${OS_NAMES[os]}`} actions={footer?.actions ?? actions[tab]} />
+      {/* No macOS a barra de título é a do app (os semáforos ficam por cima); nos outros, a nativa. */}
+      {os === "macos" && (
+        <header className="settings-header" data-tauri-drag-region>
+          <Logo size={16} />
+          {t.settings.title}
+        </header>
+      )}
+      <div className="settings-body">
+        <nav className="settings-nav" aria-label={t.settings.sections}>
+          <div className="settings-nav-group" role="tablist" aria-orientation="vertical" aria-label={t.settings.sections} onKeyDown={onTabKey}>
+            {TABS.map(({ id, icon, tone }) => (
+              <button
+                key={id}
+                ref={(el) => (tabRefs.current[id] = el)}
+                id={`tab-${id}`}
+                role="tab"
+                aria-selected={tab === id}
+                aria-controls="settings-panel"
+                tabIndex={tab === id ? 0 : -1}
+                className="settings-nav-item"
+                onClick={() => openTab(id)}
+              >
+                <Tile icon={icon} tone={tone} />
+                {t.settings.tabs[id]}
+              </button>
+            ))}
+          </div>
+          <div className="settings-nav-group" role="group" aria-label={t.settings.widgetShortcuts}>
+            {SHORTCUTS.filter(({ kind }) => widgetSupported(kind)).map(({ kind, icon, tone }) => (
+              <button key={kind} className="settings-nav-item" onClick={() => openWidget(kind)}>
+                <Tile icon={icon} tone={tone} />
+                {t.widgets.info[kind].name}
+              </button>
+            ))}
+          </div>
+        </nav>
+        <main ref={main} className="settings-main" id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+          <PlatformNotice platform={platform} refresh={refreshPlatform} />
+          {firstRun && <Welcome platform={platform} update={props.update} done={() => setFirstRun(false)} />}
+          <div className="settings-title">
+            <h1>{t.settings.tabs[tab]}</h1>
+            {scoped && <ProfileScope config={config} editingId={editingId} onChange={setEditing} />}
+            {tab === "appearance" && <RestoreAppearance config={config} update={props.update} />}
+          </div>
+          {scoped && editingId !== config.activeProfile && <p className="field-hint profile-scope-hint">{t.profiles.notActive}</p>}
+          <ErrorBoundary key={contentKey}>
+            <Content {...props} />
+          </ErrorBoundary>
+        </main>
+      </div>
     </div>
   );
 }

@@ -80,6 +80,21 @@
   --fill-active: rgba(255, 255, 255, 0.1);
   --fill-track: rgba(255, 255, 255, 0.1);
   --scrim: rgba(0, 0, 0, 0.45);
+  --fill-inset: rgba(0, 0, 0, 0.35);
+  --fill-inset-soft: rgba(0, 0, 0, 0.18);
+
+  /* Blocos atrás dos ícones das configurações */
+  --tile-gray: linear-gradient(180deg, #6e7077, #4a4c52);
+  --tile-graphite: linear-gradient(180deg, #4a4d55, #26282e);
+  --tile-red: linear-gradient(180deg, #f0575c, #c62f3c);
+  --tile-orange: linear-gradient(180deg, #f5a23c, #d46a12);
+  --tile-green: linear-gradient(180deg, #3dbb6e, #1f7a45);
+  --tile-sky: linear-gradient(180deg, #52a8f0, #2670c0);
+  --tile-blue: linear-gradient(180deg, #4c8df6, #2759c4);
+  --tile-violet: linear-gradient(180deg, #8b6cf0, #5b3fc0);
+  --tile-light: linear-gradient(180deg, #f2f2f4, #c9c9cf);
+  --tile-light-icon: #444444;
+  --tile-highlight: rgba(255, 255, 255, 0.25);
 
   /* Mapa de contribuições (escala do GitHub) */
   --heat-0: rgba(255, 255, 255, 0.07);

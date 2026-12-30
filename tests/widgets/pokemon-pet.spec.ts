@@ -34,22 +34,22 @@ test("the widget picks up to ten pokemon and keeps at least one", async ({ page 
   await page.addInitScript(() => Object.assign(window, { __PIER_TEST_CALLS__: [], __PIER_TEST_RESPONSES__: {}, __PIER_TEST_ERRORS__: {} }));
   await page.goto("/?view=settings");
   await page.getByRole("tab", { name: "Widgets", exact: true }).click();
-  await page.locator('[data-kind="pokemon"] .widget-card-configure').click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("1 of 10 selected")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^Remove / })).toBeDisabled();
+  await page.locator('[data-kind="pokemon"] .table-name').click();
+  const options = page.locator('[data-kind="pokemon"] .widget-detail');
+  await expect(options.getByText("1 of 10 selected")).toBeVisible();
+  await expect(options.getByRole("button", { name: /^Remove / })).toBeDisabled();
 
-  const search = dialog.getByPlaceholder("Search by name or number");
+  const search = options.getByPlaceholder("Search by name or number");
   for (let id = 1; id <= 9; id++) {
     await search.fill(`#${id}`);
-    await dialog.locator(".choice-list .choice").first().click();
+    await options.locator(".choice-list .choice").first().click();
   }
-  await expect(dialog.getByText("10 of 10 selected")).toBeVisible();
-  await expect(dialog.getByText(/Limit of 10 reached/)).toBeVisible();
+  await expect(options.getByText("10 of 10 selected")).toBeVisible();
+  await expect(options.getByText(/Limit of 10 reached/)).toBeVisible();
   await search.fill("#100");
-  await expect(dialog.locator(".choice-list .choice").first()).toBeDisabled();
+  await expect(options.locator(".choice-list .choice").first()).toBeDisabled();
 
-  await dialog.getByRole("button", { name: /^Remove / }).first().click();
-  await expect(dialog.getByText("9 of 10 selected")).toBeVisible();
+  await options.getByRole("button", { name: /^Remove / }).first().click();
+  await expect(options.getByText("9 of 10 selected")).toBeVisible();
   await expectCall(page, "save_config", { config: expect.objectContaining({ pokemonPetIds: [1, 2, 3, 4, 5, 6, 7, 8, 9] }) });
 });
