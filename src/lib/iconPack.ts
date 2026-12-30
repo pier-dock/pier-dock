@@ -49,15 +49,19 @@ function toDataUrl(entry: PackIconEntry, variant: PackedVariant): string {
     }
     logo = `<image x="92" y="92" width="328" height="328" href="${entry.logo}"${tone ? ' filter="url(#tone)"' : ""}/>`;
   } else {
-    // O logo vira máscara para o degradê valer para ele inteiro, e não para cada traço.
     const shade: [string, string] =
       variant === "original"
         ? (logoGradient(parseHex(entry.color ?? "#FFFFFF")).map(toHex) as [string, string])
         : variant === "mono-dark"
           ? ["#FFFFFF", "#C9C9CE"]
           : ["#3A3A3E", "#121214"];
-    defs = `<linearGradient id="logo" x2="0" y2="1">${stops(shade)}</linearGradient><mask id="shape" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">${(entry.glyph ?? "").replaceAll("__C__", "#FFFFFF")}</mask>`;
-    logo = `<rect x="96" y="96" width="320" height="320" fill="url(#logo)" mask="url(#shape)"/>`;
+    // O degradê vale para o logo inteiro, e não para cada traço: as coordenadas são as do bloco,
+    // desfeito o `translate(x y) scale(k)` do desenho. Uma máscara faria o mesmo, mas o WebKit a
+    // desenha em baixa resolução e o logo sai serrilhado na ampliação.
+    const glyph = entry.glyph ?? "";
+    const [y, k] = (/translate\(\S+ (\S+)\) scale\((\S+)\)/.exec(glyph)?.slice(1) ?? ["0", "1"]).map(Number);
+    defs = `<linearGradient id="logo" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${(96 - y) / k}" y2="${(416 - y) / k}">${stops(shade)}</linearGradient>`;
+    logo = glyph.replaceAll("__C__", "url(#logo)");
   }
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">` +
@@ -96,13 +100,15 @@ function findEntry(target: PackTarget): PackIconEntry | null {
  * O desenho do pacote para `target`, ou `null` se não houver. `brand` diz se é o logo do app: os
  * genéricos só entram quando o sistema não tem ícone para ele. `fixed` ganha sempre do ícone do
  * sistema: a pasta do pacote e, nos estilos de uma cor, o logo desenhado, mais nítido em tons de cinza
- * (menos o do LibreOffice, que é o mesmo para o Writer, o Calc e o Impress).
+ * (menos o do LibreOffice, que é o mesmo para o Writer, o Calc e o Impress). `logo` é a imagem do
+ * logo quando ele não é vetorial: em tons de cinza ela sai melhor pelo canvas (`styleIcon`), porque
+ * o WebKit aplica os filtros do SVG em baixa resolução.
  */
-export function packDrawing(target: PackTarget, pack: IconPack): { url: string; brand: boolean; fixed: boolean } | null {
+export function packDrawing(target: PackTarget, pack: IconPack): { url: string; brand: boolean; fixed: boolean; logo?: string } | null {
   const entry = pack === "system" ? null : findEntry(target);
   if (!entry || pack === "system") return null;
   const brand = !isGeneric(entry);
-  return { url: toDataUrl(entry, pack), brand, fixed: entry.id === "files" || (brand && pack !== "original" && entry.id !== "libreoffice") };
+  return { url: toDataUrl(entry, pack), brand, logo: entry.logo, fixed: entry.id === "files" || (brand && pack !== "original" && entry.id !== "libreoffice") };
 }
 
 export const resolvePackIcon = (target: PackTarget, pack: IconPack = "original") => packDrawing(target, pack)?.url ?? null;

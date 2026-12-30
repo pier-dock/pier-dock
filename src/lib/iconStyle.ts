@@ -231,10 +231,10 @@ export interface Logo extends Pixels {
 }
 
 /** O logo de um ícone, já nas cores da variante. */
-export function extractLogo(source: Pixels, variant: PackedVariant): Logo | null {
+export function extractLogo(source: Pixels, variant: PackedVariant, keepPlate = false): Logo | null {
   const box = visibleBox(source);
   if (!box) return null;
-  const plate = findPlate(source, box);
+  const plate = keepPlate ? null : findPlate(source, box);
   const bare = plate && withoutPlate(source, plate);
   const { data, width, height } = source; // `ImageData` não se copia com spread: tamanho e dados são getters.
   const logo = bare ?? { data: new Uint8ClampedArray(data), width, height };
@@ -274,8 +274,9 @@ function drawTile(ctx: CanvasRenderingContext2D, size: number, variant: PackedVa
 /**
  * O ícone do sistema (`src`, uma data URL) no estilo do pacote. Com `drawn` existe um desenho do
  * pacote para o app: ele ganha quando o ícone tem fundo próprio ou é pequeno demais, e a resposta é `null`.
+ * `keepPlate` é para imagens que já são só o logo.
  */
-export async function styleIcon(src: string, variant: PackedVariant, { size, drawn }: { size: number; drawn: boolean }): Promise<string | null> {
+export async function styleIcon(src: string, variant: PackedVariant, { size, drawn = false, keepPlate = false }: { size: number; drawn?: boolean; keepPlate?: boolean }): Promise<string | null> {
   const image = new Image();
   image.src = src;
   await image.decode();
@@ -287,7 +288,7 @@ export async function styleIcon(src: string, variant: PackedVariant, { size, dra
   const height = Math.max(1, Math.round((image.naturalHeight || size) * scale));
   const work = canvasOf(width, height);
   work.ctx.drawImage(image, 0, 0, width, height);
-  const logo = extractLogo(work.ctx.getImageData(0, 0, width, height), variant);
+  const logo = extractLogo(work.ctx.getImageData(0, 0, width, height), variant, keepPlate);
   if (!logo || (drawn && logo.plate)) return null;
   const box = visibleBox(logo);
   if (!box) return null;

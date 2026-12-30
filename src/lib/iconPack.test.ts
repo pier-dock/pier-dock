@@ -48,3 +48,9 @@ test("one-color packs use the drawn brand logo, and Original starts from the app
   assert.equal(packDrawing({ name: "Spotify" }, "mono-white")?.fixed, true);
   assert.equal(packDrawing({ name: "Spotify" }, "original")?.fixed, false);
 });
+
+test("the logo is painted straight with the gradient, in the drawing's own coordinates", () => {
+  const svg = decodeURIComponent(packDrawing({ name: "Visual Studio Code" }, "mono-white")!.url);
+  assert.ok(!svg.includes("<mask") && !svg.includes("__C__"));
+  assert.match(svg, /id="logo"[^>]* y1="-0\.5\d*" y2="24\.5\d*"/);
+});
