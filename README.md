@@ -6,13 +6,13 @@
 
 _Your dock, your way._
 
-Pier is a free, open-source dock for Windows, macOS, and Linux. Bring your apps, windows, and everyday widgets together in a glass bar, then make it yours with your preferred screen edge, size, material, and accent color.
+Pier (also known as Pier Dock) is a free, open-source dock for Windows, macOS, and Linux. Bring your apps, windows, and everyday widgets together in a glass bar, then make it yours with your preferred screen edge, size, material, and accent color.
 
 **English** · [Português](README.pt-BR.md)
 
-[Website](https://pier-dock.vercel.app/) · [Download Pier](https://github.com/pier-dock/pier-dock/releases/latest) · [Explore the widgets](https://pier-dock.vercel.app/#widgets)
+[Website](https://www.pierdock.dev/) · [Download Pier](https://github.com/pier-dock/pier-dock/releases/latest) · [Explore the widgets](https://www.pierdock.dev/#widgets)
 
-[![Interactive website demo of Pier with pinned apps, media controls, GitHub activity, and system widgets](docs/images/dock-preview.png)](https://pier-dock.vercel.app/)
+[![Interactive website demo of Pier with pinned apps, media controls, GitHub activity, and system widgets](docs/images/dock-preview.png)](https://www.pierdock.dev/)
 
 ## At a glance
 
