@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PACK_ICON_IDS, normalizePack, resolvePackIcon } from "./iconPack.ts";
+import { PACK_ICON_IDS, normalizePack, packDrawing, resolvePackIcon } from "./iconPack.ts";
 
 test("normalizes icon pack choices safely", () => {
   assert.equal(normalizePack("pier"), "original");
@@ -20,7 +20,7 @@ test("matches the four website showcase apps from Linux, macOS, and Windows iden
 
   for (const url of [vscode, spotify, terminal, brave]) {
     assert.ok(url?.startsWith("data:image/svg+xml;utf8,"));
-    assert.ok(url.includes("rx%3D%22112%22"));
+    assert.ok(url.includes("rx%3D%22117.76%22"));
   }
   assert.notEqual(vscode, spotify);
   assert.notEqual(terminal, brave);
@@ -33,4 +33,18 @@ test("matches the four website showcase apps from Linux, macOS, and Windows iden
 test("returns null for apps without a bundled Pier glyph", () => {
   assert.equal(resolvePackIcon({ name: "My Custom Local Script", target: "/usr/local/bin/custom-tool" }), null);
   assert.ok(PACK_ICON_IDS.length >= 20);
+});
+
+test("the file manager always gets the pack folder; other generic drawings only fill in", () => {
+  for (const pack of ["original", "mono-dark", "mono-white"] as const) {
+    assert.equal(packDrawing({ aumid: "org.gnome.Nautilus.desktop", name: "Files" }, pack)?.fixed, true);
+  }
+  const settings = packDrawing({ name: "Settings" }, "mono-dark");
+  assert.deepEqual([settings?.brand, settings?.fixed], [false, false]);
+  assert.equal(packDrawing({ target: "C:\\Program Files\\Acme\\acme.exe", name: "Acme" }, "original"), null);
+});
+
+test("one-color packs use the drawn brand logo, and Original starts from the app's own icon", () => {
+  assert.equal(packDrawing({ name: "Spotify" }, "mono-white")?.fixed, true);
+  assert.equal(packDrawing({ name: "Spotify" }, "original")?.fixed, false);
 });
