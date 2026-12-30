@@ -57,11 +57,16 @@ const styled = new ImageCache(256, 12 * 1024 * 1024);
 /** O ícone do app no estilo do pacote: o do próprio sistema, redesenhado, ou o logo que o pacote traz. */
 function loadPackIcon(target: PackTarget, iconKey: string, pack: Exclude<IconPack, "system">, small: boolean): Promise<string | null> {
   const drawing = packDrawing(target, pack);
-  if (drawing?.fixed) return Promise.resolve(drawing.url);
+  const size = small ? 96 : 256;
+  if (drawing?.fixed) {
+    const { url, logo } = drawing;
+    if (!logo) return Promise.resolve(url);
+    return styled.load(`${pack}:${small ? "s" : "l"}:${logo}`, () => styleIcon(logo, pack, { size, keepPlate: true }).catch(() => null).then((own) => own ?? url));
+  }
   return styled.load(`${pack}:${small ? "s" : "l"}:${iconKey}:${drawing?.brand ? target.id ?? target.name : ""}`, async () => {
     const native = await loadIcon(iconKey, small);
     if (!native) return drawing?.url ?? null;
-    const own = await styleIcon(native, pack, { size: small ? 96 : 256, drawn: !!drawing?.brand }).catch(() => null);
+    const own = await styleIcon(native, pack, { size, drawn: !!drawing?.brand }).catch(() => null);
     return own ?? drawing?.url ?? native;
   });
 }

@@ -281,7 +281,7 @@ html[data-reduced-effects="true"] .dock-bar {
   justify-content: center;
 }
 
-/* Keep the bitmap and badges at their natural size; magnification scales one layer.
+/* The bitmap and badges are drawn at the magnified size; magnification scales one layer down.
    The surrounding slot still participates in layout to preserve packed spacing. */
 .magnify-artwork {
   position: absolute;
