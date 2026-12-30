@@ -111,22 +111,33 @@ fn layer_shell_supported() -> bool {
 
 /// Tem que rodar antes do GTK iniciar. No Wayland com layer-shell a dock é nativa; sem ele
 /// (GNOME/Mutter) vai para o XWayland, onde pode escolher a própria posição. Um `GDK_BACKEND`
-/// já definido pelo usuário é respeitado (e desliga o nativo).
+/// já definido é respeitado: só segue no nativo se ele já escolhe o Wayland.
 pub fn prepare_env() {
     // Tauri restarts the AppImage directly after updates. Preserve FUSE-free
     // execution even when the initial launch used the runtime's command-line flag.
     if std::env::var_os("APPIMAGE").is_some() {
         std::env::set_var("APPIMAGE_EXTRACT_AND_RUN", "1");
     }
-    if !is_wayland() || std::env::var_os("GDK_BACKEND").is_some() {
+    if !is_wayland() {
         return;
     }
-    if layer_shell_supported() && layer_shell::available() {
-        std::env::set_var("GDK_BACKEND", "wayland");
-        std::env::set_var("PIER_WAYLAND_NATIVE", "1");
-    } else {
-        std::env::set_var("GDK_BACKEND", "x11");
+    let chosen = std::env::var_os("GDK_BACKEND");
+    if chosen.as_ref().is_some_and(|list| !wayland_first(&list.to_string_lossy())) {
+        return;
     }
+    let native = layer_shell_supported() && layer_shell::available();
+    if native {
+        std::env::set_var("PIER_WAYLAND_NATIVE", "1");
+    }
+    if chosen.is_none() {
+        std::env::set_var("GDK_BACKEND", if native { "wayland" } else { "x11" });
+    }
+}
+
+/// A lista do `GDK_BACKEND` começa pelo Wayland? O Omarchy, por exemplo, define
+/// `wayland,x11,*` para todos os apps, e o GDK usa o primeiro que funcionar.
+fn wayland_first(list: &str) -> bool {
+    list.split(',').next().is_some_and(|first| first.trim() == "wayland")
 }
 
 pub fn info() -> PlatformInfo {
@@ -162,7 +173,7 @@ pub fn info() -> PlatformInfo {
 
 #[cfg(test)]
 mod tests {
-    use super::desktop_is;
+    use super::{desktop_is, wayland_first};
 
     #[test]
     fn reconhece_o_ambiente_na_lista() {
@@ -173,5 +184,16 @@ mod tests {
         assert!(!desktop_is("X-Cinnamon", "gnome"));
         assert!(!desktop_is("KDE", "gnome"));
         assert!(!desktop_is("", "kde"));
+    }
+
+    #[test]
+    fn gdk_backend_que_comeca_pelo_wayland_segue_no_nativo() {
+        assert!(wayland_first("wayland"));
+        assert!(wayland_first("wayland,x11,*"));
+        assert!(wayland_first(" wayland , x11"));
+        assert!(!wayland_first("x11"));
+        assert!(!wayland_first("x11,wayland"));
+        assert!(!wayland_first("*"));
+        assert!(!wayland_first(""));
     }
 }
