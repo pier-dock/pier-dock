@@ -156,6 +156,10 @@ function Divider({ id, onRemove }: { id: string; onRemove: () => void }) {
   );
 }
 
+/** Quanto o cursor anda com o botão apertado antes de virar arraste. Com menos, clicar com o mouse
+ * ainda em movimento virava um arraste curto e o clique se perdia. */
+const DRAG_DISTANCE = 16;
+
 /** Clique num app da dock (também usado pelos atalhos Ctrl+Alt+N, ⌃⌥N no macOS). */
 function clickApp(app: DockApp) {
   if (app.windows.length) ipc.toggleAppWindows(app.windows.map((w) => w.id));
@@ -396,7 +400,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     return () => subs.forEach((s) => s.then((unlisten) => unlisten()));
   }, [mouse, update]);
 
-  const sensorOptions = useMemo(() => ({ activationConstraint: { distance: 8 } }), []);
+  const sensorOptions = useMemo(() => ({ activationConstraint: { distance: DRAG_DISTANCE } }), []);
   const sensors = useSensors(useSensor(PointerSensor, sensorOptions));
   const order = useMemo(() => resolveOrder(config), [config]);
   const groups = useMemo(() => new Map(groupsList.map((group) => [groupKey(group.id), group])), [groupsList]);
@@ -681,6 +685,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     // A espessura segue o ícone configurado (o layout no Rust é um só para todas as docks): o ícone
     // encolhido para caber no monitor continua centrado nela.
     ["--dock-item-offset" as string]: `${metrics.itemOffset + (config.iconSize - fit.icon) / 2}px`,
+    ["--dock-margin" as string]: `${full ? 0 : metrics.margin}px`,
     ["--group-cell" as string]: `${metrics.groupCell}px`,
   };
   if (vertical) {

@@ -274,6 +274,42 @@ html[data-reduced-effects="true"] .dock-bar {
 .dock-root[data-pos="right"] .app-button::before { right: 2px; left: auto; }
 @media (prefers-reduced-motion: reduce) { .app-button::before { transition: none; } }
 
+/* A área de clique vai até a borda da tela: quem joga o cursor na borda para revelar a dock clica
+   ali mesmo, e o vão entre o ícone e a borda engolia o clique. Os 24px a mais ficam fora da tela:
+   na entrada a barra passa um pouco do ponto, e sem eles o vão se abria de novo. Com a barra em
+   colunas não, porque a área cairia sobre a coluna vizinha. */
+.dock-bar:not(.dock-wrapped) :is(.app-button, .launcher-button)::after {
+  --edge-gap: calc(var(--dock-item-offset, 3px) + var(--dock-margin, 0px) + 24px);
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: var(--edge-gap);
+}
+.dock-bar:not(.dock-wrapped) .launcher-button::after {
+  --edge-gap: calc((var(--dock-thickness) - 44px) / 2 + var(--dock-margin, 0px) + 24px);
+}
+.dock-root[data-pos="top"] .dock-bar :is(.app-button, .launcher-button)::after {
+  top: auto;
+  bottom: 100%;
+}
+.dock-root[data-pos="left"] .dock-bar :is(.app-button, .launcher-button)::after,
+.dock-root[data-pos="right"] .dock-bar :is(.app-button, .launcher-button)::after {
+  top: 0;
+  bottom: 0;
+  height: auto;
+  width: var(--edge-gap);
+}
+.dock-root[data-pos="left"] .dock-bar :is(.app-button, .launcher-button)::after {
+  left: auto;
+  right: 100%;
+}
+.dock-root[data-pos="right"] .dock-bar :is(.app-button, .launcher-button)::after {
+  left: 100%;
+  right: auto;
+}
+
 .magnify {
   position: relative;
   display: flex;
@@ -368,6 +404,7 @@ html[data-reduced-effects="true"] .dock-bar {
 }
 
 .launcher-button {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
