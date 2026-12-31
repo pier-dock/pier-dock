@@ -39,6 +39,23 @@ test("widget cards filter by category and status, and turn the widget off", asyn
   await expect(clock).toBeVisible();
 });
 
+test("widget cards stay in place while they are turned on and off", async ({ page }) => {
+  await openSettings(page);
+  await tab(page, "Widgets").click();
+  const cards = page.locator(".widget-card");
+  const order = () => cards.evaluateAll((els) => els.map((el) => el.getAttribute("data-kind")));
+  const before = await order();
+  const first = cards.first().getByRole("checkbox");
+  await expect(first).toBeChecked();
+  // On WebKit a click that lands on the check mark, inside a label, would toggle the box twice.
+  await expect(first.locator("svg")).toHaveCSS("pointer-events", "none");
+  await first.click();
+  await expect(first).not.toBeChecked();
+  await first.click();
+  await expect(first).toBeChecked();
+  expect(await order()).toEqual(before);
+});
+
 test("the widget dialog changes the format and turns the widget on", async ({ page }) => {
   await openSettings(page);
   await tab(page, "Widgets").click();

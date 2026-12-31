@@ -210,7 +210,9 @@ pub struct MonitorInfo {
 #[tauri::command]
 pub fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
     let monitors = app.available_monitors().unwrap_or_default();
-    let primary = app.primary_monitor().ok().flatten().map(|m| *m.position());
+    // Sem primário (Wayland), o mesmo alvo de `target_monitor`: o primeiro. Com nenhum marcado, "all"
+    // criaria uma dock extra por cima da principal.
+    let primary = app.primary_monitor().ok().flatten().or_else(|| monitors.first().cloned()).map(|m| *m.position());
     ids_of(&monitors)
         .into_iter()
         .zip(&monitors)

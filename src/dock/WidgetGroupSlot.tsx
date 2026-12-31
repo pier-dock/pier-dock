@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Menu } from "@tauri-apps/api/menu";
+import { menuPoint } from "../lib/menuPoint";
 import type { WidgetConfig, WidgetGroup } from "../lib/ipc";
 import { widgetSupported } from "../lib/platform";
 import { useT } from "../i18n";
@@ -42,6 +43,7 @@ export function WidgetGroupSlot({ group, widgets, vertical, merge }: Props) {
 
   const open = () => ref.current && togglePanel(groupKey(group.id), ref.current, groupPanelSize(members.length));
   const onContextMenu = async (e: React.MouseEvent) => {
+    const at = menuPoint(e);
     e.preventDefault();
     e.stopPropagation();
     const menu = await Menu.new({
@@ -50,7 +52,7 @@ export function WidgetGroupSlot({ group, widgets, vertical, merge }: Props) {
         { id: "ungroup", text: t.dock.groupUngroup, action: () => update((c) => dissolveGroup(c, group.id)) },
       ],
     });
-    await menu.popup();
+    await menu.popup(at);
   };
 
   return (

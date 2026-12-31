@@ -3,6 +3,7 @@ import { motion, useAnimationControls, useMotionValueEvent } from "framer-motion
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Menu } from "@tauri-apps/api/menu";
+import { menuPoint } from "../lib/menuPoint";
 import { ipc, type DockPosition } from "../lib/ipc";
 import { keys } from "../lib/platform";
 import { useAppIcon } from "../hooks/useIcon";
@@ -89,6 +90,7 @@ export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, 
   };
 
   const onContextMenu = async (e: React.MouseEvent) => {
+    const at = menuPoint(e);
     e.preventDefault();
     e.stopPropagation();
     const windowItems = app.windows.slice(0, 10).map((w) => ({
@@ -120,7 +122,7 @@ export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, 
           : []),
       ],
     });
-    await menu.popup();
+    await menu.popup(at);
   };
 
   const windows = app.windows.length;

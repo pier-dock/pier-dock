@@ -21,6 +21,17 @@ pub fn candidates(desktop: &str, kind: &str) -> Vec<Command> {
     } else if desktop.contains("cinnamon") {
         vec![cinnamon, gnome, kde]
     } else { vec![gnome, kde, cinnamon] };
+    // O Omarchy usa o desktop "Hyprland" e tem os próprios painéis; fora dele o comando não existe
+    // e a lista segue.
+    if desktop.split(':').any(|d| d == "hyprland") {
+        let panel: Option<&'static [&'static str]> = match kind {
+            "bluetooth" => Some(&["shell", "toggle", "omarchy.bluetooth"]),
+            "sound" => Some(&["shell", "toggle", "omarchy.audio"]),
+            "network" => Some(&["shell", "toggle", "omarchy.network"]),
+            _ => None,
+        };
+        commands.splice(0..0, panel.map(|args| Command("omarchy-shell", args)));
+    }
     match kind {
         "bluetooth" => commands.push(Command("blueman-manager", &[])),
         "sound" => commands.push(Command("pavucontrol", &[])),
@@ -50,6 +61,8 @@ mod tests {
         assert_eq!(candidates("KDE", "bluetooth")[0], Command("systemsettings", &["kcm_bluetooth"]));
         assert_eq!(candidates("ubuntu:GNOME", "network")[0], Command("gnome-control-center", &["wifi"]));
         assert_eq!(candidates("X-Cinnamon", "sound")[0], Command("cinnamon-settings", &["sound"]));
+        assert_eq!(candidates("Hyprland", "sound")[0], Command("omarchy-shell", &["shell", "toggle", "omarchy.audio"]));
+        assert_eq!(candidates("Hyprland", "sound")[1], Command("gnome-control-center", &["sound"]));
         assert!(candidates("KDE", "unknown").is_empty());
     }
     #[test]

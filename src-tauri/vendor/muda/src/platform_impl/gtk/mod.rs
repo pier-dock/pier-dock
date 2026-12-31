@@ -1235,7 +1235,19 @@ fn show_context_menu(
         Some(&event),
     );
 
+    // Pier: num clique fora do menu o compositor Wayland o dispensa (`popup_done`) e o GDK só
+    // esconde a superfície, sem `cancel` nem `selection-done`; sem conferir, este laço não acaba e
+    // prende a thread principal.
+    let surface = gtk_menu.toplevel().and_then(|toplevel| toplevel.window());
+    let dismissed = || !gtk_menu.is_visible() || surface.as_ref().is_some_and(|s| !s.is_visible());
+
     let result = loop {
+        if rx.is_empty() && dismissed() {
+            gtk_menu.disconnect(id);
+            gtk_menu.disconnect(id2);
+            gtk_menu.popdown();
+            break false;
+        }
         gtk::main_iteration();
 
         match rx.try_recv() {

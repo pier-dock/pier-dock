@@ -9,8 +9,10 @@
 pub mod dbus;
 pub mod desktop_entry;
 pub mod desktop_integration;
+pub mod focus_grab;
 pub mod foreign_toplevel;
 pub mod gnome_shell;
+pub mod hyprland;
 pub mod kwin;
 pub mod layer_shell;
 pub mod x11;
@@ -111,28 +113,40 @@ fn layer_shell_supported() -> bool {
 
 /// Tem que rodar antes do GTK iniciar. No Wayland com layer-shell a dock é nativa; sem ele
 /// (GNOME/Mutter) vai para o XWayland, onde pode escolher a própria posição. Um `GDK_BACKEND`
-/// já definido pelo usuário é respeitado (e desliga o nativo).
+/// já definido é respeitado: só segue no nativo se ele já escolhe o Wayland.
 pub fn prepare_env() {
     // Tauri restarts the AppImage directly after updates. Preserve FUSE-free
     // execution even when the initial launch used the runtime's command-line flag.
     if std::env::var_os("APPIMAGE").is_some() {
         std::env::set_var("APPIMAGE_EXTRACT_AND_RUN", "1");
     }
-    if !is_wayland() || std::env::var_os("GDK_BACKEND").is_some() {
+    if !is_wayland() {
         return;
     }
-    if layer_shell_supported() && layer_shell::available() {
-        std::env::set_var("GDK_BACKEND", "wayland");
-        std::env::set_var("PIER_WAYLAND_NATIVE", "1");
-    } else {
-        std::env::set_var("GDK_BACKEND", "x11");
+    let chosen = std::env::var_os("GDK_BACKEND");
+    if chosen.as_ref().is_some_and(|list| !wayland_first(&list.to_string_lossy())) {
+        return;
     }
+    let native = layer_shell_supported() && layer_shell::available();
+    if native {
+        std::env::set_var("PIER_WAYLAND_NATIVE", "1");
+    }
+    if chosen.is_none() {
+        std::env::set_var("GDK_BACKEND", if native { "wayland" } else { "x11" });
+    }
+}
+
+/// A lista do `GDK_BACKEND` começa pelo Wayland? O Omarchy, por exemplo, define
+/// `wayland,x11,*` para todos os apps, e o GDK usa o primeiro que funcionar.
+fn wayland_first(list: &str) -> bool {
+    list.split(',').next().is_some_and(|first| first.trim() == "wayland")
 }
 
 pub fn info() -> PlatformInfo {
     let extension = gnome_shell::available();
     let kwin = kwin::available();
-    let toplevel = foreign_toplevel::available();
+    let hyprland = hyprland::available();
+    let toplevel = hyprland || foreign_toplevel::available();
     let window_list = if extension || is_x11_session() || kwin || toplevel {
         "ok"
     } else if is_gnome() && gnome_shell::extension_installed() {
@@ -149,20 +163,22 @@ pub fn info() -> PlatformInfo {
         os: "linux",
         window_list,
         hide_native: extension,
-        shortcuts: extension || is_x11_session() || kwin,
+        shortcuts: extension || is_x11_session() || kwin || hyprland,
         glass: crate::backdrop::supported(),
         glass_needs_extension: gnome_shell::glass_needs_extension(),
         liquid_glass: false,
-        // No XWayland o cursor global só é atualizado sobre janelas X11; a extensão 4 lê pelo Shell e o KWin lê `workspace.cursorPos`.
-        follow_cursor: is_x11_session() || gnome_shell::pointer().is_some() || kwin,
+        // No XWayland o cursor global só é atualizado sobre janelas X11; a extensão 4 lê pelo Shell e o KWin lê `workspace.cursorPos` e o Hyprland responde pelo IPC.
+        follow_cursor: is_x11_session() || gnome_shell::pointer().is_some() || kwin || hyprland,
+        // Sem a posição o menu se prende a uma janela invisível, que o Hyprland põe lado a lado com as outras.
+        anchor_menus: hyprland,
         reserve_any_monitor: gnome_shell::reserves_any_monitor() || is_native_wayland(),
-        fullscreen_per_monitor: gnome_shell::fullscreen_per_monitor() || kwin,
+        fullscreen_per_monitor: gnome_shell::fullscreen_per_monitor() || kwin || hyprland,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::desktop_is;
+    use super::{desktop_is, wayland_first};
 
     #[test]
     fn reconhece_o_ambiente_na_lista() {
@@ -173,5 +189,16 @@ mod tests {
         assert!(!desktop_is("X-Cinnamon", "gnome"));
         assert!(!desktop_is("KDE", "gnome"));
         assert!(!desktop_is("", "kde"));
+    }
+
+    #[test]
+    fn gdk_backend_que_comeca_pelo_wayland_segue_no_nativo() {
+        assert!(wayland_first("wayland"));
+        assert!(wayland_first("wayland,x11,*"));
+        assert!(wayland_first(" wayland , x11"));
+        assert!(!wayland_first("x11"));
+        assert!(!wayland_first("x11,wayland"));
+        assert!(!wayland_first("*"));
+        assert!(!wayland_first(""));
     }
 }

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Menu } from "@tauri-apps/api/menu";
+import { menuPoint } from "../lib/menuPoint";
 import type { AppFolder } from "../lib/ipc";
 import { useAppIcon } from "../hooks/useIcon";
 import { useT } from "../i18n";
@@ -43,6 +44,7 @@ export function AppFolderSlot({ folder, apps, foreground, merge }: Props) {
 
   const open = () => ref.current && togglePanel(folderKey(folder.id), ref.current, folderPanelSize(apps.length));
   const onContextMenu = async (e: React.MouseEvent) => {
+    const at = menuPoint(e);
     e.preventDefault();
     e.stopPropagation();
     const menu = await Menu.new({
@@ -51,7 +53,7 @@ export function AppFolderSlot({ folder, apps, foreground, merge }: Props) {
         { id: "ungroup", text: t.ungroup, action: () => update((c) => dissolveFolder(c, folder.id)) },
       ],
     });
-    await menu.popup();
+    await menu.popup(at);
   };
 
   return (
