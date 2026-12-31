@@ -141,9 +141,11 @@ impl KwinReceiver {
         }
     }
 
-    fn shortcut_app(&self, index: u32) {
-        if let Some(cb) = ON_SHORTCUT.get() {
-            cb(index as usize);
+    // `i32`: o `callDBus` do KWin manda os inteiros do JavaScript assim, e o zbus recusa a
+    // chamada se a assinatura não for a mesma.
+    fn shortcut_app(&self, index: i32) {
+        if let (Some(cb), Ok(index)) = (ON_SHORTCUT.get(), usize::try_from(index)) {
+            cb(index);
         }
     }
 }
@@ -609,5 +611,13 @@ mod tests {
         assert!(!within(Duration::from_millis(20), move || _ = blocked.recv()));
         drop(release);
         assert!(within(Duration::from_secs(5), || {}));
+    }
+
+    #[test]
+    fn shortcut_index_has_the_type_kwin_sends() {
+        let mut xml = String::new();
+        zbus::object_server::Interface::introspect_to_writer(&KwinReceiver, &mut xml, 0);
+        let method = xml.split(r#"<method name="ShortcutApp">"#).nth(1).unwrap();
+        assert!(method.split("</method>").next().unwrap().contains(r#"type="i""#));
     }
 }
