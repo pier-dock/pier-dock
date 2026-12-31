@@ -14,22 +14,22 @@ use std::sync::{Mutex, OnceLock};
 extern "C" {
     fn wl_display_connect(name: *const c_char) -> *mut c_void;
     fn wl_display_get_fd(display: *mut c_void) -> c_int;
-    fn wl_display_roundtrip(display: *mut c_void) -> c_int;
+    pub(super) fn wl_display_roundtrip(display: *mut c_void) -> c_int;
     fn wl_display_flush(display: *mut c_void) -> c_int;
     fn wl_display_prepare_read(display: *mut c_void) -> c_int;
     fn wl_display_cancel_read(display: *mut c_void);
     fn wl_display_read_events(display: *mut c_void) -> c_int;
     fn wl_display_dispatch_pending(display: *mut c_void) -> c_int;
     fn wl_display_disconnect(display: *mut c_void);
-    fn wl_proxy_get_version(proxy: *mut c_void) -> u32;
-    fn wl_proxy_marshal_flags(proxy: *mut c_void, opcode: u32, iface: *const c_void, version: u32, flags: u32, ...) -> *mut c_void;
-    fn wl_proxy_add_listener(proxy: *mut c_void, listener: *const c_void, data: *mut c_void) -> c_int;
-    fn wl_proxy_destroy(proxy: *mut c_void);
+    pub(super) fn wl_proxy_get_version(proxy: *mut c_void) -> u32;
+    pub(super) fn wl_proxy_marshal_flags(proxy: *mut c_void, opcode: u32, iface: *const c_void, version: u32, flags: u32, ...) -> *mut c_void;
+    pub(super) fn wl_proxy_add_listener(proxy: *mut c_void, listener: *const c_void, data: *mut c_void) -> c_int;
+    pub(super) fn wl_proxy_destroy(proxy: *mut c_void);
 
-    static wl_registry_interface: WlInterface;
+    pub(super) static wl_registry_interface: WlInterface;
     static wl_seat_interface: WlInterface;
     static wl_output_interface: WlInterface;
-    static wl_surface_interface: WlInterface;
+    pub(super) static wl_surface_interface: WlInterface;
 }
 
 #[repr(C)]
@@ -50,20 +50,20 @@ extern "C" {
 }
 
 #[repr(C)]
-struct WlMessage {
-    name: *const c_char,
-    signature: *const c_char,
-    types: *const *const WlInterface,
+pub(super) struct WlMessage {
+    pub(super) name: *const c_char,
+    pub(super) signature: *const c_char,
+    pub(super) types: *const *const WlInterface,
 }
 
 #[repr(C)]
-struct WlInterface {
-    name: *const c_char,
-    version: c_int,
-    method_count: c_int,
-    methods: *const WlMessage,
-    event_count: c_int,
-    events: *const WlMessage,
+pub(super) struct WlInterface {
+    pub(super) name: *const c_char,
+    pub(super) version: c_int,
+    pub(super) method_count: c_int,
+    pub(super) methods: *const WlMessage,
+    pub(super) event_count: c_int,
+    pub(super) events: *const WlMessage,
 }
 
 unsafe impl Sync for WlMessage {}
@@ -80,11 +80,11 @@ const STATE_MINIMIZED: u32 = 1;
 const STATE_ACTIVATED: u32 = 2;
 const STATE_FULLSCREEN: u32 = 3;
 
-const WL_MARSHAL_FLAG_DESTROY: u32 = 1;
+pub(super) const WL_MARSHAL_FLAG_DESTROY: u32 = 1;
 
 #[repr(transparent)]
 #[derive(Clone, Copy)]
-struct InterfacePtr(*const WlInterface);
+pub(super) struct InterfacePtr(pub(super) *const WlInterface);
 
 unsafe impl Sync for InterfacePtr {}
 
@@ -197,9 +197,9 @@ static AVAILABLE: AtomicBool = AtomicBool::new(false);
 static ON_CHANGE: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
 
 #[repr(C)]
-struct RegistryListener {
-    global: extern "C" fn(*mut c_void, *mut c_void, u32, *const c_char, u32),
-    global_remove: extern "C" fn(*mut c_void, *mut c_void, u32),
+pub(super) struct RegistryListener {
+    pub(super) global: extern "C" fn(*mut c_void, *mut c_void, u32, *const c_char, u32),
+    pub(super) global_remove: extern "C" fn(*mut c_void, *mut c_void, u32),
 }
 
 #[repr(C)]
@@ -454,7 +454,7 @@ pub fn start(on_change: impl Fn() + Send + Sync + 'static) {
     let _ = ON_CHANGE.set(Box::new(on_change));
     static ONCE: OnceLock<()> = OnceLock::new();
     ONCE.get_or_init(|| {
-        if !super::is_native_wayland() || super::gnome_shell::available() || super::kwin::available() {
+        if !super::is_native_wayland() || super::gnome_shell::available() || super::kwin::available() || super::hyprland::available() {
             return;
         }
         if let Some(conn) = connect_initial() {

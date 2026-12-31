@@ -7,6 +7,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { latestSender, sameHitRect } from "./hitRect";
 import { Menu } from "@tauri-apps/api/menu";
+import { menuPoint } from "../lib/menuPoint";
 import { setActiveInterval, setDockActive } from "../lib/dockActivity";
 import { ipc, type AppEntry, type Config, type UpdateInfo, type WidgetConfig } from "../lib/ipc";
 import { labels, os, widgetSupported } from "../lib/platform";
@@ -93,10 +94,11 @@ function AttentionDot({ attention }: { attention: Attention }) {
 /** Abre o lançador de apps do sistema (Menu Iniciar, Launchpad, grade de apps do GNOME). */
 function StartButton({ onRemove, attention }: { onRemove: () => void; attention: Attention[] }) {
   const onContextMenu = async (e: React.MouseEvent) => {
+    const at = menuPoint(e);
     e.preventDefault();
     e.stopPropagation();
     const menu = await Menu.new({ items: [...attentionMenuItems(attention), { id: "remove", text: dict().dock.removeFromDock, action: onRemove }] });
-    await menu.popup();
+    await menu.popup(at);
   };
   return (
     <SortableItem id={START_KEY} className={attention.length ? "widget-slot has-attention" : "widget-slot"} onContextMenu={onContextMenu}>
@@ -112,10 +114,11 @@ function StartButton({ onRemove, attention }: { onRemove: () => void; attention:
 function LauncherButton({ onRemove, attention }: { onRemove: () => void; attention: Attention[] }) {
   const ref = useRef<HTMLButtonElement>(null);
   const onContextMenu = async (e: React.MouseEvent) => {
+    const at = menuPoint(e);
     e.preventDefault();
     e.stopPropagation();
     const menu = await Menu.new({ items: [...attentionMenuItems(attention), { id: "remove", text: dict().dock.removeFromDock, action: onRemove }] });
-    await menu.popup();
+    await menu.popup(at);
   };
   return (
     <SortableItem id={LAUNCHER_KEY} className={attention.length ? "widget-slot has-attention" : "widget-slot"} onContextMenu={onContextMenu}>
@@ -134,14 +137,15 @@ function LauncherButton({ onRemove, attention }: { onRemove: () => void; attenti
 }
 
 function Divider({ id, onRemove }: { id: string; onRemove: () => void }) {
-  const showMenu = async () => {
+  const showMenu = async (e: React.MouseEvent) => {
+    const at = menuPoint(e);
     const menu = await Menu.new({ items: [{ id: "remove", text: dict().dock.removeDivider, action: onRemove }] });
-    await menu.popup();
+    await menu.popup(at);
   };
   const onContextMenu = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    await showMenu();
+    await showMenu(e);
   };
   return (
     <SortableItem id={id} className="divider-item" onContextMenu={onContextMenu}>
@@ -305,7 +309,9 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   useEffect(() => {
     // Na janela, não o `listen` global: esse recebe também o `emit_to` feito para as outras docks,
     // e a visibilidade de uma mexeria na barra da outra.
+    let told = false;
     const unlisten = getCurrentWebviewWindow().listen<boolean>("dock-visibility", (e) => {
+      told = true;
       setVisible(e.payload);
       if (!e.payload) {
         mouse.set(Infinity);
@@ -313,7 +319,8 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
       }
     });
     // Só depois de registrar: um evento emitido antes disso se perderia e a barra ficaria escondida.
-    unlisten.then(() => ipc.dockVisible()).then(setVisible);
+    // Um evento que chegue durante a consulta é mais novo que a resposta dela.
+    unlisten.then(() => ipc.dockVisible()).then((v) => !told && setVisible(v));
     return () => {
       unlisten.then((f) => f());
     };
@@ -502,6 +509,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   }, [keepPreview]);
 
   const onBackgroundMenu = async (e: React.MouseEvent) => {
+    const at = menuPoint(e);
     e.preventDefault();
     const t = dict().dock;
     const menu = await Menu.new({
@@ -528,7 +536,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
         { id: "quit", text: labels().quit, action: () => ipc.quit() },
       ],
     });
-    await menu.popup();
+    await menu.popup(at);
   };
 
   // Numa barra em pé os widgets usam o formato compacto: os largos são horizontais. O mapa de

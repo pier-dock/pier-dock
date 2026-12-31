@@ -9,8 +9,10 @@
 pub mod dbus;
 pub mod desktop_entry;
 pub mod desktop_integration;
+pub mod focus_grab;
 pub mod foreign_toplevel;
 pub mod gnome_shell;
+pub mod hyprland;
 pub mod kwin;
 pub mod layer_shell;
 pub mod x11;
@@ -143,7 +145,8 @@ fn wayland_first(list: &str) -> bool {
 pub fn info() -> PlatformInfo {
     let extension = gnome_shell::available();
     let kwin = kwin::available();
-    let toplevel = foreign_toplevel::available();
+    let hyprland = hyprland::available();
+    let toplevel = hyprland || foreign_toplevel::available();
     let window_list = if extension || is_x11_session() || kwin || toplevel {
         "ok"
     } else if is_gnome() && gnome_shell::extension_installed() {
@@ -160,14 +163,16 @@ pub fn info() -> PlatformInfo {
         os: "linux",
         window_list,
         hide_native: extension,
-        shortcuts: extension || is_x11_session() || kwin,
+        shortcuts: extension || is_x11_session() || kwin || hyprland,
         glass: crate::backdrop::supported(),
         glass_needs_extension: gnome_shell::glass_needs_extension(),
         liquid_glass: false,
-        // No XWayland o cursor global só é atualizado sobre janelas X11; a extensão 4 lê pelo Shell e o KWin lê `workspace.cursorPos`.
-        follow_cursor: is_x11_session() || gnome_shell::pointer().is_some() || kwin,
+        // No XWayland o cursor global só é atualizado sobre janelas X11; a extensão 4 lê pelo Shell e o KWin lê `workspace.cursorPos` e o Hyprland responde pelo IPC.
+        follow_cursor: is_x11_session() || gnome_shell::pointer().is_some() || kwin || hyprland,
+        // Sem a posição o menu se prende a uma janela invisível, que o Hyprland põe lado a lado com as outras.
+        anchor_menus: hyprland,
         reserve_any_monitor: gnome_shell::reserves_any_monitor() || is_native_wayland(),
-        fullscreen_per_monitor: gnome_shell::fullscreen_per_monitor() || kwin,
+        fullscreen_per_monitor: gnome_shell::fullscreen_per_monitor() || kwin || hyprland,
     }
 }
 

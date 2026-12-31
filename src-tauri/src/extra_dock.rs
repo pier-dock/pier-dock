@@ -1,7 +1,7 @@
 //! Janelas extras da dock: uma por monitor adicional selecionado pelo usuário.
 //! Cada janela extra carrega o mesmo frontend da dock principal, é posicionada no monitor
 //! escolhido e registra sua própria AppBar. O layout é herdado da janela principal. Já a
-//! visibilidade: no Linux segue a da principal, no Windows soma a ela o hover da própria janela (nos
+//! visibilidade: no Linux segue a da principal (no Hyprland cada uma decide a sua pelo hover e pelas janelas do monitor), no Windows soma a ela o hover da própria janela (nos
 //! dois, a tela cheia é a do monitor dela) e no macOS cada janela decide a sua pelo hover.
 //!
 //! `ENTRIES` nunca fica travado enquanto uma janela é mexida: fora da thread principal, consultar
