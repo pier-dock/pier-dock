@@ -142,6 +142,12 @@ fn wayland_first(list: &str) -> bool {
     list.split(',').next().is_some_and(|first| first.trim() == "wayland")
 }
 
+/// Sem a posição, o GTK no Wayland prende o menu a uma janela invisível: o Hyprland a põe lado a
+/// lado com as outras, e o KWin a mostra em tela cheia, com título, longe do ícone.
+fn anchors_menus(hyprland: bool, native_kwin: bool) -> bool {
+    hyprland || native_kwin
+}
+
 pub fn info() -> PlatformInfo {
     let extension = gnome_shell::available();
     let kwin = kwin::available();
@@ -169,8 +175,7 @@ pub fn info() -> PlatformInfo {
         liquid_glass: false,
         // No XWayland o cursor global só é atualizado sobre janelas X11; a extensão 4 lê pelo Shell e o KWin lê `workspace.cursorPos` e o Hyprland responde pelo IPC.
         follow_cursor: is_x11_session() || gnome_shell::pointer().is_some() || kwin || hyprland,
-        // Sem a posição o menu se prende a uma janela invisível, que o Hyprland põe lado a lado com as outras.
-        anchor_menus: hyprland,
+        anchor_menus: anchors_menus(hyprland, kwin && is_native_wayland()),
         reserve_any_monitor: gnome_shell::reserves_any_monitor() || is_native_wayland(),
         fullscreen_per_monitor: gnome_shell::fullscreen_per_monitor() || kwin || hyprland,
     }
@@ -178,7 +183,14 @@ pub fn info() -> PlatformInfo {
 
 #[cfg(test)]
 mod tests {
-    use super::{desktop_is, wayland_first};
+    use super::{anchors_menus, desktop_is, wayland_first};
+
+    #[test]
+    fn menus_ancorados_no_hyprland_e_no_kwin_nativo() {
+        assert!(anchors_menus(true, false));
+        assert!(anchors_menus(false, true));
+        assert!(!anchors_menus(false, false));
+    }
 
     #[test]
     fn reconhece_o_ambiente_na_lista() {
