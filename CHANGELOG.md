@@ -2,6 +2,33 @@
 
 What changed in each version of Pier. The app shows these notes once after it updates, so write them for users. Add a `## <version>` section before tagging a release, in this file and in `CHANGELOG.pt-BR.md`.
 
+## 0.32.0
+
+### Hyprland and Omarchy
+- **Native support:** Pier now works with Hyprland, and with Omarchy, which is built on it. It lists and controls windows, reserves screen space, hides in full screen, and registers `Ctrl+Alt+1` to `9` without touching shortcuts you already use.
+- **Menus and panels:** right-click menus open where you click, and panels stay open until you click outside them.
+- **More than one display:** with a dock on every display, each one hides and shows on its own.
+- **Omarchy:** the system start button opens Omarchy's menu, and the sound, network and Bluetooth settings open its panels.
+
+### New settings window
+- **Sidebar:** the tabs now live in a sidebar, and the window opens larger, or at the size of the usable screen area on smaller displays.
+- **Widgets:** each widget is a card with a live preview. Filter them by category or status, and open a widget to change its options.
+- **Appearance:** pick the icon pack from samples of the apps pinned to your dock. There is also a new accent color, **Frost**, a muted blue-gray.
+
+### Icon pack
+- **Your apps' own icons:** **Original** now takes the logo from each app's own icon and puts it on a dark tile, so apps the pack didn't cover match the others.
+- **Black and White:** these are the new names of **Mono Dark** and **Mono White**, and your choice is kept. Apps without a drawn logo now use their own icon in grays.
+
+### Solid material
+- **New look:** the dock and panels now use the same neutral gray as the settings window, slightly translucent and with blur where the system supports it. For a fully opaque dock, turn on **Reduce visual effects** in **Settings > Appearance**.
+
+### Fixes
+- **Magnification:** icons stay sharp when the dock magnifies them.
+- **Widgets in Settings (Linux and macOS):** clicking the check mark turns a widget off right away, and on every system the cards no longer change places as you turn them on and off.
+- **Web apps (Linux):** an installed web app gets its own icon instead of joining the pinned browser.
+- **Notifications (Linux):** they keep arriving when the notification server starts after Pier or restarts.
+- **Docks on Wayland:** "All displays" no longer puts two docks on the first display.
+
 ## 0.31.0
 
 ### App folders

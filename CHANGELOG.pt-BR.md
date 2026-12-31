@@ -2,6 +2,33 @@
 
 O que mudou em cada versão do Pier. O app mostra estas notas uma vez depois de se atualizar, então escreva para quem usa. Antes de criar a tag de uma release, adicione uma seção `## <versão>` aqui e no `CHANGELOG.md`.
 
+## 0.32.0
+
+### Hyprland e Omarchy
+- **Suporte nativo:** o Pier agora funciona no Hyprland e no Omarchy, que é feito sobre ele. Ele lista e controla janelas, reserva espaço na tela, se oculta em tela cheia e registra `Ctrl+Alt+1` a `9` sem mexer nos atalhos que você já usa.
+- **Menus e painéis:** os menus do botão direito abrem onde você clica, e os painéis ficam abertos até você clicar fora deles.
+- **Mais de um monitor:** com uma dock em cada monitor, cada uma aparece e se oculta por conta própria.
+- **Omarchy:** o botão de apps do sistema abre o menu do Omarchy, e as configurações de som, rede e Bluetooth abrem os painéis dele.
+
+### Nova janela de configurações
+- **Barra lateral:** as abas agora ficam em uma barra lateral, e a janela abre maior, ou do tamanho da área útil em telas menores.
+- **Widgets:** cada widget é um card com prévia ao vivo. Filtre por categoria ou situação, e abra um widget para mudar as opções dele.
+- **Aparência:** escolha o pacote de ícones a partir de amostras dos apps fixados na sua dock. Há também uma nova cor de destaque, **Gelo**, um azul acinzentado suave.
+
+### Pacote de ícones
+- **Os ícones dos seus apps:** o **Original** agora pega o logo do ícone de cada app e o coloca em um bloco escuro, então os apps que o pacote não cobria combinam com os outros.
+- **Black e White:** são os novos nomes de **Mono Dark** e **Mono White**, e a sua escolha é mantida. Apps sem logo desenhado agora usam o próprio ícone em tons de cinza.
+
+### Material sólido
+- **Novo visual:** a dock e os painéis agora usam o mesmo cinza neutro da janela de configurações, levemente translúcido e com desfoque onde o sistema permite. Para uma dock totalmente opaca, ligue **Reduzir efeitos visuais** em **Configurações > Aparência**.
+
+### Correções
+- **Ampliação:** os ícones continuam nítidos quando a dock os amplia.
+- **Widgets nas Configurações (Linux e macOS):** clicar no ✓ desliga o widget na hora e, em todos os sistemas, os cards não mudam mais de lugar quando você os liga e desliga.
+- **Apps web (Linux):** um app web instalado tem ícone próprio, em vez de entrar no navegador fixado.
+- **Notificações (Linux):** elas continuam chegando quando o servidor de notificações abre depois do Pier ou reinicia.
+- **Docks no Wayland:** "Todas as telas" não coloca mais duas docks no primeiro monitor.
+
 ## 0.31.0
 
 ### Pastas de apps
