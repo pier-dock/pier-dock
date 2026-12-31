@@ -157,6 +157,10 @@ function pierList() {
     return workspace.windows || [];
 }
 
+// O KWin ainda lista a janela enquanto avisa que ela saiu: sem isto o app fechado continuaria
+// "aberto", e o clique nele só tentaria focar uma janela que não existe.
+var pierGone = {};
+
 function pierReportState() {
     var active = workspace.activeWindow;
     var focused = !!active && !pierIsOwn(active) && !active.desktopWindow && !active.dock;
@@ -165,7 +169,7 @@ function pierReportState() {
     var windows = [];
     for (var i = order.length - 1; i >= 0; i--) {
         var w = order[i];
-        if (!w || pierIsOwn(w) || !w.normalWindow || w.skipTaskbar) continue;
+        if (!w || pierIsOwn(w) || !w.normalWindow || w.skipTaskbar || pierGone[String(w.internalId)]) continue;
         var g = w.frameGeometry || {x: 0, y: 0, width: 0, height: 0};
         windows.push({
             uuid: String(w.internalId || ""),
@@ -209,7 +213,10 @@ workspace.windowAdded.connect(function(w) {
     pierReportState();
 });
 if (workspace.windowRemoved) {
-    workspace.windowRemoved.connect(pierReportState);
+    workspace.windowRemoved.connect(function(w) {
+        if (w) pierGone[String(w.internalId)] = true;
+        pierReportState();
+    });
 }
 
 // O Pier só precisa saber em que monitor o cursor está: avisar a cada movimento inundaria o
@@ -553,6 +560,13 @@ mod tests {
         assert!(!script.contains("__PIER_"));
         assert!(!script.contains("frameGeometry ="));
         assert!(script.contains("cursorPosChanged.connect"));
+    }
+
+    #[test]
+    fn a_removed_window_leaves_the_list_at_once() {
+        let script = main_script();
+        assert!(script.contains("pierGone[String(w.internalId)] = true;"));
+        assert!(script.contains("|| pierGone[String(w.internalId)]) continue;"));
     }
 
     #[test]
