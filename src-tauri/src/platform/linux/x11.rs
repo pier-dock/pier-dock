@@ -33,6 +33,8 @@ x11rb::atom_manager! {
         _NET_WM_WINDOW_TYPE,
         _NET_WM_WINDOW_TYPE_NORMAL,
         _NET_WM_WINDOW_TYPE_DIALOG,
+        _NET_WM_WINDOW_TYPE_DESKTOP,
+        _NET_WM_WINDOW_TYPE_DOCK,
         _NET_WM_STRUT,
         _NET_WM_STRUT_PARTIAL,
         _NET_CLOSE_WINDOW,
@@ -46,8 +48,6 @@ x11rb::atom_manager! {
 pub struct X11 {
     conn: RustConnection,
     root: Window,
-    root_width: u16,
-    root_height: u16,
     atoms: Atoms,
 }
 
@@ -72,10 +72,9 @@ pub struct X11Window {
 
 fn connect() -> Option<X11> {
     let (conn, screen) = x11rb::connect(None).ok()?;
-    let screen = &conn.setup().roots[screen];
-    let (root, root_width, root_height) = (screen.root, screen.width_in_pixels, screen.height_in_pixels);
+    let root = conn.setup().roots[screen].root;
     let atoms = Atoms::new(&conn).ok()?.reply().ok()?;
-    Some(X11 { conn, root, root_width, root_height, atoms })
+    Some(X11 { conn, root, atoms })
 }
 
 /// Conexão compartilhada para consultas e comandos (o watcher de eventos abre a dele).
@@ -171,6 +170,12 @@ impl X11 {
         self.property32(self.root, self.atoms._NET_ACTIVE_WINDOW, AtomEnum::WINDOW).first().copied().filter(|&w| w != 0)
     }
 
+    /// A área de trabalho e os painéis também podem ser a janela ativa, mas não são um app.
+    pub fn is_shell_window(&self, window: Window) -> bool {
+        let types = self.property32(window, self.atoms._NET_WM_WINDOW_TYPE, AtomEnum::ATOM);
+        types.iter().any(|&t| t == self.atoms._NET_WM_WINDOW_TYPE_DESKTOP || t == self.atoms._NET_WM_WINDOW_TYPE_DOCK)
+    }
+
     pub fn is_minimized(&self, window: Window) -> bool {
         self.property32(window, self.atoms._NET_WM_STATE, AtomEnum::ATOM).contains(&self.atoms._NET_WM_STATE_HIDDEN)
     }
@@ -214,6 +219,12 @@ impl X11 {
         let _ = self.conn.flush();
     }
 
+    /// Tamanho atual da tela: o do setup da conexão não muda com a resolução nem com os monitores.
+    fn root_size(&self) -> Option<(i32, i32)> {
+        let geometry = self.conn.get_geometry(self.root).ok()?.reply().ok()?;
+        Some((geometry.width.into(), geometry.height.into()))
+    }
+
     /// Reserva a faixa `[left, top, right, bottom]` (coordenadas da tela, pixels) encostada na
     /// borda `edge`: janelas maximizadas não ocupam essa faixa e o gerenciador encolhe a área de
     /// trabalho naquele lado. Faixas parciais são anunciadas em `_NET_WM_STRUT_PARTIAL`; uma faixa
@@ -224,7 +235,7 @@ impl X11 {
             self.clear_strut(window);
             return;
         }
-        let partial = strut_values(edge, band, (self.root_width as i32, self.root_height as i32));
+        let Some(partial) = strut_for(edge, band, || self.root_size()) else { return };
         let _ = self.conn.change_property32(PropMode::REPLACE, window, self.atoms._NET_WM_STRUT_PARTIAL, AtomEnum::CARDINAL, &partial);
         let _ = self.conn.change_property32(PropMode::REPLACE, window, self.atoms._NET_WM_STRUT, AtomEnum::CARDINAL, &partial[..4]);
         let _ = self.conn.flush();
@@ -357,6 +368,10 @@ impl X11 {
     }
 }
 
+fn strut_for(edge: Edge, band: [i32; 4], screen: impl FnOnce() -> Option<(i32, i32)>) -> Option<[u32; 12]> {
+    screen().map(|size| strut_values(edge, band, size))
+}
+
 /// Os 12 valores de `_NET_WM_STRUT_PARTIAL` para uma faixa encostada em `edge`. Os quatro
 /// primeiros são a reserva de cada borda (o `_NET_WM_STRUT` clássico); os outros pares dizem até
 /// onde, ao longo da borda, a reserva vale.
@@ -465,6 +480,16 @@ mod tests {
         assert_eq!(strut_values(Edge::Top, [0, 0, 1920, 72], screen), [0, 0, 72, 0, 0, 0, 0, 0, 0, 1919, 0, 0]);
         assert_eq!(strut_values(Edge::Left, [0, 0, 72, 1080], screen), [72, 0, 0, 0, 0, 1079, 0, 0, 0, 0, 0, 0]);
         assert_eq!(strut_values(Edge::Right, [1848, 0, 1920, 1080], screen), [0, 72, 0, 0, 0, 0, 0, 1079, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn strut_is_measured_against_the_current_screen() {
+        let mut screen = (1920, 1080);
+        let band = [0, 928, 1920, 1000];
+        assert_eq!(strut_for(Edge::Bottom, band, || Some(screen)).unwrap()[3], 152);
+        screen = (1920, 1000);
+        assert_eq!(strut_for(Edge::Bottom, band, || Some(screen)).unwrap()[3], 72);
+        assert_eq!(strut_for(Edge::Bottom, band, || None), None);
     }
 
     #[test]

@@ -185,8 +185,8 @@ pub fn snapshot() -> WindowsSnapshot {
             .collect()
     } else if let Some(x) = x11_session() {
         match x.active_window() {
-            Some(active) => note_focus(active as i64, x.pid(active), true),
-            None => APP_FOCUSED.store(false, Ordering::SeqCst),
+            Some(active) if !x.is_shell_window(active) => note_focus(active as i64, x.pid(active), true),
+            _ => APP_FOCUSED.store(false, Ordering::SeqCst),
         }
         note_fullscreen(Fullscreen::Stack(x.stacking()));
         x.windows()
