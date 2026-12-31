@@ -20,7 +20,7 @@ use accel::Accel;
 use registry::{Backend, Binding, Registry, Status};
 
 enum Message {
-    /// `reset`: o backend perdeu o que tinha (extensão recarregada, `hyprctl reload`).
+    /// `reset`: registra tudo de novo (extensão recarregada, `hyprctl reload`, `taskbar::restore`).
     Sync { reset: bool },
     Suspend(bool, Option<Sender<()>>),
 }
@@ -72,7 +72,7 @@ pub fn sync() {
     send(Message::Sync { reset: false });
 }
 
-/// O backend (re)apareceu sem os atalhos.
+/// O que está registrado pode ter se perdido: registra tudo de novo.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn reapply() {
     send(Message::Sync { reset: true });
@@ -92,18 +92,22 @@ fn sync_now(app: &AppHandle, registry: &mut Registry, target: &mut Target, reset
         plan::bindings(&config.pinned_apps, &config.app_shortcuts)
     };
     let now = Target::current();
-    if now != *target {
+    let changed = now != *target;
+    if changed {
         registry.apply(&[], &mut Current(app, *target));
         registry.forget();
         *target = now;
-    } else if reset {
-        registry.forget();
     }
     if !suspended {
         *BOUND.lock().unwrap() = wanted.clone();
     }
     if now != Target::None {
-        registry.apply(&wanted, &mut Current(app, now));
+        let backend = &mut Current(app, now);
+        if reset && !changed {
+            registry.rebind(&wanted, backend);
+        } else {
+            registry.apply(&wanted, backend);
+        }
     }
     // Suspensos, o que se mostra continua sendo o resultado da última vez.
     if !suspended {

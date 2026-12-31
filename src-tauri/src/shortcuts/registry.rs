@@ -51,6 +51,14 @@ impl Registry {
         self.applied.iter().map(|(action, (_, status))| (action.clone(), *status)).collect()
     }
 
+    /// Solta tudo e registra de novo: o que está no sistema pode não ser mais o que foi anotado
+    /// (o `taskbar::restore` solta por fora, o Hyprland recarrega, a extensão reaparece).
+    pub fn rebind(&mut self, wanted: &[Binding], backend: &mut dyn Backend) {
+        self.apply(&[], backend);
+        self.forget();
+        self.apply(wanted, backend);
+    }
+
     pub fn apply(&mut self, wanted: &[Binding], backend: &mut dyn Backend) {
         let keeps = |action: &str, accel: Accel| wanted.iter().any(|b| b.action == action && b.accel == accel);
         let removed: Vec<Binding> = self
@@ -133,14 +141,39 @@ mod tests {
         assert!(registry.statuses().is_empty());
     }
 
+    /// Um sistema que, como o X11, recusa registrar de novo o que ainda está registrado.
+    #[derive(Default)]
+    struct System(Vec<Accel>);
+
+    impl Backend for System {
+        fn apply(&mut self, removed: &[Binding], added: &[Binding], _all: &[Binding]) -> Vec<Status> {
+            self.0.retain(|a| !removed.iter().any(|b| b.accel == *a));
+            added
+                .iter()
+                .map(|b| {
+                    if self.0.contains(&b.accel) {
+                        return Status::Refused;
+                    }
+                    self.0.push(b.accel);
+                    Status::Active
+                })
+                .collect()
+        }
+    }
+
     #[test]
-    fn a_forgotten_backend_gets_everything_again() {
-        let (mut registry, mut backend) = (Registry::default(), Fake::default());
+    fn rebinding_brings_back_what_was_released_behind_its_back() {
+        let (mut registry, mut system) = (Registry::default(), System::default());
         let wanted = [binding("app:a", "F13")];
-        registry.apply(&wanted, &mut backend);
-        registry.forget();
-        backend.calls.clear();
-        registry.apply(&wanted, &mut backend);
-        assert_eq!(backend.calls, ["+app:a"]);
+        registry.apply(&wanted, &mut system);
+        // Solto por fora: sem o `rebind` o registro acha que continua valendo.
+        system.0.clear();
+        registry.apply(&wanted, &mut system);
+        assert!(system.0.is_empty());
+        registry.rebind(&wanted, &mut system);
+        assert_eq!(system.0, [wanted[0].accel]);
+        // Nada foi solto: registrar de novo sem soltar antes seria recusado.
+        registry.rebind(&wanted, &mut system);
+        assert_eq!(registry.statuses()["app:a"], Status::Active);
     }
 }

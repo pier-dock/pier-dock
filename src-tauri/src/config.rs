@@ -801,7 +801,11 @@ pub fn apply(app: &AppHandle, state: &ConfigState, config: Config) -> Result<(),
         } else {
             crate::taskbar::restore();
             #[cfg(target_os = "linux")]
-            crate::platform::linux::kwin::resume();
+            {
+                // O `restore` solta o que só vale com o Pier aberto, e ele continua aberto.
+                crate::platform::linux::kwin::resume();
+                crate::shortcuts::reapply();
+            }
         }
     }
     app.emit("config-changed", &config).err_str()
