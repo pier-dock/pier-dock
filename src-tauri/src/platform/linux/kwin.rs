@@ -10,8 +10,8 @@
 //! KWin respeita as âncoras e margens do layer-shell.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, LazyLock, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -47,6 +47,12 @@ pub struct KwinSnapshot {
 /// Scripts de uso único à espera da confirmação do KWin, pelo nome.
 static PENDING: LazyLock<Mutex<HashMap<String, mpsc::Sender<()>>>> = LazyLock::new(Default::default);
 const SCRIPT_TIMEOUT: Duration = Duration::from_secs(2);
+/// Quanto a saída espera o KWin descarregar os scripts.
+const EXIT_TIMEOUT: Duration = Duration::from_millis(500);
+/// Uma carga por vez, e nenhuma no meio da descarga de saída.
+static LOADING: Mutex<()> = Mutex::new(());
+/// Esta execução carregou a ponte (e não é só um `--restore-taskbar`).
+static STARTED: AtomicBool = AtomicBool::new(false);
 const SCRIPT_PREFIX: &str = "pier-kwin-";
 
 #[derive(Deserialize)]
@@ -326,6 +332,7 @@ fn load_script(conn: &zbus::blocking::Connection, name: &str, source: &str) -> O
     let dir = script_dir();
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join(format!("{name}.js"));
+    let _loading = LOADING.lock().unwrap_or_else(|e| e.into_inner());
     std::fs::write(&path, source).ok()?;
     let proxy = scripting_proxy(conn)?;
     let id: i32 = proxy.call("loadScript", &(path.to_string_lossy().into_owned(), name)).ok()?;
@@ -345,13 +352,63 @@ fn unload_stale(conn: &zbus::blocking::Connection) {
     for file in ["kwin-focus.js", "kwin-action.js", "kwin-cursor.js"] {
         let _ = std::fs::remove_file(crate::util::data_dir().join(file));
     }
-    let Ok(entries) = std::fs::read_dir(script_dir()) else { return };
-    for path in entries.flatten().map(|e| e.path()) {
-        let Some(name) = path.file_stem().and_then(|n| n.to_str()) else { continue };
-        if is_stale(name, std::process::id()) {
-            unload_script(conn, name);
-            let _ = std::fs::remove_file(&path);
+    let mut files = script_files(&script_dir());
+    files.retain(|(name, _)| is_stale(name, std::process::id()));
+    remove_scripts(files, |name| unload_script(conn, name));
+}
+
+fn script_files(dir: &Path) -> Vec<(String, PathBuf)> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            let name = path.file_name()?.to_str()?.strip_suffix(".js")?.to_string();
+            name.starts_with(SCRIPT_PREFIX).then_some((name, path))
+        })
+        .collect()
+}
+
+fn remove_scripts(files: Vec<(String, PathBuf)>, mut unload: impl FnMut(&str)) {
+    for (name, path) in files {
+        unload(&name);
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// Roda `work` sem esperar mais que `timeout` por ele.
+fn within(timeout: Duration, work: impl FnOnce() + Send + 'static) -> bool {
+    let (done, finished) = mpsc::channel();
+    std::thread::spawn(move || {
+        work();
+        let _ = done.send(());
+    });
+    finished.recv_timeout(timeout).is_ok()
+}
+
+/// Na saída, tira do KWin o script principal e as ações pendentes, de qualquer execução: no
+/// `--restore-taskbar` eles são de outro processo. Sem isso os `Ctrl+Alt+N` seguiriam presos.
+pub fn unload_scripts() {
+    if !super::is_kde() || script_files(&script_dir()).is_empty() {
+        return;
+    }
+    within(EXIT_TIMEOUT, || {
+        let _loading = LOADING.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(conn) = dbus::session() {
+            remove_scripts(script_files(&script_dir()), |name| unload_script(conn, name));
         }
+    });
+}
+
+/// Recarrega o script principal quando a barra nativa volta sem o Pier fechar.
+pub fn resume() {
+    if STARTED.load(Ordering::SeqCst) {
+        // Fora da thread principal: são chamadas D-Bus bloqueantes e escrita em disco.
+        std::thread::spawn(|| {
+            if let Some(conn) = dbus::session() {
+                load_script(conn, &script_name("main"), &main_script());
+            }
+        });
     }
 }
 
@@ -373,6 +430,7 @@ pub fn start(on_change: impl Fn() + Send + Sync + 'static, on_shortcut: impl Fn(
             let Some(conn) = dbus::session() else { return };
             unload_stale(conn);
             load_script(conn, &script_name("main"), &main_script());
+            STARTED.store(true, Ordering::SeqCst);
         });
     });
 }
@@ -528,5 +586,28 @@ mod tests {
     fn parses_the_cursor_point() {
         assert_eq!(parse_point("-1920,35"), Some((-1920, 35)));
         assert_eq!(parse_point("1.5,2"), None);
+    }
+
+    #[test]
+    fn exit_unloads_and_removes_every_pier_script() {
+        let dir = std::env::temp_dir().join(format!("pier-kwin-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for file in ["pier-kwin-1-1-main.js", "pier-kwin-2-3-action.js", "other.js"] {
+            std::fs::write(dir.join(file), "").unwrap();
+        }
+        let mut unloaded = Vec::new();
+        remove_scripts(script_files(&dir), |name| unloaded.push(name.to_string()));
+        unloaded.sort();
+        assert_eq!(unloaded, ["pier-kwin-1-1-main", "pier-kwin-2-3-action"]);
+        assert!(script_files(&dir).is_empty() && dir.join("other.js").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_silent_kwin_does_not_hold_the_exit() {
+        let (release, blocked) = mpsc::channel::<()>();
+        assert!(!within(Duration::from_millis(20), move || _ = blocked.recv()));
+        drop(release);
+        assert!(within(Duration::from_secs(5), || {}));
     }
 }

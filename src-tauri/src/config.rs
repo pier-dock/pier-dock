@@ -772,6 +772,8 @@ pub fn apply(app: &AppHandle, state: &ConfigState, config: Config) -> Result<(),
             crate::taskbar::hide();
         } else {
             crate::taskbar::restore();
+            #[cfg(target_os = "linux")]
+            crate::platform::linux::kwin::resume();
         }
     }
     app.emit("config-changed", &config).err_str()

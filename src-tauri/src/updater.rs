@@ -113,6 +113,8 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
         if app.state::<crate::config::ConfigState>().0.lock().unwrap().hide_taskbar {
             crate::taskbar::hide();
         }
+        #[cfg(target_os = "linux")]
+        crate::platform::linux::kwin::resume();
         return Err(e.to_string());
     }
     #[cfg(target_os = "linux")]

@@ -10,6 +10,7 @@ pub fn hide() {
 pub fn restore() {
     gnome_shell::set_hide_native(false);
     hyprland::release_shortcuts();
+    crate::platform::linux::kwin::unload_scripts();
 }
 
 pub fn install_signal_guard() {
