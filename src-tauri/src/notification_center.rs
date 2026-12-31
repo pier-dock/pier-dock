@@ -343,7 +343,10 @@ fn notification_owner() -> Option<u32> {
 #[cfg(target_os = "linux")]
 fn detect_source() -> Source {
     let Some(pid) = notification_owner() else {
-        return Source::Dunst;
+        // Ninguém ainda: o dunst sobe sob demanda. Sem ele instalado, é o servidor do desktop que não
+        // subiu (o shell do Omarchy abre junto com o Pier), e o monitor espera por ele.
+        let dunst = std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("dunst").is_file()));
+        return if dunst { Source::Dunst } else { Source::Dbus };
     };
     match fs::read_to_string(format!("/proc/{pid}/comm")) {
         Ok(comm) if comm.to_ascii_lowercase().contains("dunst") => Source::Dunst,
@@ -401,7 +404,8 @@ fn monitor_loop() -> Result<(), String> {
     use zbus::MatchRule;
 
     let conn = Connection::session().map_err(|e| e.to_string())?;
-    let owner = name_owner(&conn).map_err(|e| e.to_string())?;
+    // Pelo nome do serviço, e não pela conexão de quem o tem agora: o servidor pode ainda não ter
+    // subido, ou reiniciar.
     let call = MatchRule::builder()
         .msg_type(Type::MethodCall)
         .interface(NOTIFICATIONS)
@@ -411,12 +415,12 @@ fn monitor_loop() -> Result<(), String> {
         .build();
     let returns = MatchRule::builder()
         .msg_type(Type::MethodReturn)
-        .sender(owner.as_str())
+        .sender(NOTIFICATIONS)
         .map_err(|e| e.to_string())?
         .build();
     let closed = MatchRule::builder()
         .msg_type(Type::Signal)
-        .sender(owner.as_str())
+        .sender(NOTIFICATIONS)
         .map_err(|e| e.to_string())?
         .interface(NOTIFICATIONS)
         .map_err(|e| e.to_string())?
