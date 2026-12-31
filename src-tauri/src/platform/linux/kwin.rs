@@ -3,8 +3,7 @@
 //! Quando a extensão do GNOME e o EWMH do X11 não estão disponíveis, este módulo carrega um
 //! script no KWin que:
 //! 1. Envia o estado das janelas, o foco e a tela cheia para `dev.pier.App` via D-Bus;
-//! 2. Avisa quando o cursor muda de monitor;
-//! 3. Registra os atalhos globais `Ctrl+Alt+1..9`.
+//! 2. Avisa quando o cursor muda de monitor.
 //!
 //! Ativar, minimizar e fechar são scripts de uso único. A posição da dock não passa por aqui: o
 //! KWin respeita as âncoras e margens do layer-shell.
@@ -89,10 +88,8 @@ static STATE: LazyLock<Mutex<BridgeState>> = LazyLock::new(|| {
 });
 
 type ChangeCallback = Box<dyn Fn() + Send + Sync>;
-type ShortcutCallback = Box<dyn Fn(usize) + Send + Sync>;
 
 static ON_CHANGE: OnceLock<ChangeCallback> = OnceLock::new();
-static ON_SHORTCUT: OnceLock<ShortcutCallback> = OnceLock::new();
 
 struct KwinReceiver;
 
@@ -140,17 +137,10 @@ impl KwinReceiver {
             let _ = done.send(());
         }
     }
-
-    fn shortcut_app(&self, index: u32) {
-        if let Some(cb) = ON_SHORTCUT.get() {
-            cb(index as usize);
-        }
-    }
 }
 
 const KWIN_SCRIPT: &str = r#"
 var PIER_PID = __PIER_PID__;
-var PIER_SHORTCUTS = true;
 
 function pierDesktopFile(w) {
     return String(w.desktopFileName || w.desktopFile || "");
@@ -220,22 +210,6 @@ workspace.windowAdded.connect(function(w) {
 });
 if (workspace.windowRemoved) {
     workspace.windowRemoved.connect(pierReportState);
-}
-
-if (PIER_SHORTCUTS && typeof registerShortcut === "function") {
-    for (var idx = 0; idx < 9; idx++) {
-        (function(i) {
-            var num = i + 1;
-            registerShortcut(
-                "PierApp" + num,
-                "Pier: Open or focus app " + num,
-                "Ctrl+Alt+" + num,
-                function() {
-                    callDBus("dev.pier.App", "/dev/pier/App", "dev.pier.App", "ShortcutApp", i);
-                }
-            );
-        })(idx);
-    }
 }
 
 // O Pier só precisa saber em que monitor o cursor está: avisar a cada movimento inundaria o
@@ -387,7 +361,7 @@ fn within(timeout: Duration, work: impl FnOnce() + Send + 'static) -> bool {
 }
 
 /// Na saída, tira do KWin o script principal e as ações pendentes, de qualquer execução: no
-/// `--restore-taskbar` eles são de outro processo. Sem isso os `Ctrl+Alt+N` seguiriam presos.
+/// `--restore-taskbar` eles são de outro processo.
 pub fn unload_scripts() {
     if !super::is_kde() || script_files(&script_dir()).is_empty() {
         return;
@@ -416,9 +390,8 @@ fn main_script() -> String {
     KWIN_SCRIPT.replace("__PIER_PID__", &std::process::id().to_string())
 }
 
-pub fn start(on_change: impl Fn() + Send + Sync + 'static, on_shortcut: impl Fn(usize) + Send + Sync + 'static) {
+pub fn start(on_change: impl Fn() + Send + Sync + 'static) {
     let _ = ON_CHANGE.set(Box::new(on_change));
-    let _ = ON_SHORTCUT.set(Box::new(on_shortcut));
     static ONCE: OnceLock<()> = OnceLock::new();
     ONCE.get_or_init(|| {
         // Fora da thread principal: são chamadas D-Bus bloqueantes e escrita em disco.

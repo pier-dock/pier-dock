@@ -59,8 +59,7 @@ pub fn start(_app: AppHandle) {
     if is_x11_session() {
         x11::watch(mark_dirty);
     } else if kwin::available() {
-        // O script do KWin ainda registra os `Ctrl+Alt+N` por conta própria.
-        kwin::start(mark_dirty, |index| shortcuts::press(Accel::position(index + 1)));
+        kwin::start(mark_dirty);
     } else if hyprland::available() {
         hyprland::start(
             mark_dirty,
