@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::Ordering;
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
@@ -26,6 +26,8 @@ use crate::platform::linux::{gnome_shell, hyprland, layer_shell, x11};
 /// qualquer uma delas revela todas. No Hyprland, que diz as janelas de cada monitor, cada dock
 /// decide por si.
 static HOVER: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+/// Avisa a thread de visibilidade que o mouse entrou numa dock.
+static HOVER_ENTERED: Condvar = Condvar::new();
 static CENTERS: Mutex<BTreeMap<String, (i32, i32)>> = Mutex::new(BTreeMap::new());
 
 /// Wayland nativo: âncoras, margens e zona exclusiva do layer-shell no lugar da posição e do
@@ -271,9 +273,10 @@ fn start_visibility_thread(window: WebviewWindow) {
         let mut last = (Vec::new(), BTreeSet::new());
         let mut tick_ms = 100u64;
         loop {
-            std::thread::sleep(Duration::from_millis(tick_ms));
+            // O mouse que chega numa dock escondida não espera o próximo ciclo: até a região de
+            // input crescer, um clique passaria direto para o que está atrás dela.
+            let hovered = HOVER_ENTERED.wait_timeout(HOVER.lock().unwrap(), Duration::from_millis(tick_ms)).unwrap().0.clone();
             let now = Instant::now();
-            let hovered = HOVER.lock().unwrap().clone();
             for label in &hovered {
                 hover_until.insert(label.clone(), now + Duration::from_millis(HOVER_GRACE_MS));
             }
@@ -346,7 +349,9 @@ fn start_visibility_thread(window: WebviewWindow) {
 pub fn set_hover(label: &str, hovering: bool) {
     let mut hovered = HOVER.lock().unwrap();
     if hovering {
-        hovered.insert(label.to_string());
+        if hovered.insert(label.to_string()) {
+            HOVER_ENTERED.notify_all();
+        }
     } else {
         hovered.remove(label);
     }

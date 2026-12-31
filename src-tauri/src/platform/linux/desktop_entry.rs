@@ -19,6 +19,8 @@ pub struct DesktopEntry {
     /// Apps que não devem aparecer em menus (`NoDisplay`, `Hidden`, `OnlyShowIn`/`NotShowIn`,
     /// tipo diferente de `Application`).
     pub hidden: bool,
+    /// O app abre por D-Bus (`org.freedesktop.Application`), sem passar pelo `Exec`.
+    pub dbus_activatable: bool,
 }
 
 impl DesktopEntry {
@@ -149,6 +151,7 @@ pub fn parse(id: &str, path: &Path, text: &str, locales: &[String], desktops: &[
                 }
             }
             "NoDisplay" | "Hidden" if value.eq_ignore_ascii_case("true") => entry.hidden = true,
+            "DBusActivatable" => entry.dbus_activatable = value.eq_ignore_ascii_case("true"),
             "OnlyShowIn" => only_show_in = Some(list(&value)),
             "NotShowIn" => not_show_in = list(&value),
             _ => {
