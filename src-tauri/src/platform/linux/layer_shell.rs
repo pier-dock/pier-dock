@@ -157,6 +157,16 @@ fn stretches(kde: bool, edge: c_int) -> bool {
     kde && matches!(edge, EDGE_LEFT | EDGE_RIGHT)
 }
 
+/// Âncoras e margens de um painel. `x` e `y` contam do canto do monitor. No KDE o painel se apoia
+/// na borda da dock: o painel do Plasma empurra a dock para dentro, e só o KWin sabe quanto.
+fn panel_anchors(beside: Option<(u8, i32)>, x: i32, y: i32) -> [(c_int, i32); 2] {
+    match beside.map(|(edge, gap)| (layer_edge(edge), gap)) {
+        None => [(EDGE_LEFT, x), (EDGE_TOP, y)],
+        Some((edge @ (EDGE_LEFT | EDGE_RIGHT), gap)) => [(edge, gap), (EDGE_TOP, y)],
+        Some((edge, gap)) => [(EDGE_LEFT, x), (edge, gap)],
+    }
+}
+
 /// Atualiza âncoras, margens, zona exclusiva e tamanho de uma dock.
 pub(crate) fn apply_dock(label: &str, window: &gtk::ApplicationWindow, edge: u8, p: &Placement, zone_px: i32, scale: i32) {
     let Some(api) = api() else { return };
@@ -209,7 +219,11 @@ pub(crate) fn apply_dock(label: &str, window: &gtk::ApplicationWindow, edge: u8,
 
 /// Configura e posiciona um painel (popover de widget) como layer surface flutuante nas
 /// coordenadas físicas `(x, y)` relativas ao monitor dado. Deve rodar antes de `show()`.
-pub fn init_panel(window: &gtk::ApplicationWindow, x: i32, y: i32, width: i32, height: i32, monitor: &Band, scale: f64) {
+///
+/// Com `beside` (borda da dock e a folga até ela, em pixels físicos), o compositor é quem afasta o
+/// painel da borda: ver `panel_anchors`.
+#[allow(clippy::too_many_arguments)]
+pub fn init_panel(window: &gtk::ApplicationWindow, x: i32, y: i32, width: i32, height: i32, monitor: &Band, scale: f64, beside: Option<(u8, i32)>) {
     let Some(api) = api() else { return };
     window.set_decorated(false);
     let win = layer_win(window);
@@ -219,15 +233,16 @@ pub fn init_panel(window: &gtk::ApplicationWindow, x: i32, y: i32, width: i32, h
         (api.set_layer)(win, LAYER_OVERLAY);
         (api.set_namespace)(win, c"pier-panel".as_ptr());
         (api.set_keyboard_mode)(win, KEYBOARD_ON_DEMAND);
-        // -1 faz o compositor ignorar a zona exclusiva da dock e contar as margens da borda real do monitor.
-        (api.set_exclusive_zone)(win, -1);
+        // -1 faz o compositor ignorar a zona exclusiva da dock e contar as margens da borda real do
+        // monitor; 0, contar do que sobra das zonas exclusivas.
+        (api.set_exclusive_zone)(win, if beside.is_some() { 0 } else { -1 });
         if let Some(gdk_mon) = gdk_monitor_at(monitor) {
             (api.set_monitor)(win, gdk_mon.as_ptr());
         }
-        (api.set_anchor)(win, EDGE_LEFT, 1);
-        (api.set_anchor)(win, EDGE_TOP, 1);
-        (api.set_margin)(win, EDGE_LEFT, logical(f64::from(x - monitor.left)));
-        (api.set_margin)(win, EDGE_TOP, logical(f64::from(y - monitor.top)));
+        for (edge, margin) in panel_anchors(beside, x - monitor.left, y - monitor.top) {
+            (api.set_anchor)(win, edge, 1);
+            (api.set_margin)(win, edge, logical(f64::from(margin)));
+        }
     }
     window.set_default_size(width, height);
     window.set_size_request(width, height);
@@ -259,5 +274,13 @@ mod tests {
         assert!(stretches(true, EDGE_LEFT) && stretches(true, EDGE_RIGHT));
         assert!(!stretches(true, EDGE_TOP) && !stretches(true, EDGE_BOTTOM));
         assert!(!stretches(false, EDGE_LEFT));
+    }
+
+    #[test]
+    fn a_kde_panel_rests_on_the_edge_of_the_dock() {
+        use crate::dock_window::{BOTTOM, LEFT};
+        assert_eq!(panel_anchors(None, 10, 20), [(EDGE_LEFT, 10), (EDGE_TOP, 20)]);
+        assert_eq!(panel_anchors(Some((BOTTOM, 0)), 10, 20), [(EDGE_LEFT, 10), (EDGE_BOTTOM, 0)]);
+        assert_eq!(panel_anchors(Some((LEFT, 80)), 10, 20), [(EDGE_LEFT, 80), (EDGE_TOP, 20)]);
     }
 }

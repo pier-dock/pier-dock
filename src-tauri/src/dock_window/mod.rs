@@ -516,6 +516,12 @@ pub fn set_auto_hide(app: &AppHandle, mode: &str) {
     }
 }
 
+/// Sem ocultar, a dock reserva a faixa dela e as janelas não a cobrem.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn reserves_space() -> bool {
+    AUTO_HIDE.load(Ordering::SeqCst) == AUTO_HIDE_NEVER
+}
+
 pub fn init_auto_hide(mode: &str) {
     AUTO_HIDE.store(parse_auto_hide(mode), Ordering::SeqCst);
 }
