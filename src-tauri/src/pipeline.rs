@@ -178,8 +178,8 @@ mod tests {
 
     #[test]
     fn reads_owner_and_name_from_every_remote_style() {
-        for remote in ["https://github.com/pier-dock/pier-dock.git\n", "git@github.com:pier-dock/pier-dock.git", "ssh://git@github.com/pier-dock/pier-dock", "https://user@github.com/pier-dock/pier-dock/"] {
-            assert_eq!(github_slug(remote).as_deref(), Some("pier-dock/pier-dock"), "{remote}");
+        for remote in ["https://github.com/morfhq/pier-dock.git\n", "git@github.com:morfhq/pier-dock.git", "ssh://git@github.com/morfhq/pier-dock", "https://user@github.com/morfhq/pier-dock/"] {
+            assert_eq!(github_slug(remote).as_deref(), Some("morfhq/pier-dock"), "{remote}");
         }
     }
 
@@ -215,7 +215,7 @@ mod tests {
     #[ignore = "smoke test: calls the real GitHub API with the local token"]
     fn fetches_real_runs() {
         let (token, _) = crate::github::token().expect("no token");
-        let runs = tauri::async_runtime::block_on(fetch(&token, "pier-dock/pier-dock", Some("feature/local-ports-widget"))).unwrap();
+        let runs = tauri::async_runtime::block_on(fetch(&token, "morfhq/pier-dock", Some("feature/local-ports-widget"))).unwrap();
         for run in &runs {
             println!("{} {} {} {}", run.state, run.workflow, run.branch, run.url);
         }

@@ -2,7 +2,7 @@
 
 # Pier
 
-[![Release](https://img.shields.io/github/v/release/pier-dock/pier-dock?label=release)](https://github.com/pier-dock/pier-dock/releases/latest) [![CI](https://github.com/pier-dock/pier-dock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pier-dock/pier-dock/actions/workflows/ci.yml) [![License: GPL-3.0-or-later](https://img.shields.io/github/license/pier-dock/pier-dock)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/morfhq/pier-dock?label=release)](https://github.com/morfhq/pier-dock/releases/latest) [![CI](https://github.com/morfhq/pier-dock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/morfhq/pier-dock/actions/workflows/ci.yml) [![License: GPL-3.0-or-later](https://img.shields.io/github/license/morfhq/pier-dock)](LICENSE)
 
 _Your dock, your way._
 
@@ -10,7 +10,7 @@ Pier (also known as Pier Dock) is a free, open-source dock for Windows, macOS, a
 
 **English** · [Português](README.pt-BR.md)
 
-[Website](https://www.pierdock.dev/) · [Download Pier](https://github.com/pier-dock/pier-dock/releases/latest) · [Explore the widgets](https://www.pierdock.dev/#widgets)
+[Website](https://www.pierdock.dev/) · [Download Pier](https://github.com/morfhq/pier-dock/releases/latest) · [Explore the widgets](https://www.pierdock.dev/#widgets)
 
 [![Interactive website demo of Pier with pinned apps, media controls, GitHub activity, and system widgets](docs/images/dock-preview.png)](https://www.pierdock.dev/)
 
@@ -25,7 +25,7 @@ Pier (also known as Pier Dock) is a free, open-source dock for Windows, macOS, a
 
 ## Installation
 
-Download Pier for **Windows**, **macOS**, or **Linux** from the [latest release](https://github.com/pier-dock/pier-dock/releases/latest). See the [installation guide](docs/guide.md#installation) for supported versions, first-launch setup, and updates.
+Download Pier for **Windows**, **macOS**, or **Linux** from the [latest release](https://github.com/morfhq/pier-dock/releases/latest). See the [installation guide](docs/guide.md#installation) for supported versions, first-launch setup, and updates.
 
 The launcher shows a labeled setup action when attention is needed; the sound panel explains its dock shortcuts.
 
@@ -45,11 +45,11 @@ Want to help build Pier? The [contributing guide](CONTRIBUTING.md) covers local 
 
 ## Support
 
-Found a bug or have an idea? [Open an issue](https://github.com/pier-dock/pier-dock/issues/new/choose).
+Found a bug or have an idea? [Open an issue](https://github.com/morfhq/pier-dock/issues/new/choose).
 
 ## Release notes
 
-See the [GitHub releases](https://github.com/pier-dock/pier-dock/releases) for downloads and release notes.
+See the [GitHub releases](https://github.com/morfhq/pier-dock/releases) for downloads and release notes.
 
 ## License
 

@@ -15,7 +15,7 @@
 
 ## Instalação
 
-Baixe o instalador da sua plataforma na [versão mais recente](https://github.com/pier-dock/pier-dock/releases/latest).
+Baixe o instalador da sua plataforma na [versão mais recente](https://github.com/morfhq/pier-dock/releases/latest).
 
 | Plataforma | Arquivo | Observações |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Baixe o instalador da sua plataforma na [versão mais recente](https://github.co
 Execute este comando com seu usuário normal:
 
 ```sh
-curl -fsSL https://github.com/pier-dock/pier-dock/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/morfhq/pier-dock/releases/latest/download/install.sh | sh
 ```
 
 Ou baixe `install.sh` da última release e execute o arquivo localmente:
@@ -144,7 +144,7 @@ No GNOME, o Dash volta sozinho.
 
 ## Contribuindo
 
-Encontrou um bug ou tem uma ideia? [Abra uma issue](https://github.com/pier-dock/pier-dock/issues/new/choose). Para compilar o Pier a partir do código, rodar os testes ou enviar um pull request, veja o [CONTRIBUTING.pt-BR.md](../CONTRIBUTING.pt-BR.md).
+Encontrou um bug ou tem uma ideia? [Abra uma issue](https://github.com/morfhq/pier-dock/issues/new/choose). Para compilar o Pier a partir do código, rodar os testes ou enviar um pull request, veja o [CONTRIBUTING.pt-BR.md](../CONTRIBUTING.pt-BR.md).
 
 ## Licença
 
