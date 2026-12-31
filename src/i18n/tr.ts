@@ -1013,6 +1013,7 @@ export const tr: Dict = {
     reopenButton: "Aç",
     progress: (step, total) => `Adım ${step} / ${total}`,
     lookAtDock: "Dock'a bakın.",
+    arrows: "Sağ ok ilerler, sol ok geri döner.",
     shortcuts: (keys) => `${keys} o konumdaki uygulamayı açar.`,
     stops: {
       dockApp: { title: "Uygulamalarınız", text: "Açmak için tıklayın, diğerleri için sağ tıklayın." },

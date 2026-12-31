@@ -1021,6 +1021,7 @@ export const pt = {
     reopenButton: "Abrir",
     progress: (step: number, total: number) => `Passo ${step} de ${total}`,
     lookAtDock: "Olhe para a dock.",
+    arrows: "Seta para a direita avança, para a esquerda volta.",
     shortcuts: (keys: string) => `${keys} abre o app daquela posição.`,
     stops: {
       dockApp: { title: "Seus apps", text: "Clique para abrir; botão direito para mais." },

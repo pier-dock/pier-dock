@@ -126,6 +126,20 @@ export function SettingsTour({ platform, refresh, setTab, done }: { platform: Pl
   const rect = useTargetRect(target, !!stop.all, stop.id, missing);
   useTourGuard(target, end);
 
+  // Nos passos da dock os botões ficam nela, que não recebe o teclado: as setas fazem o papel deles.
+  const inDock = dock && noFit !== stop.id;
+  useEffect(() => {
+    if (!inDock) return;
+    const arrows = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      move(e.key === "ArrowRight" ? 1 : -1);
+    };
+    window.addEventListener("keydown", arrows, true);
+    return () => window.removeEventListener("keydown", arrows, true);
+  }, [inDock, move]);
+
   if (stop.id === "intro") {
     return (
       <>
@@ -133,7 +147,7 @@ export function SettingsTour({ platform, refresh, setTab, done }: { platform: Pl
         <Bubble target={null} stopKey={stop.id} labelledBy="tour-title" className="tour-intro">
           <Logo size={72} />
           <h2 id="tour-title">{t.title}</h2>
-          <p>{t.intro}</p>
+          <p id="tour-text">{t.intro}</p>
           <div className="tour-footer">
             <button className="btn-text" onClick={end}>
               {t.skip}
@@ -153,12 +167,18 @@ export function SettingsTour({ platform, refresh, setTab, done }: { platform: Pl
     shortcut: `${keys.appShortcut} 1…9`,
     missingExtension: needsExtension(platform),
   });
-  const inDock = dock && noFit !== stop.id;
   return (
     <>
       <Spotlight rect={rect} pointer={rect ? stop.pointer : undefined} stopKey={stop.id} />
       <Bubble target={rect} stopKey={`${stop.id}${inDock ? "-dock" : ""}`} labelledBy="tour-title" quiet={inDock} className={inDock ? "tour-elsewhere" : ""}>
-        {inDock ? <p id="tour-title">{t.lookAtDock}</p> : <TourCard title={title} text={text} step={dots.step} steps={dots.steps} last={stop.id === "finish"} onAction={act} />}
+        {inDock ? (
+          <>
+            <p id="tour-title">{t.lookAtDock}</p>
+            <span className="visually-hidden">{`${title}. ${text.join(" ")} ${t.arrows}`}</span>
+          </>
+        ) : (
+          <TourCard title={title} text={text} step={dots.step} steps={dots.steps} last={stop.id === "finish"} onAction={act} />
+        )}
       </Bubble>
     </>
   );

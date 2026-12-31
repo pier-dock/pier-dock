@@ -71,7 +71,7 @@ test("the whole tour, doing the real actions in both windows", async ({ page }) 
 
   await expect(title(dock)).toHaveText("Your apps");
   // Um só conjunto de botões: nas configurações fica o aviso.
-  await expect(bubble(settings)).toHaveText("Look at the dock.");
+  await expect(bubble(settings).locator("#tour-title")).toHaveText("Look at the dock.");
   await expect(bubble(settings).getByRole("button")).toHaveCount(0);
   await dock.locator('[data-guide="dock-app"]').first().click();
 
@@ -306,4 +306,18 @@ test("a dock stop never scrolls the dock window", async ({ page }) => {
   await expect(bubble(page)).toBeVisible();
   await page.waitForTimeout(1800);
   expect(await page.evaluate(() => [document.documentElement.scrollTop, document.body.scrollTop, document.querySelector(".dock-root")!.scrollTop])).toEqual([0, 0, 0]);
+});
+
+test("the arrows drive the dock stops from the keyboard", async ({ page }) => {
+  await openSettings(page);
+  await button(page, "Start").click();
+  await expect(bubble(page)).toContainText("Right arrow continues");
+  await page.keyboard.press("ArrowRight");
+  await expect(bubble(page)).toContainText("Right-click here");
+  await page.keyboard.press("ArrowLeft");
+  await expect(bubble(page)).toContainText("Click to open");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(title(page)).toHaveText("Pin an app");
+  await expect(bubble(page)).toHaveAccessibleDescription("Tick one to put it in the dock.");
 });

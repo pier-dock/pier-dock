@@ -1021,6 +1021,7 @@ export const en: Dict = {
     reopenButton: "Open",
     progress: (step, total) => `Step ${step} of ${total}`,
     lookAtDock: "Look at the dock.",
+    arrows: "Right arrow continues, left arrow goes back.",
     shortcuts: (keys) => `${keys} opens the app in that position.`,
     stops: {
       dockApp: { title: "Your apps", text: "Click to open, right-click for more." },

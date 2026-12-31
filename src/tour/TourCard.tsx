@@ -10,9 +10,11 @@ export function TourCard({ title, text, step, steps, last, onAction }: { title: 
     <>
       <div className="tour-text" aria-live="polite">
         <h2 id="tour-title">{title}</h2>
-        {text.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
+        <div id="tour-text">
+          {text.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
       </div>
       <div className="tour-footer">
         <Dots step={step} steps={steps} label={t.progress(step + 1, steps)} />

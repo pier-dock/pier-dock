@@ -172,10 +172,6 @@
   animation-delay: 0.15s;
 }
 
-.tour-text > :nth-child(3) {
-  animation-delay: 0.22s;
-}
-
 .tour-bubble > .tour-footer {
   animation-delay: 0.26s;
 }

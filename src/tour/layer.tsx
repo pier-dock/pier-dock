@@ -319,6 +319,7 @@ export function Bubble({
       data-paused={hidden || undefined}
       role={quiet ? "status" : "dialog"}
       aria-labelledby={labelledBy}
+      aria-describedby={quiet ? undefined : "tour-text"}
       tabIndex={quiet ? undefined : -1}
       style={{ left: at.x, top: at.y, visibility: size.width ? undefined : "hidden" }}
     >
