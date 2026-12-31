@@ -611,6 +611,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
           app={app}
           active={key === activeKey}
           sortable
+          openable={app.windows.length > 0 || installed.some((a) => a.id === app.pinned?.id || a.target === app.launchTarget)}
           shortcut={shortcutFor(app)}
           onPreview={showPreview}
           onHoverChange={onIconHover}
@@ -742,6 +743,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
               app={app}
               active={app.key === activeKey}
               sortable={false}
+              openable
               shortcut={shortcutFor(app)}
               onPreview={showPreview}
               onHoverChange={onIconHover}

@@ -130,6 +130,8 @@ export function useTourGuard(target: string | undefined, onSkip: () => void, all
     const inside = (node: EventTarget | null) => {
       const el = node as Element | null;
       if (el?.closest?.(".tour-bubble")) return "bubble";
+      // Um diálogo que o próprio alvo abriu (permissões do macOS) precisa responder.
+      if (el?.closest?.("dialog[open]")) return "bubble";
       return target && el?.closest?.(guideSelector(target)) ? "target" : null;
     };
     const block = (e: Event) => {
@@ -139,6 +141,7 @@ export function useTourGuard(target: string | undefined, onSkip: () => void, all
       e.stopImmediatePropagation();
     };
     const keys = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -262,6 +265,7 @@ export function Bubble({
   innerRef,
   onPlaced,
   sideways,
+  quiet,
 }: {
   target: Rect | null;
   stopKey: string;
@@ -271,6 +275,8 @@ export function Bubble({
   innerRef?: RefObject<HTMLDivElement>;
   onPlaced?: (rect: Rect) => void;
   sideways?: boolean;
+  /** Só um aviso: os botões estão na outra janela, então não pega o foco. */
+  quiet?: boolean;
 }) {
   const own = useRef<HTMLDivElement>(null);
   const ref = innerRef ?? own;
@@ -298,9 +304,11 @@ export function Bubble({
   useEffect(() => {
     if (size.width) onPlaced?.({ x: at.x, y: at.y, width: size.width, height: size.height });
   }, [onPlaced, at.x, at.y, size.width, size.height]);
+  // Só depois de medido: um elemento escondido não recebe foco.
+  const shown = size.width > 0;
   useEffect(() => {
-    ref.current?.focus({ preventScroll: true });
-  }, [ref, stopKey]);
+    if (shown && !quiet) ref.current?.focus({ preventScroll: true });
+  }, [ref, stopKey, quiet, shown]);
   return (
     <div
       key={stopKey}
@@ -309,9 +317,9 @@ export function Bubble({
       data-side={at.side}
       data-still={still || undefined}
       data-paused={hidden || undefined}
-      role="dialog"
+      role={quiet ? "status" : "dialog"}
       aria-labelledby={labelledBy}
-      tabIndex={-1}
+      tabIndex={quiet ? undefined : -1}
       style={{ left: at.x, top: at.y, visibility: size.width ? undefined : "hidden" }}
     >
       {children}

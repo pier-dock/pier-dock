@@ -150,7 +150,7 @@ export function Settings() {
             {scoped && <ProfileScope config={config} editingId={editingId} onChange={setEditing} />}
             {tab === "appearance" && <RestoreAppearance config={config} update={props.update} />}
           </div>
-          <PlatformNotice platform={platform} refresh={refreshPlatform} />
+          <PlatformNotice platform={platform} refresh={refreshPlatform} offerExtension={touring} />
           {scoped && editingId !== config.activeProfile && <p className="field-hint profile-scope-hint">{t.profiles.notActive}</p>}
           <ErrorBoundary key={contentKey}>
             <Content {...props} />

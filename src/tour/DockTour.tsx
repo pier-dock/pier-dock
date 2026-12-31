@@ -8,6 +8,7 @@ import { useConfig } from "../store/config";
 import { Bubble, Spotlight, useTargetRect, useTourGuard, type Rect } from "./layer";
 import { TourCard, type TourAction } from "./TourCard";
 import { resolveStop, STOPS } from "./stops";
+import { fits } from "./fit";
 import { tourText } from "./text";
 
 /** Espaço a mais na janela da dock para o balão, saindo da barra. */
@@ -32,6 +33,8 @@ export function useDockTour() {
   return view;
 }
 
+/** Quanto esperar a janela da dock assentar antes de julgar se o balão cabe. */
+const FIT_AFTER = 600;
 const ignore = () => {};
 const action = (name: TourAction | "done" | "missing" | "nofit") => void ipc.tourAction(name).catch(console.error);
 
@@ -70,10 +73,23 @@ export function DockTour({ view }: { view: TourView }) {
     };
   }, [completes, key]);
 
-  const placed = useCallback((r: Rect) => {
-    void ipc.setTourRect({ ...r, radius: 0 }).catch(console.error);
-    if (r.y < 0 || r.y + r.height > window.innerHeight) action("nofit");
-  }, []);
+  // Onde o balão ficou. A janela da dock ainda está crescendo nos primeiros quadros, então só a
+  // posição que se mantém decide se ele cabe.
+  const [bubble, setBubble] = useState<{ key: string; rect: Rect } | null>(null);
+  const [noFit, setNoFit] = useState<string | null>(null);
+  const placed = useCallback((r: Rect) => setBubble({ key, rect: r }), [key]);
+  const hidden = noFit === key;
+  useEffect(() => {
+    if (hidden || bubble?.key !== key || !barRect) return;
+    void ipc.setTourRect({ ...bubble.rect, radius: 0 }).catch(console.error);
+    const timer = window.setTimeout(() => {
+      if (fits(bubble.rect, barRect, { width: window.innerWidth, height: window.innerHeight })) return;
+      setNoFit(key);
+      void ipc.setTourRect(null).catch(console.error);
+      action("nofit");
+    }, FIT_AFTER);
+    return () => window.clearTimeout(timer);
+  }, [bubble, barRect, key, hidden]);
 
   const radius = useRef(0);
   const barEl = document.querySelector('[data-guide="dock-bar"]');
@@ -83,7 +99,7 @@ export function DockTour({ view }: { view: TourView }) {
   return (
     <>
       <Spotlight rect={rect} clip={bar ? null : barRect} radius={radius.current} pointer={rect ? stop.pointer : undefined} stopKey={key} />
-      {barRect && (
+      {barRect && !hidden && (
         // O balão se ancora na barra inteira no eixo da espessura, para não cobrir os ícones.
         <Bubble target={rect && anchor(rect, barRect)} stopKey={key} labelledBy="tour-title" className="tour-dock" onPlaced={placed} sideways={barRect.height > barRect.width}>
           <TourCard title={title} text={text} step={view.step} steps={view.steps} last={false} onAction={action} />

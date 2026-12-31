@@ -43,8 +43,9 @@ export interface Stop {
   when?: (c: TourContext) => boolean;
 }
 
-/** A dock não deixa a extensão do GNOME faltar. */
-export const needsExtension = (p: PlatformInfo | null) => p?.windowList === "needs-extension";
+/** Falta a extensão do GNOME: sem ela não há janelas no Wayland, nem como esconder o Dash no X11. */
+export const needsExtension = (p: PlatformInfo | null) =>
+  p?.windowList === "needs-extension" || (p?.desktop === "gnome" && p.windowList === "ok" && !p.hideNative);
 
 const systemTarget = ({ platform }: TourContext) =>
   platform?.desktop === "gnome" && needsExtension(platform) ? "install-extension" : platform?.hideNative ? "replace-bar" : "system-status";

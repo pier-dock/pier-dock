@@ -157,8 +157,8 @@ export function SettingsTour({ platform, refresh, setTab, done }: { platform: Pl
   return (
     <>
       <Spotlight rect={rect} pointer={rect ? stop.pointer : undefined} stopKey={stop.id} />
-      <Bubble target={rect} stopKey={`${stop.id}${inDock ? "-dock" : ""}`} labelledBy="tour-title">
-        <TourCard title={title} text={inDock ? [t.lookAtDock] : text} step={dots.step} steps={dots.steps} last={stop.id === "finish"} onAction={act} />
+      <Bubble target={rect} stopKey={`${stop.id}${inDock ? "-dock" : ""}`} labelledBy="tour-title" quiet={inDock} className={inDock ? "tour-elsewhere" : ""}>
+        {inDock ? <p id="tour-title">{t.lookAtDock}</p> : <TourCard title={title} text={text} step={dots.step} steps={dots.steps} last={stop.id === "finish"} onAction={act} />}
       </Bubble>
     </>
   );
