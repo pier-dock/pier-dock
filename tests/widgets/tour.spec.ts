@@ -273,8 +273,8 @@ for (const position of ["bottom", "top", "left", "right"] as const) {
       }, position);
       const vertical = position === "left" || position === "right";
       await expect.poll(async () => (await calls(page, "set_dock_layout")).length).toBeGreaterThan(vertical || position === "top" ? 1 : 0);
-      const layout = (await calls(page, "set_dock_layout")).at(-1)!.layout as { windowSize: number };
-      await page.setViewportSize(vertical ? { width: layout.windowSize, height: 900 } : { width: 1440, height: layout.windowSize });
+      const { windowSize, tourRoom } = (await calls(page, "set_dock_layout")).at(-1)!.layout as { windowSize: number; tourRoom: number };
+      await page.setViewportSize(vertical ? { width: windowSize + tourRoom, height: 900 } : { width: 1440, height: windowSize + tourRoom });
       await expect(bubble(page)).toBeVisible();
       // Passa do tempo que o tour espera antes de desistir do balão.
       await page.waitForTimeout(1000);
@@ -320,4 +320,22 @@ test("the arrows drive the dock stops from the keyboard", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await expect(title(page)).toHaveText("Pin an app");
   await expect(bubble(page)).toHaveAccessibleDescription("Tick one to put it in the dock.");
+});
+
+test("while the installed list loads, a pinned app counts, and is dropped if it isn't there", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { __PIER_TEST_RESPONSES__: { list_installed_apps: new Promise((done) => setTimeout(() => done([]), 3000)) } });
+  });
+  await page.addInitScript(() => {
+    Object.assign((window as unknown as { __PIER_TEST_RESPONSES__: Record<string, unknown> }).__PIER_TEST_RESPONSES__, {
+      tour_get: { stop: "dockApp", hold: true, step: 0, steps: 10, item: null },
+      get_windows: { windows: [], foreground: 0 },
+    });
+    Object.assign(window, { __PIER_TEST_CALLS__: [] });
+  });
+  await page.goto("/?view=dock");
+  await expect(page.locator(".tour-ring")).toBeVisible();
+  expect((await calls(page, "tour_action")).length).toBe(0);
+  await expectCall(page, "tour_action", { action: "missing" });
+  await expect(page.locator(".tour-ring")).toHaveCount(0);
 });

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AppEntry, WindowInfo } from "../lib/ipc.ts";
-import { buildDockApps, toPinned } from "./apps.ts";
+import { buildDockApps, canOpen, toPinned } from "./apps.ts";
 import { appKey } from "./order.ts";
 
 const win = (over: Partial<WindowInfo> = {}): WindowInfo => ({
@@ -91,4 +91,23 @@ test("no Linux, um app web instalado não cai no navegador fixado", () => {
   assert.deepEqual(apps.map((a) => [a.name, a.windows.length]), [["Brave", 0], ["Basecamp", 1]]);
   // Sem entrada própria na lista de instalados, continua valendo o executável.
   assert.equal(buildDockApps([brave], [window], true, [brave])[0]!.windows.length, 1);
+});
+
+const pinnedOnly = (entry: AppEntry) => buildDockApps([entry], [], true)[0];
+
+test("o tour só aponta para um fixado que está instalado", () => {
+  // Windows: o fixado aponta para o exe; a lista, para o AppsFolder.
+  const explorer = { id: "explorer", name: "File Explorer", target: "C:\\Windows\\explorer.exe", exe: "C:\\Windows\\explorer.exe", aumid: "Microsoft.Windows.Explorer" };
+  const listed = { id: "a1b2", name: "File Explorer", target: "shell:AppsFolder\\Microsoft.Windows.Explorer", aumid: "microsoft.windows.explorer" };
+  assert.ok(canOpen(pinnedOnly(explorer), [listed]));
+
+  const finder = { id: "finder", name: "Finder", target: "/System/Library/CoreServices/Finder.app", exe: "/System/Library/CoreServices/Finder.app", aumid: "com.apple.finder" };
+  assert.ok(canOpen(pinnedOnly(finder), [{ ...finder, id: "c3d4" }]));
+
+  const nautilus = { id: "org.gnome.Nautilus.desktop", name: "Files", target: "/usr/share/applications/org.gnome.Nautilus.desktop", aumid: "org.gnome.Nautilus.desktop" };
+  assert.ok(canOpen(pinnedOnly(nautilus), [{ ...nautilus, id: "e5f6", target: "/var/lib/flatpak/nautilus.desktop" }]));
+
+  const dolphin = { id: "org.kde.dolphin.desktop", name: "Dolphin", target: "/usr/share/applications/org.kde.dolphin.desktop", aumid: "org.kde.dolphin.desktop" };
+  assert.equal(canOpen(pinnedOnly(nautilus), [dolphin]), false);
+  assert.ok(canOpen(pinnedOnly(nautilus), null));
 });

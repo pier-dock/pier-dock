@@ -350,6 +350,9 @@ pub struct Layout {
     pub window_size: f64,
     /// Quanto a área clicável cresce para dentro da tela enquanto o mouse está na dock.
     pub hover_headroom: f64,
+    /// Espaço a mais para o balão do tour. Só vale o da dock principal.
+    #[serde(default)]
+    pub tour_room: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
@@ -396,7 +399,9 @@ pub struct Reserved {
     pub scale: f64,
 }
 
-static LAYOUT: Mutex<Layout> = Mutex::new(Layout { reserved: 72.0, window_size: 170.0, hover_headroom: 80.0 });
+static LAYOUT: Mutex<Layout> = Mutex::new(Layout { reserved: 72.0, window_size: 170.0, hover_headroom: 80.0, tour_room: 0.0 });
+/// Quanto a janela da dock principal cresce num passo do tour.
+static TOUR_ROOM: Mutex<f64> = Mutex::new(0.0);
 /// Geometria da barra medida pelo frontend, por janela (rótulo): cada dock (principal e extras)
 /// mede a própria barra, e o tamanho/centro dependem do monitor em que ela está.
 static HITS: Mutex<Option<HashMap<String, HitRect>>> = Mutex::new(None);
@@ -408,6 +413,14 @@ static PLACEMENTS: Mutex<Option<HashMap<String, (i32, i32)>>> = Mutex::new(None)
 /// Visibilidade das janelas extras que não são a da principal: pelo hover do próprio monitor
 /// (macOS) ou pela tela cheia dele (Linux). As que não estão aqui seguem `VISIBLE`.
 static EXTRA_VISIBLE: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
+
+fn window_thickness(label: &str, window_size: f64) -> f64 {
+    if label == DOCK_LABEL {
+        window_size + *TOUR_ROOM.lock().unwrap()
+    } else {
+        window_size
+    }
+}
 
 fn layout() -> Layout {
     *LAYOUT.lock().unwrap()
@@ -568,6 +581,10 @@ pub fn window_visible(window: WebviewWindow) -> bool {
 #[tauri::command]
 pub fn set_dock_layout(window: WebviewWindow, layout: Layout) {
     *LAYOUT.lock().unwrap() = layout;
+    // As extras medem o mesmo layout, mas não sabem do tour: o delas não apaga o da principal.
+    if window.label() == DOCK_LABEL {
+        *TOUR_ROOM.lock().unwrap() = layout.tour_room;
+    }
     if let Some(dock) = window.app_handle().get_webview_window(DOCK_LABEL) {
         backend::apply_layout(&dock);
     }
@@ -800,7 +817,7 @@ pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Opt
     let scale = monitor.scale_factor();
     let pos = monitor.position();
     let size = monitor.size();
-    let thickness = (layout.window_size * scale).round().max(1.0) as i32;
+    let thickness = (window_thickness(window.label(), layout.window_size) * scale).round().max(1.0) as i32;
     let reserved = (layout.reserved * scale).round().max(0.0) as i32;
     let bounds = Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32);
     let (x, y, width, height) = window_rect(position(), bounds, thickness, backend::top_inset(bounds));
@@ -957,7 +974,7 @@ mod tests {
     #[test]
     fn without_a_measured_bar_the_whole_reserved_band_is_clickable() {
         let previous = layout();
-        *LAYOUT.lock().unwrap() = Layout { reserved: 72.0, window_size: 170.0, hover_headroom: 80.0 };
+        *LAYOUT.lock().unwrap() = Layout { reserved: 72.0, window_size: 170.0, hover_headroom: 80.0, tour_room: 0.0 };
         let no_bar = HitRect::default();
         let window = (1920.0, 1080.0);
         assert_eq!(with_position("right", || clickable_area_with(no_bar, window, 0.0)), (1848.0, 0.0, 1920.0, 1080.0));
@@ -996,6 +1013,14 @@ mod tests {
         ]);
         // Da esquerda para a direita: o de x 1440 é o primeiro DELL, o de x 3200 o segundo.
         assert_eq!(ids, vec!["Built-in Retina Display", "DELL U2720Q 2", "DELL U2720Q"]);
+    }
+
+    #[test]
+    fn only_the_main_dock_grows_for_the_tour() {
+        *TOUR_ROOM.lock().unwrap() = 70.0;
+        assert_eq!(window_thickness(DOCK_LABEL, 210.0), 280.0);
+        assert_eq!(window_thickness("dock-extra-a", 210.0), 210.0);
+        *TOUR_ROOM.lock().unwrap() = 0.0;
     }
 
     #[test]

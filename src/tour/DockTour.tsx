@@ -47,8 +47,8 @@ export function DockTour({ view }: { view: TourView }) {
   const key = `${stop.id}:${view.item ?? ""}`;
   const missing = useCallback(() => action("missing"), []);
   // Sem rolar: a janela da dock não tem o que rolar, e o documento subiria a barra.
-  const rect = useTargetRect(resolved.target, false, key, missing, false);
-  const barRect = useTargetRect("dock-bar", false, key, ignore, false);
+  const rect = useTargetRect(resolved.target, false, key, missing, true);
+  const barRect = useTargetRect("dock-bar", false, key, ignore, true);
   useEffect(() => () => void ipc.setTourRect(null).catch(console.error), []);
 
   // No passo do fundo da dock só vale o botão direito, fora dos ícones.

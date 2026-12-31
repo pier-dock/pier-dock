@@ -17,7 +17,7 @@ import { useWindows } from "../hooks/useWindows";
 import { usePendingUpdate } from "../hooks/usePendingUpdate";
 import { useSetupNeeded } from "../hooks/useSetupNeeded";
 import { reuseDockApps } from "./appIdentity";
-import { buildDockApps, type DockApp } from "./apps";
+import { buildDockApps, canOpen, type DockApp } from "./apps";
 import { stableOpenApps } from "./runningOrder";
 import { PREVIEW_GAP, barRect, dockMetrics, isVertical, previewSpace } from "./layout";
 import { useFitIcon } from "./useFitIcon";
@@ -209,8 +209,17 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   });
 
   const [installed, setInstalled] = useState<AppEntry[]>([]);
+  // Até a primeira lista chegar não dá para saber se um fixado está instalado.
+  const [listed, setListed] = useState(false);
   useEffect(() => {
-    const refresh = () => ipc.listInstalledApps().then(setInstalled).catch(() => {});
+    const refresh = () =>
+      ipc
+        .listInstalledApps()
+        .then((list) => {
+          setInstalled(list);
+          setListed(true);
+        })
+        .catch(() => {});
     refresh();
     return setActiveInterval(refresh, 10 * 60_000);
   }, []);
@@ -256,16 +265,17 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   const tour = useDockTour();
   const tourStop = tour && STOPS.find((s) => s.id === tour.stop);
   const onTour = tourStop && resolveStop(tourStop, { config, platform: null, item: tour.item }).window === "dock" ? tour : null;
-  const windowSize = metrics.windowSize + (onTour ? TOUR_ROOM[vertical ? "vertical" : "horizontal"] : 0);
+  const tourRoom = onTour ? TOUR_ROOM[vertical ? "vertical" : "horizontal"] : 0;
 
   // Reserva de tela + tamanho da janela no Rust.
   useEffect(() => {
     ipc.setDockLayout({
       reserved: metrics.reserved,
-      windowSize,
+      windowSize: metrics.windowSize,
       hoverHeadroom: metrics.hoverHeadroom,
+      tourRoom,
     });
-  }, [metrics.reserved, windowSize, metrics.hoverHeadroom]);
+  }, [metrics.reserved, metrics.windowSize, tourRoom, metrics.hoverHeadroom]);
 
   // Área clicável: fora dela a janela vira click-through.
   useEffect(() => {
@@ -611,7 +621,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
           app={app}
           active={key === activeKey}
           sortable
-          openable={app.windows.length > 0 || installed.some((a) => a.id === app.pinned?.id || a.target === app.launchTarget)}
+          openable={canOpen(app, listed ? installed : null)}
           shortcut={shortcutFor(app)}
           onPreview={showPreview}
           onHoverChange={onIconHover}

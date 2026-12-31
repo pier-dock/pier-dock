@@ -49,7 +49,7 @@ export function useStill() {
  * O retângulo do alvo, acompanhando rolagem, redimensionamento e mudanças na página. Nada fica
  * rodando parado: cada medida vem de um evento, juntado num quadro só.
  */
-export function useTargetRect(target: string | undefined, all: boolean, key: string, onMissing: () => void, scroll = true) {
+export function useTargetRect(target: string | undefined, all: boolean, key: string, onMissing: () => void, dock = false) {
   const [rect, setRect] = useState<Rect | null>(null);
   const missing = useRef(onMissing);
   missing.current = onMissing;
@@ -65,14 +65,22 @@ export function useTargetRect(target: string | undefined, all: boolean, key: str
     let last: Rect | null = null;
     let settle: number[] = [];
     const resize = new ResizeObserver(() => schedule());
-    const reveal = (el: HTMLElement) => scroll && el.scrollIntoView({ block: "center", inline: "nearest", behavior: still ? "auto" : "smooth" });
+    const reveal = (el: HTMLElement) => !dock && el.scrollIntoView({ block: "center", inline: "nearest", behavior: still ? "auto" : "smooth" });
     // Rolar à mão vale mais que o acerto do tour.
     const release = () => settle.forEach((id) => window.clearTimeout(id));
     window.addEventListener("wheel", release, { passive: true });
     const measure = () => {
       frame = 0;
       const list = elements(selector, all);
-      if (!list.length) return;
+      if (!list.length) {
+        // Na dock um alvo pode deixar de valer depois de achado (o app não estava instalado).
+        if (dock && found) {
+          found = false;
+          setRect((last = null));
+          timer = window.setTimeout(() => !found && missing.current(), MISSING_AFTER);
+        }
+        return;
+      }
       if (!found) {
         found = true;
         window.clearTimeout(timer);
@@ -93,7 +101,7 @@ export function useTargetRect(target: string | undefined, all: boolean, key: str
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure);
     };
-    const timer = window.setTimeout(() => !found && missing.current(), MISSING_AFTER);
+    let timer = window.setTimeout(() => !found && missing.current(), MISSING_AFTER);
     const changes = new MutationObserver((list) => {
       if (list.some((m) => !(m.target as Element).closest?.(".tour"))) schedule();
     });
@@ -113,7 +121,7 @@ export function useTargetRect(target: string | undefined, all: boolean, key: str
       window.removeEventListener("scroll", schedule, true);
       document.removeEventListener("transitionend", schedule, true);
     };
-  }, [target, all, key, still, scroll]);
+  }, [target, all, key, still, dock]);
   return rect;
 }
 

@@ -663,7 +663,7 @@ export const ipc = {
   resetConfig: () => invoke<void>("reset_config"),
   quit: () => invoke<void>("quit_app"),
 
-  setDockLayout: (layout: { reserved: number; windowSize: number; hoverHeadroom: number }) =>
+  setDockLayout: (layout: { reserved: number; windowSize: number; hoverHeadroom: number; tourRoom: number }) =>
     invoke<void>("set_dock_layout", { layout }),
   setHitRect: (rect: { x: number; y: number; width: number; height: number; radius: number }) =>
     invoke<void>("set_hit_rect", { rect }),
