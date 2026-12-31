@@ -254,13 +254,7 @@ fn file_manager() -> AppEntry {
         aumid: Some("Microsoft.Windows.Explorer".into()),
     };
     #[cfg(target_os = "linux")]
-    return AppEntry {
-        id: "files".into(),
-        name: crate::i18n::system().t("Arquivos", "Files", "Dosyalar").into(),
-        target: "/usr/share/applications/org.gnome.Nautilus.desktop".into(),
-        exe: Some("/usr/bin/nautilus".into()),
-        aumid: Some("org.gnome.Nautilus.desktop".into()),
-    };
+    return linux_file_manager(crate::platform::linux::is_kde(), crate::platform::linux::desktop_entry::by_id);
     #[cfg(target_os = "macos")]
     return AppEntry {
         id: "finder".into(),
@@ -269,6 +263,21 @@ fn file_manager() -> AppEntry {
         exe: Some("/System/Library/CoreServices/Finder.app".into()),
         aumid: Some("com.apple.finder".into()),
     };
+}
+
+/// No KDE, o Dolphin instalado; sem ele, e nos outros ambientes, o Nautilus.
+#[cfg(target_os = "linux")]
+fn linux_file_manager(kde: bool, installed: impl Fn(&str) -> Option<crate::platform::linux::desktop_entry::DesktopEntry>) -> AppEntry {
+    let dolphin = kde.then(|| installed("org.kde.dolphin.desktop")).flatten();
+    let (target, exe, aumid) = match dolphin {
+        Some(entry) => (entry.path.to_string_lossy().into_owned(), entry.executable(), entry.id),
+        None => (
+            "/usr/share/applications/org.gnome.Nautilus.desktop".to_string(),
+            Some("/usr/bin/nautilus".to_string()),
+            "org.gnome.Nautilus.desktop".to_string(),
+        ),
+    };
+    AppEntry { id: "files".into(), name: crate::i18n::system().t("Arquivos", "Files", "Dosyalar").into(), target, exe, aumid: Some(aumid) }
 }
 
 const DEFAULT_PROFILE_ID: &str = "default";
@@ -1195,5 +1204,25 @@ mod tests {
         assert_eq!(config.ai_provider, "auto");
         assert_eq!(config.widgets.iter().map(|w| w.kind.as_str()).collect::<Vec<_>>(), vec!["ai-usage", "clock"]);
         assert_eq!(config.dock_order, vec!["widget:ai-usage", "divider:sistema", "widget:clock"]);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn kde_pins_dolphin_when_it_is_installed() {
+        let dolphin = |id: &str| {
+            Some(crate::platform::linux::desktop_entry::DesktopEntry {
+                id: id.into(),
+                path: "/opt/apps/org.kde.dolphin.desktop".into(),
+                exec: Some("/usr/bin/dolphin %u".into()),
+                ..Default::default()
+            })
+        };
+        let entry = linux_file_manager(true, dolphin);
+        assert_eq!(entry.aumid.as_deref(), Some("org.kde.dolphin.desktop"));
+        assert_eq!(entry.exe.as_deref(), Some("/usr/bin/dolphin"));
+        assert_eq!(entry.target, "/opt/apps/org.kde.dolphin.desktop");
+        for entry in [linux_file_manager(false, dolphin), linux_file_manager(true, |_| None)] {
+            assert_eq!(entry.aumid.as_deref(), Some("org.gnome.Nautilus.desktop"));
+        }
     }
 }
