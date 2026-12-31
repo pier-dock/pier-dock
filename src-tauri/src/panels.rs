@@ -190,7 +190,25 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
         _ => (centered_x, reserved.band.top as f64 - h),
     };
 
-    let place = Placement { x, y, width, height, monitor, scale, anchor: Some((anchor_x, anchor_y)) };
+    // Sem ocultar, a zona exclusiva da dock já afasta o painel; ocultando, a folga é a faixa dela.
+    #[cfg(target_os = "linux")]
+    let beside = crate::platform::linux::is_kde().then(|| {
+        let band = reserved.band;
+        let thickness = if matches!(position(), TOP | crate::dock_window::BOTTOM) { band.height() } else { band.width() };
+        (position(), if crate::dock_window::reserves_space() { 0 } else { thickness })
+    });
+    let place = Placement {
+        x,
+        y,
+        width,
+        height,
+        scale,
+        anchor: Some((anchor_x, anchor_y)),
+        #[cfg(target_os = "linux")]
+        monitor,
+        #[cfg(target_os = "linux")]
+        beside,
+    };
     build_panel(&app, kind, owner, place)
 }
 
@@ -200,10 +218,14 @@ struct Placement {
     y: f64,
     width: f64,
     height: f64,
-    monitor: Band,
     scale: f64,
     /// `None`: centrado, sem widget que o abriu.
     anchor: Option<(f64, f64)>,
+    #[cfg(target_os = "linux")]
+    monitor: Band,
+    /// Ver `layer_shell::init_panel`.
+    #[cfg(target_os = "linux")]
+    beside: Option<(u8, i32)>,
 }
 
 /// Tamanho do painel do lançador, igual a `PANEL_SIZES.launcher` em `sizes.ts`.
@@ -257,12 +279,24 @@ pub fn toggle_launcher(app: &AppHandle) -> Result<(), String> {
     let (width, height) = (LAUNCHER_SIZE.0 + 2.0 * PANEL_INSET, LAUNCHER_SIZE.1 + 2.0 * PANEL_INSET);
     let (x, y) = centered(monitor, scale, width, height);
     // Sem dono: nenhuma dock fica à mostra por causa dele.
-    build_panel(app, "launcher".into(), String::new(), Placement { x, y, width, height, monitor, scale, anchor: None })
+    let place = Placement {
+        x,
+        y,
+        width,
+        height,
+        scale,
+        anchor: None,
+        #[cfg(target_os = "linux")]
+        monitor,
+        // No meio do monitor, não ao lado da dock.
+        #[cfg(target_os = "linux")]
+        beside: None,
+    };
+    build_panel(app, "launcher".into(), String::new(), place)
 }
 
 fn build_panel(app: &AppHandle, kind: String, owner: String, place: Placement) -> Result<(), String> {
-    let Placement { x, y, width, height, monitor, scale, anchor } = place;
-    let (w, h) = (width * scale, height * scale);
+    let Placement { x, y, width, height, scale, anchor, .. } = place;
     let label = format!("panel-{}", PANEL_COUNTER.fetch_add(1, Ordering::SeqCst));
     // A extensão do GNOME identifica a janela pelo título para posicionar o vidro atrás dela;
     // painéis são skipTaskbar, então o sufixo não aparece para o usuário.
@@ -308,18 +342,14 @@ fn build_panel(app: &AppHandle, kind: String, owner: String, place: Placement) -
     #[cfg(target_os = "linux")]
     if crate::platform::linux::is_native_wayland() {
         use gtk::prelude::WidgetExtManual;
+        let (w, h) = (width * scale, height * scale);
         let _ = window.as_ref().set_bounds(tauri::Rect {
             position: tauri::Position::Physical(tauri::PhysicalPosition::new(0, 0)),
             size: tauri::Size::Physical(tauri::PhysicalSize::new(w.round().max(1.0) as u32, h.round().max(1.0) as u32)),
         });
         let win = window.clone();
+        let Placement { monitor, beside, .. } = place;
         let (px, py, pw, ph) = (x.round() as i32, y.round() as i32, width.round().max(1.0) as i32, height.round().max(1.0) as i32);
-        // Sem ocultar, a zona exclusiva da dock já afasta o painel; ocultando, a folga é a faixa dela.
-        let beside = crate::platform::linux::is_kde().then(|| {
-            let band = reserved.band;
-            let thickness = if matches!(position(), TOP | crate::dock_window::BOTTOM) { band.height() } else { band.width() };
-            (position(), if crate::dock_window::reserves_space() { 0 } else { thickness })
-        });
         let _ = window.run_on_main_thread(move || {
             if let Ok(gw) = win.gtk_window() {
                 crate::platform::linux::layer_shell::init_panel(&gw, px, py, pw, ph, &monitor, scale, beside);
