@@ -340,6 +340,11 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   margin-top: 6px;
 }
 
+/* O texto de "Pular" alinha com o de cima; o respiro do `.btn-text` fica para fora. */
+.welcome-footer > .btn-text {
+  margin-left: -12px;
+}
+
 /* Seções */
 .section {
   border-radius: 10px;
