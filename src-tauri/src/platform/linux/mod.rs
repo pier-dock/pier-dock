@@ -34,7 +34,7 @@ fn desktop_is(desktop: &str, name: &str) -> bool {
     desktop.split(':').any(|part| part.eq_ignore_ascii_case(name))
 }
 
-fn current_desktop_is(name: &str) -> bool {
+pub fn current_desktop_is(name: &str) -> bool {
     std::env::var("XDG_CURRENT_DESKTOP").map(|d| desktop_is(&d, name)).unwrap_or(false)
 }
 

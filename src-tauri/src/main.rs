@@ -16,6 +16,7 @@ mod github;
 mod i18n;
 mod icons;
 mod keyboard;
+mod launcher_search;
 mod market;
 mod notes;
 mod media;
@@ -218,6 +219,9 @@ fn main() {
             windows_list::window_thumbnail,
             apps::list_installed_apps,
             apps::launch_app,
+            launcher_search::settings_pages,
+            launcher_search::is_command,
+            launcher_search::run_command,
             apps::resolve_app_path,
             icons::get_icon,
             media::media_state,

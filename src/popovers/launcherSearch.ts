@@ -10,7 +10,7 @@ export function normalize(text: string): string {
 }
 
 /** O nome do app contém a busca? Busca vazia casa com todos. */
-export function matchesQuery(app: AppEntry, query: string): boolean {
+export function matchesQuery(app: { name: string }, query: string): boolean {
   const q = normalize(query);
   return !q || normalize(app.name).includes(q);
 }

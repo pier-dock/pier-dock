@@ -73,10 +73,11 @@ export const positionShortcut = (n: number) => `Ctrl+Alt+Digit${n}`;
 /**
  * O atalho de cada ação (`app:<id>` ou `position:<n>`) com estes apps fixados: o personalizado, ou o
  * `Ctrl+Alt+<posição>` até a nona, que um personalizado pode tomar. Vazio no mapa = sem atalho.
+ * `reserved`: as combinações do lançador, que vêm antes de todas.
  */
-export function shortcutBindings(pinned: { id: string }[], custom: Record<string, string>): Map<string, string> {
+export function shortcutBindings(pinned: { id: string }[], custom: Record<string, string>, reserved: string[] = []): Map<string, string> {
   const bindings = new Map<string, string>();
-  const taken = new Set<string>();
+  const taken = new Set<string>(reserved.filter(Boolean));
   const has = (id: string) => Object.prototype.hasOwnProperty.call(custom, id);
   for (const { id } of pinned) {
     const accel = has(id) ? custom[id] : "";
