@@ -204,8 +204,13 @@ pub fn open_shell(kind: &str) -> Result<(), String> {
         };
         if let Some(result) = result { return result.map_err(|e| e.to_string()); }
     }
+    let kde = crate::platform::linux::is_kde();
     match kind {
         "start" => {
+            // No Plasma o menu abre pelo D-Bus, no Wayland e no X11; o Super fica de reserva.
+            if kde && open_plasma_launcher() {
+                return Ok(());
+            }
             if hyprland::available() && spawn_detached("omarchy-menu", &["toggle", "root"]).is_ok() {
                 return Ok(());
             }
@@ -218,15 +223,58 @@ pub fn open_shell(kind: &str) -> Result<(), String> {
             super::settings::launch(&super::settings::candidates(&desktop, kind), |program, args| spawn_detached(program, args))
         },
         // O Omarchy não traz monitor gráfico: o dele é o btop, num terminal.
-        "system-monitor" => spawn_detached("gnome-system-monitor", &[]).or_else(|e| spawn_detached("omarchy-launch-or-focus-tui", &["btop"]).map_err(|_| e)),
-        "calendar" => spawn_detached("gnome-calendar", &[]),
+        "system-monitor" => first_launch(system_monitors(kde), |program, args| spawn_detached(program, args)),
+        "calendar" => first_launch(calendars(kde), |program, args| spawn_detached(program, args)),
         _ => Err(format!("System action unavailable: {kind}")),
     }
+}
+
+fn open_plasma_launcher() -> bool {
+    dbus::session()
+        .and_then(|conn| dbus::proxy(conn, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell"))
+        .is_some_and(|shell| shell.call_method("activateLauncherMenu", &()).is_ok())
+}
+
+type Launch = (&'static str, &'static [&'static str]);
+
+fn system_monitors(kde: bool) -> &'static [Launch] {
+    const ALL: &[Launch] = &[("plasma-systemmonitor", &[]), ("gnome-system-monitor", &[]), ("omarchy-launch-or-focus-tui", &["btop"])];
+    &ALL[usize::from(!kde)..]
+}
+
+fn calendars(kde: bool) -> &'static [Launch] {
+    const ALL: &[Launch] = &[("merkuro-calendar", &[]), ("kalendar", &[]), ("korganizer", &[]), ("gnome-calendar", &[])];
+    &ALL[if kde { 0 } else { 3 }..]
+}
+
+/// O primeiro que abrir; sem nenhum, o erro do preferido.
+fn first_launch(candidates: &[Launch], launch: impl Fn(&str, &[&str]) -> Result<(), String>) -> Result<(), String> {
+    let mut first_error = None;
+    for &(program, args) in candidates {
+        match launch(program, args) {
+            Ok(()) => return Ok(()),
+            Err(error) => _ = first_error.get_or_insert(error),
+        }
+    }
+    Err(first_error.unwrap_or_else(|| "nothing to launch".into()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kde_tries_its_own_apps_first_and_others_stay_the_same() {
+        let names = |list: &[Launch]| list.iter().map(|(program, _)| *program).collect::<Vec<_>>();
+        assert_eq!(names(system_monitors(true))[0], "plasma-systemmonitor");
+        assert_eq!(names(system_monitors(false)), ["gnome-system-monitor", "omarchy-launch-or-focus-tui"]);
+        assert_eq!(names(calendars(true)), ["merkuro-calendar", "kalendar", "korganizer", "gnome-calendar"]);
+        assert_eq!(names(calendars(false)), ["gnome-calendar"]);
+
+        let only_korganizer = |program: &str, _: &[&str]| (program == "korganizer").then_some(()).ok_or_else(|| program.to_string());
+        assert_eq!(first_launch(calendars(true), only_korganizer), Ok(()));
+        assert_eq!(first_launch(calendars(false), only_korganizer), Err("gnome-calendar".into()));
+    }
 
     #[test]
     fn parses_pactl_volume() {
