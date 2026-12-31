@@ -9,7 +9,7 @@ import { ActionFooter } from "../ui/ActionFooter";
 import { Logo } from "../ui/Logo";
 import { useLang, useT } from "../i18n";
 
-const RELEASES_URL = "https://github.com/pier-dock/pier-dock/releases";
+const RELEASES_URL = "https://github.com/morfhq/pier-dock/releases";
 
 function Text({ parts }: { parts: Inline[] }) {
   return (

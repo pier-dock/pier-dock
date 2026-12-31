@@ -15,7 +15,7 @@
 
 ## Installation
 
-Download the installer for your platform from the [latest release](https://github.com/pier-dock/pier-dock/releases/latest).
+Download the installer for your platform from the [latest release](https://github.com/morfhq/pier-dock/releases/latest).
 
 | Platform | File | Notes |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Download the installer for your platform from the [latest release](https://githu
 Run this command as your normal user:
 
 ```sh
-curl -fsSL https://github.com/pier-dock/pier-dock/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/morfhq/pier-dock/releases/latest/download/install.sh | sh
 ```
 
 Or download `install.sh` from the latest release and run it locally:
@@ -61,7 +61,7 @@ On its first launch Pier opens **Settings** and asks whether it should replace y
 
 Hover or focus that indicator to see what needs attention, then activate it to open Settings. The sound panel also shows the dock's scroll and right-click shortcuts.
 
-The installers aren't code-signed yet, so your system warns you the first time you open Pier.
+The installers aren't code-signed yet, so your system warns you the first time you open Pier. The [code signing policy](https://www.pierdock.dev/code-signing-policy) describes how Windows releases will be signed.
 
 - **Windows:** When SmartScreen appears, select **More info**, and then select **Run anyway**.
 - **macOS:** Drag Pier to **Applications** and open it. When macOS says it can't verify the app, go to **System Settings** > **Privacy & Security** and select **Open Anyway**. Alternatively, run `xattr -dr com.apple.quarantine /Applications/Pier.app` in Terminal.
@@ -144,7 +144,7 @@ On GNOME, the Dash comes back automatically.
 
 ## Contributing
 
-Found a bug or have an idea? [Open an issue](https://github.com/pier-dock/pier-dock/issues/new/choose). To build Pier from source, run the tests, or send a pull request, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+Found a bug or have an idea? [Open an issue](https://github.com/morfhq/pier-dock/issues/new/choose). To build Pier from source, run the tests, or send a pull request, see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## License
 

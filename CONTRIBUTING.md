@@ -6,7 +6,7 @@
 
 Thanks for helping out with Pier. This guide covers how to build Pier from source, run the tests, and send a pull request.
 
-To report a bug or suggest a feature, [open an issue](https://github.com/pier-dock/pier-dock/issues/new/choose) and pick the matching template.
+To report a bug or suggest a feature, [open an issue](https://github.com/morfhq/pier-dock/issues/new/choose) and pick the matching template.
 
 ## Project layout
 

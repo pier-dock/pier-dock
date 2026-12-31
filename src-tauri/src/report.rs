@@ -13,7 +13,7 @@ use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 
 use crate::util::ErrStr;
 
-const REPO: &str = "pier-dock/pier-dock";
+const REPO: &str = "morfhq/pier-dock";
 const LOG_NAME: &str = "pier";
 const RECENT_LINES: usize = 200;
 /// O GitHub recusa URLs muito longas; no fallback os logs perdem as linhas mais antigas até caber.
@@ -335,11 +335,11 @@ mod tests {
         let logs: Vec<String> = (0..2000).map(|i| format!("[INFO] line {i} with some text")).collect();
         let url = new_issue_url(Kind::Bug, "Dock froze", "Details", Some(&sample_env()), Some(&logs.join("\n")));
         assert!(url.len() <= MAX_URL, "{}", url.len());
-        assert!(url.starts_with("https://github.com/pier-dock/pier-dock/issues/new?template=bug_report.yml&title=Dock+froze"));
+        assert!(url.starts_with("https://github.com/morfhq/pier-dock/issues/new?template=bug_report.yml&title=Dock+froze"));
         assert!(url.contains("line+1999+with"));
         assert!(!url.contains("line+0+with"));
         let short = new_issue_url(Kind::Feature, "Idea", "Text", None, None);
-        assert_eq!(short, "https://github.com/pier-dock/pier-dock/issues/new?template=feature_request.yml&title=Idea&description=Text");
+        assert_eq!(short, "https://github.com/morfhq/pier-dock/issues/new?template=feature_request.yml&title=Idea&description=Text");
     }
 
     #[test]

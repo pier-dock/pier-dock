@@ -15,7 +15,7 @@
 
 ## Instalação
 
-Baixe o instalador da sua plataforma na [versão mais recente](https://github.com/pier-dock/pier-dock/releases/latest).
+Baixe o instalador da sua plataforma na [versão mais recente](https://github.com/morfhq/pier-dock/releases/latest).
 
 | Plataforma | Arquivo | Observações |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Baixe o instalador da sua plataforma na [versão mais recente](https://github.co
 Execute este comando com seu usuário normal:
 
 ```sh
-curl -fsSL https://github.com/pier-dock/pier-dock/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/morfhq/pier-dock/releases/latest/download/install.sh | sh
 ```
 
 Ou baixe `install.sh` da última release e execute o arquivo localmente:
@@ -61,7 +61,7 @@ Na primeira vez, o Pier abre as **Configurações** e pergunta se deve substitui
 
 Passe o mouse ou foque no indicador para ver o que precisa de atenção e ative-o para abrir as Configurações. O painel de som também mostra os atalhos de rolagem e clique direito da dock.
 
-Os instaladores ainda não têm assinatura de código, então o sistema avisa na primeira vez que você abre o Pier.
+Os instaladores ainda não têm assinatura de código, então o sistema avisa na primeira vez que você abre o Pier. A [política de assinatura de código](https://www.pierdock.dev/pt-br/code-signing-policy) explica como as versões para Windows serão assinadas.
 
 - **Windows:** quando o SmartScreen aparecer, clique em **Mais informações** e depois em **Executar assim mesmo**.
 - **macOS:** arraste o Pier para **Aplicativos** e abra. Quando o macOS disser que não pôde verificar o app, vá em **Ajustes do Sistema** > **Privacidade e Segurança** e clique em **Abrir Mesmo Assim**. Se preferir, rode `xattr -dr com.apple.quarantine /Applications/Pier.app` no Terminal.
@@ -144,7 +144,7 @@ No GNOME, o Dash volta sozinho.
 
 ## Contribuindo
 
-Encontrou um bug ou tem uma ideia? [Abra uma issue](https://github.com/pier-dock/pier-dock/issues/new/choose). Para compilar o Pier a partir do código, rodar os testes ou enviar um pull request, veja o [CONTRIBUTING.pt-BR.md](../CONTRIBUTING.pt-BR.md).
+Encontrou um bug ou tem uma ideia? [Abra uma issue](https://github.com/morfhq/pier-dock/issues/new/choose). Para compilar o Pier a partir do código, rodar os testes ou enviar um pull request, veja o [CONTRIBUTING.pt-BR.md](../CONTRIBUTING.pt-BR.md).
 
 ## Licença
 

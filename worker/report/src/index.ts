@@ -1,12 +1,18 @@
 interface Env {
-  GITHUB_TOKEN: string;
+  /** Where Pier is moving to. Its token only exists after the move (see the README). */
+  NEXT_REPO?: string;
+  NEXT_GITHUB_TOKEN?: string;
   REPO: string;
+  GITHUB_TOKEN?: string;
   LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
 
 const LABELS = ["bug", "enhancement"];
 const MAX_TITLE = 200;
 const MAX_BODY = 60_000;
+
+/** GitHub refused before creating anything, so the next repository can be tried without a duplicate. */
+const REFUSED = [401, 403, 404, 410];
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
@@ -23,20 +29,26 @@ export default {
     if (typeof title !== "string" || !title.trim() || title.length > MAX_TITLE) return json({ error: "invalid title" }, 400);
     if (typeof body !== "string" || body.length > MAX_BODY) return json({ error: "invalid body" }, 400);
 
-    const response = await fetch(`https://api.github.com/repos/${env.REPO}/issues`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-        Accept: "application/vnd.github+json",
-        "User-Agent": "pier-report",
-      },
-      body: JSON.stringify({ title: title.trim(), body, labels: [kind] }),
-    });
-    const issue = await response.json<{ html_url?: string; message?: string }>().catch(() => ({}) as { html_url?: string; message?: string });
-    if (!response.ok || !issue.html_url) {
-      console.error(`github responded ${response.status}: ${issue.message ?? "no message"}`);
-      return json({ error: "could not create the issue" }, 502);
+    const targets = [
+      { repo: env.NEXT_REPO, token: env.NEXT_GITHUB_TOKEN },
+      { repo: env.REPO, token: env.GITHUB_TOKEN },
+    ];
+    for (const { repo, token } of targets) {
+      if (!repo || !token) continue;
+      const response = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "pier-report",
+        },
+        body: JSON.stringify({ title: title.trim(), body, labels: [kind] }),
+      });
+      const issue = await response.json<{ html_url?: string; message?: string }>().catch(() => ({}) as { html_url?: string; message?: string });
+      if (response.ok && issue.html_url) return json({ url: issue.html_url });
+      console.error(`github responded ${response.status} for ${repo}: ${issue.message ?? "no message"}`);
+      if (!REFUSED.includes(response.status)) break;
     }
-    return json({ url: issue.html_url });
+    return json({ error: "could not create the issue" }, 502);
   },
 };

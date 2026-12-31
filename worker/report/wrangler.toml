@@ -5,6 +5,8 @@ workers_dev = true
 
 [vars]
 REPO = "pier-dock/pier-dock"
+# Tried first once the NEXT_GITHUB_TOKEN secret exists (see "Moving the repository" in the README).
+NEXT_REPO = "morfhq/pier-dock"
 
 [[ratelimits]]
 name = "LIMITER"
