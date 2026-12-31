@@ -17,10 +17,10 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::{
     auto_hide, clickable_area_with, edge_name, hit_rect_for, is_dock_bar, layout, pet_rect_for, place_window, place_window_on, position, reveal_strip,
-    set_extra_visible, set_visible, visible_for, want_visible, want_visible_base, Band, Placement, AUTO_HIDE_NEVER, BASE_VISIBLE, BOTTOM, DOCK_LABEL,
+    set_extra_visible, set_visible, visible_for, want_visible, want_visible_base, Placement, AUTO_HIDE_NEVER, BASE_VISIBLE, BOTTOM, DOCK_LABEL,
     FULLSCREEN_ACTIVE, HOVER_GRACE_MS, LEFT, RIGHT, TOP,
 };
-use crate::platform::linux::{gnome_shell, hyprland, layer_shell, x11};
+use crate::platform::linux::{gnome_shell, hyprland, kwin, layer_shell, x11};
 
 /// As docks com o mouse em cima, por rótulo: a folga de hover só vale na janela do cursor, mas
 /// qualquer uma delas revela todas. No Hyprland, que diz as janelas de cada monitor, cada dock
@@ -43,8 +43,6 @@ fn apply_layer(label: &str, window: &gtk::ApplicationWindow, p: &Placement, scal
         0
     };
     layer_shell::apply_dock(label, window, position(), p, zone, scale);
-    // Por último: o script do KWin reposiciona a janela (as âncoras acima recentralizam no KWin).
-    crate::windows_list::kwin_place_update(p.x, p.y, p.width, p.height);
 }
 
 fn activate_wayland(window: &WebviewWindow) {
@@ -127,7 +125,7 @@ fn prepare_window(window: &WebviewWindow) {
 pub fn apply_layout(window: &WebviewWindow) {
     let Some(p) = place_window(window) else { return };
     let reserve = auto_hide() == AUTO_HIDE_NEVER;
-    let center = note_center(window, p.monitor);
+    let center = note_center(window, &p);
     gnome_shell::set_reserved(edge_name(), if reserve { layout().reserved.round() as u32 } else { 0 }, center);
     // Com a extensão, quem reserva é o Shell; struts num cliente XWayland nem sempre valem.
     let strut = if reserve && !gnome_shell::available() { Some(x11_edge()) } else { None };
@@ -137,14 +135,27 @@ pub fn apply_layout(window: &WebviewWindow) {
 /// Posiciona uma dock extra no monitor dela, sem reservar área de trabalho.
 pub fn apply_layout_extra(window: &WebviewWindow, monitor_id: &str) {
     let Some(p) = place_window_on(window, monitor_id) else { return };
-    note_center(window, p.monitor);
+    note_center(window, &p);
     apply_geometry(window, p, None);
 }
 
-fn note_center(window: &WebviewWindow, monitor: Band) -> (i32, i32) {
+/// Guarda o centro do monitor no espaço das janelas do compositor e devolve o físico.
+fn note_center(window: &WebviewWindow, p: &Placement) -> (i32, i32) {
+    let monitor = p.monitor;
     let center = ((monitor.left + monitor.right) / 2, (monitor.top + monitor.bottom) / 2);
-    CENTERS.lock().unwrap().insert(window.label().to_string(), center);
+    let scale = if cursor_is_logical() { p.scale } else { 1.0 };
+    CENTERS.lock().unwrap().insert(window.label().to_string(), scaled_down(center, scale));
     center
+}
+
+fn scaled_down((x, y): (i32, i32), scale: f64) -> (i32, i32) {
+    ((x as f64 / scale).floor() as i32, (y as f64 / scale).floor() as i32)
+}
+
+/// O KWin fala em pixels lógicos; o tao, em lógicos vezes a escala inteira do GTK (também na
+/// escala fracionária), então dividir por ela volta ao espaço do KWin.
+pub fn cursor_is_logical() -> bool {
+    crate::platform::linux::is_native_wayland() && kwin::available()
 }
 
 /// Faz a janela assumir a posição e o tamanho calculados e recorta a região que recebe o mouse.
@@ -371,8 +382,9 @@ pub fn cursor(app: &AppHandle) -> Option<(f64, f64)> {
     if let Some((x, y)) = gnome_shell::pointer() {
         return Some((x as f64, y as f64));
     }
-    if let Some((x, y)) = crate::platform::linux::kwin::pointer() {
-        return Some((x as f64, y as f64));
+    // Sem o primeiro aviso do KWin não há posição: o fallback abaixo diria (0, 0) no Wayland.
+    if kwin::available() {
+        return kwin::pointer().map(|(x, y)| (x as f64, y as f64));
     }
     if let Some((x, y)) = hyprland::pointer() {
         return Some((x as f64, y as f64));
@@ -388,6 +400,13 @@ pub fn top_inset(_monitor: super::Band) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn centers_go_to_logical_pixels() {
+        // 2560x1440 a 150%: o GTK anuncia escala 2 e 1707x960 lógicos, à direita de um 1920 a 100%.
+        assert_eq!(scaled_down((3840 + 1707, 960), 2.0), (2773, 480));
+        assert_eq!(scaled_down((960, 540), 1.0), (960, 540));
+    }
 
     #[test]
     fn hover_belongs_to_each_window() {

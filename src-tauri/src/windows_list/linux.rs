@@ -10,8 +10,6 @@ use super::{mark_dirty, WindowInfo, WindowsSnapshot};
 use crate::dock_window::{Band, DOCK_LABEL};
 use crate::platform::linux::{dbus, desktop_entry, foreign_toplevel, gnome_shell, hyprland, is_native_wayland, is_x11_session, kwin, x11};
 
-pub use crate::platform::linux::kwin::place_update as kwin_place_update;
-
 /// Última janela de outro processo que esteve em foco.
 static LAST_FOREGROUND: AtomicI64 = AtomicI64::new(0);
 /// Um app (não o desktop, a visão geral ou a própria dock) está em foco.

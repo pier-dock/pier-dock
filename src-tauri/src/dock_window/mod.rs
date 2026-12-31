@@ -229,13 +229,17 @@ pub fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
         .collect()
 }
 
-/// O ponto (no espaço do `backend::cursor`) está no monitor? No macOS cada monitor vem em pixels
-/// da própria escala e o cursor em pontos: a comparação é em pontos.
+/// O ponto (no espaço do `backend::cursor`) está no monitor? No macOS e no KWin cada monitor vem em
+/// pixels da própria escala e o cursor em pontos lógicos: a comparação é nos lógicos.
 fn contains(monitor: &Monitor, x: f64, y: f64) -> bool {
-    let scale = if cfg!(target_os = "macos") { monitor.scale_factor() } else { 1.0 };
+    let scale = if backend::cursor_is_logical() { monitor.scale_factor() } else { 1.0 };
     let (pos, size) = (monitor.position(), monitor.size());
-    let (left, top) = (pos.x as f64 / scale, pos.y as f64 / scale);
-    let (width, height) = (size.width as f64 / scale, size.height as f64 / scale);
+    rect_contains((pos.x, pos.y), (size.width, size.height), scale, (x, y))
+}
+
+fn rect_contains(pos: (i32, i32), size: (u32, u32), scale: f64, (x, y): (f64, f64)) -> bool {
+    let (left, top) = (pos.0 as f64 / scale, pos.1 as f64 / scale);
+    let (width, height) = (size.0 as f64 / scale, size.1 as f64 / scale);
     x >= left && x < left + width && y >= top && y < top + height
 }
 
@@ -742,6 +746,8 @@ pub(crate) struct Placement {
     /// Limites do monitor onde a janela ficou.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(crate) monitor: Band,
+    /// Escala do monitor onde a janela ficou.
+    scale: f64,
 }
 
 /// Retângulo `(x, y, largura, altura)` da janela na borda dada. `inset` é o que não pertence às
@@ -784,7 +790,7 @@ pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Opt
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }
     PLACEMENTS.lock().unwrap().get_or_insert_with(HashMap::new).insert(window.label().to_string(), (x, y));
-    Some(Placement { x, y, width, height, band: reserved_band(bounds, reserved), monitor: bounds })
+    Some(Placement { x, y, width, height, band: reserved_band(bounds, reserved), monitor: bounds, scale })
 }
 
 /// Posiciona a janela na borda escolhida do monitor da dock, encostada na tela.
@@ -866,6 +872,16 @@ mod tests {
         assert!(!is_dock_bar("dock-extra-0#previews"));
         assert!(!is_dock_bar("dock#previews"));
         assert!(!is_dock_bar("panel-calendar"));
+    }
+
+    #[test]
+    fn a_logical_cursor_finds_its_scaled_monitor() {
+        // Monitor lógico 1707x960 em x=1920, que o GTK anuncia com escala 2 (150% no KWin).
+        let (pos, size) = ((3840, 0), (3414, 1920));
+        assert!(rect_contains(pos, size, 2.0, (1920.0, 0.0)));
+        assert!(rect_contains(pos, size, 2.0, (3626.0, 959.0)));
+        assert!(!rect_contains(pos, size, 2.0, (1919.0, 500.0)));
+        assert!(!rect_contains(pos, size, 2.0, (3627.0, 500.0)));
     }
 
     #[test]
