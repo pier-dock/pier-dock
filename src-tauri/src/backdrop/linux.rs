@@ -35,8 +35,9 @@ pub fn supported() -> bool {
     if gnome_shell::glass_supported() {
         return true;
     }
-    static KWIN: OnceLock<bool> = OnceLock::new();
-    *KWIN.get_or_init(|| x11::get().map(|x| x.blur_supported()).unwrap_or(false))
+    // Perguntado a cada vez: o efeito pode ser desligado com o Pier aberto, e aí o próximo painel
+    // já sai sólido.
+    x11::get().is_some_and(|x| x.blur_supported())
 }
 
 /// Faixas `[x, y, largura, altura]` que cobrem um retângulo de cantos arredondados (pixels).
@@ -80,6 +81,11 @@ fn blur_bands(backdrops: &[Backdrop], scale: f64) -> Vec<[u32; 4]> {
 
 fn apply(window: &WebviewWindow, backdrops: &[Backdrop]) {
     let Ok(gtk_window) = window.gtk_window() else { return };
+    // Um painel ainda escondido não tem janela no X, e a região se perdia. No Wayland não: o
+    // layer-shell precisa agir antes disso.
+    if super::active() && !crate::platform::linux::is_native_wayland() {
+        gtk_window.realize();
+    }
     let Some(xid) = gtk_window.window().and_then(|g| g.downcast::<gdkx11::X11Window>().ok()).map(|x| x.xid() as u32) else {
         return;
     };
