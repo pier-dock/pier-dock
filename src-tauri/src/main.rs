@@ -169,6 +169,8 @@ fn main() {
     platform::linux::desktop_integration::install_if_needed();
     if std::env::args().any(|a| a == "--restore-taskbar") {
         taskbar::restore();
+        #[cfg(target_os = "linux")]
+        taskbar::wait();
         return;
     }
     #[cfg(windows)]
@@ -313,6 +315,7 @@ fn main() {
             platform::platform_info,
             i18n::system_language,
             platform::platform_setup,
+            platform::panel_status,
             permissions::permissions,
             permissions::permission_action,
             updater::check_update,
@@ -341,6 +344,11 @@ fn main() {
             backdrop::init_blur(blur);
             if hide_taskbar {
                 taskbar::hide();
+            }
+            // Painéis do Plasma que um crash deixou escondidos, com a opção já desligada.
+            #[cfg(target_os = "linux")]
+            if !hide_taskbar {
+                platform::linux::plasma_panel::restore();
             }
             #[cfg(windows)]
             {
@@ -402,6 +410,8 @@ fn main() {
         }
         RunEvent::Exit => {
             taskbar::restore();
+            #[cfg(target_os = "linux")]
+            taskbar::wait();
             updater::finish_restart(app);
         }
         _ => {}
