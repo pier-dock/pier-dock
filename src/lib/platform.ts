@@ -24,12 +24,12 @@ export const keys = {
 };
 
 /** Textos que mudam conforme o sistema, no idioma atual. */
-export function labels() {
+export function labels(desktop?: string) {
   const t = dict().platform;
   return {
     startButton: t.startButton[os],
     autostart: t.autostart[os],
-    nativeBar: t.nativeBar[os],
+    nativeBar: desktop === "kde" ? t.nativeBarKde : t.nativeBar[os],
     quit: t.quit[os],
     dropHint: t.dropHint[os],
     autoHideNever: t.autoHideNever[os],

@@ -264,7 +264,7 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
 
 .welcome {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   padding: 14px 16px;
   border-radius: 10px;
@@ -290,6 +290,54 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
 .welcome-actions {
   display: flex;
   gap: 8px;
+}
+
+/* Guia do primeiro uso: os passos empilhados ao lado do símbolo. */
+.welcome-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.welcome-text h2 {
+  margin: 0;
+  outline: none;
+}
+
+.welcome-text ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.welcome-text ul.welcome-tabs {
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-tabs li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.welcome-tabs strong {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.welcome-footer {
+  align-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 /* Seções */

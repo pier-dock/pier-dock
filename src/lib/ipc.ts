@@ -530,6 +530,8 @@ export interface PlatformInfo {
   os: "windows" | "linux" | "macos";
   windowList: "ok" | "needs-extension" | "needs-relogin" | "needs-accessibility" | "x11-only" | "unsupported";
   hideNative: boolean;
+  /** No Linux, o ambiente detectado; nos outros sistemas, "other". */
+  desktop: "gnome" | "kde" | "hyprland" | "other";
   shortcuts: boolean;
   /** O sistema desenha o vidro; sem ele o material é sempre sólido. */
   glass: boolean;
@@ -779,6 +781,8 @@ export const ipc = {
 
   platformInfo: () => invoke<PlatformInfo>("platform_info"),
   systemLanguage: () => invoke<Lang>("system_language"),
+  /** Espera o último pedido sobre os painéis do Plasma e diz como ficou. */
+  panelStatus: () => invoke<"ok" | "waiting" | "failed">("panel_status"),
   platformSetup: (action: "install-extension" | "request-accessibility") => invoke<void>("platform_setup", { action }),
   listMonitors: () => invoke<MonitorInfo[]>("list_monitors"),
   extraDockMonitor: () => invoke<string | null>("extra_dock_monitor"),

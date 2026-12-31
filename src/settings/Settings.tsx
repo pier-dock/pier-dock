@@ -9,7 +9,7 @@ import { useConfig } from "../store/config";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Logo } from "../ui/Logo";
 import { PlatformNotice } from "./PlatformNotice";
-import { Welcome } from "./Welcome";
+import { SYSTEM_STEP, Welcome } from "./Welcome";
 import type { TabProps } from "./shared";
 import { AppsTab } from "./tabs/AppsTab";
 import { WidgetCount, WidgetsTab } from "./tabs/WidgetsTab";
@@ -59,10 +59,15 @@ export function Settings() {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const refreshPlatform = () => void ipc.platformInfo().then(setPlatform).catch(() => {});
   useEffect(refreshPlatform, []);
-  const [firstRun, setFirstRun] = useState(false);
+  // Passo do guia aberto, ou `null`. No primeiro uso ele abre sozinho; depois, só pela aba Geral.
+  const [guide, setGuide] = useState<number | null>(null);
   useEffect(() => {
-    ipc.firstRun().then(setFirstRun).catch(() => {});
+    ipc.firstRun().then((first) => first && setGuide(0)).catch(() => {});
   }, []);
+  const closeGuide = () => {
+    setGuide(null);
+    tabRefs.current[tab]?.focus();
+  };
 
   useEffect(() => {
     const unlisten = listen<string>("settings-tab", (e) => {
@@ -95,7 +100,7 @@ export function Settings() {
   };
   const props: TabProps = scoped
     ? { config: profileView(config, editingId), update: (p) => void scopedUpdate(update, editingId)(p), platform }
-    : { config, update: (p) => void update(p), platform, editProfile };
+    : { config, update: (p) => void update(p), platform, editProfile, openGuide: () => setGuide(0) };
   const { Content } = TABS.find((t) => t.id === tab)!;
   const contentKey = scoped ? `${tab}:${editingId}` : tab;
 
@@ -143,8 +148,9 @@ export function Settings() {
             {scoped && <ProfileScope config={config} editingId={editingId} onChange={setEditing} />}
             {tab === "appearance" && <RestoreAppearance config={config} update={props.update} />}
           </div>
-          <PlatformNotice platform={platform} refresh={refreshPlatform} />
-          {firstRun && <Welcome platform={platform} update={props.update} done={() => setFirstRun(false)} />}
+          {/* O passo do sistema já traz este aviso. */}
+          {guide !== SYSTEM_STEP && <PlatformNotice platform={platform} refresh={refreshPlatform} />}
+          {guide !== null && <Welcome step={guide} setStep={setGuide} platform={platform} refresh={refreshPlatform} done={closeGuide} />}
           {scoped && editingId !== config.activeProfile && <p className="field-hint profile-scope-hint">{t.profiles.notActive}</p>}
           <ErrorBoundary key={contentKey}>
             <Content {...props} />

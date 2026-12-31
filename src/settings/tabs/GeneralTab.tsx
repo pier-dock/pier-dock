@@ -55,7 +55,7 @@ function permissionSummary(permissions: Permission[], t: Dict["permissions"]) {
   return parts.join(" · ");
 }
 
-export function GeneralTab({ config, update, platform }: TabProps) {
+export function GeneralTab({ config, update, platform, openGuide }: TabProps) {
   const [autostart, setAutostart] = useState<boolean | null>(null);
   const [version, setVersion] = useState("");
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ kind: "checking" });
@@ -66,8 +66,8 @@ export function GeneralTab({ config, update, platform }: TabProps) {
   const [reviewing, setReviewing] = useState(false);
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [extensionUpdated, setExtensionUpdated] = useState(false);
-  const { general: t, report: reportT, permissions: permissionsT } = useT();
-  const platformLabels = labels();
+  const { general: t, report: reportT, permissions: permissionsT, welcome: welcomeT } = useT();
+  const platformLabels = labels(platform?.desktop);
 
   const checkUpdate = () => {
     setUpdateStatus({ kind: "checking" });
@@ -215,6 +215,11 @@ export function GeneralTab({ config, update, platform }: TabProps) {
             </button>
           )}
         </Row>
+        <Row label={welcomeT.reopen}>
+          <button className="btn" onClick={openGuide}>
+            {welcomeT.reopenButton}
+          </button>
+        </Row>
         <Row label={t.feedback}>
           <button className="btn" onClick={() => setReport("feature")}>
             {reportT.suggestFeature}
@@ -228,7 +233,7 @@ export function GeneralTab({ config, update, platform }: TabProps) {
             {t.resetAll}
           </button>
         </Row>
-        <Row label={platformLabels.quit} description={t.restoreHint[os]}>
+        <Row label={platformLabels.quit} description={platform?.desktop === "kde" ? t.restoreHintKde : t.restoreHint[os]}>
           <button className="btn" onClick={() => ipc.quit()}>
             {t.quit}
           </button>
