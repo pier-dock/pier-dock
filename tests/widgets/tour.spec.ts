@@ -299,3 +299,11 @@ test("a bubble that doesn't fit the dock moves to Settings", async ({ page }) =>
   await expect(bubble(page)).toHaveCount(0);
   await expectCall(page, "set_tour_rect", { rect: null });
 });
+
+test("a dock stop never scrolls the dock window", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 280 });
+  await openMock(page, "view=dock", stopOnDock("dockApp"));
+  await expect(bubble(page)).toBeVisible();
+  await page.waitForTimeout(1800);
+  expect(await page.evaluate(() => [document.documentElement.scrollTop, document.body.scrollTop, document.querySelector(".dock-root")!.scrollTop])).toEqual([0, 0, 0]);
+});

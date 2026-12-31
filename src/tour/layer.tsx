@@ -49,7 +49,7 @@ export function useStill() {
  * O retângulo do alvo, acompanhando rolagem, redimensionamento e mudanças na página. Nada fica
  * rodando parado: cada medida vem de um evento, juntado num quadro só.
  */
-export function useTargetRect(target: string | undefined, all: boolean, key: string, onMissing: () => void) {
+export function useTargetRect(target: string | undefined, all: boolean, key: string, onMissing: () => void, scroll = true) {
   const [rect, setRect] = useState<Rect | null>(null);
   const missing = useRef(onMissing);
   missing.current = onMissing;
@@ -65,7 +65,7 @@ export function useTargetRect(target: string | undefined, all: boolean, key: str
     let last: Rect | null = null;
     let settle: number[] = [];
     const resize = new ResizeObserver(() => schedule());
-    const reveal = (el: HTMLElement) => el.scrollIntoView({ block: "center", inline: "nearest", behavior: still ? "auto" : "smooth" });
+    const reveal = (el: HTMLElement) => scroll && el.scrollIntoView({ block: "center", inline: "nearest", behavior: still ? "auto" : "smooth" });
     // Rolar à mão vale mais que o acerto do tour.
     const release = () => settle.forEach((id) => window.clearTimeout(id));
     window.addEventListener("wheel", release, { passive: true });
@@ -113,7 +113,7 @@ export function useTargetRect(target: string | undefined, all: boolean, key: str
       window.removeEventListener("scroll", schedule, true);
       document.removeEventListener("transitionend", schedule, true);
     };
-  }, [target, all, key, still]);
+  }, [target, all, key, still, scroll]);
   return rect;
 }
 
