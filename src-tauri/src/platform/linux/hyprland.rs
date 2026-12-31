@@ -18,7 +18,7 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
 use crate::dock_window::Band;
-use crate::shortcuts::accel::Accel;
+use crate::shortcuts::accel::{Accel, Key};
 use crate::shortcuts::registry::{Binding, Status};
 
 const MINIMIZED: &str = "special:minimized";
@@ -395,8 +395,7 @@ impl Bind {
     }
 
     /// Usa a mesma combinação, pelo código ou pelo nome da tecla (o do layout dos EUA ou o atual).
-    fn uses(&self, accel: Accel) -> bool {
-        let localized = crate::shortcuts::layout::localize(accel).key;
+    fn uses(&self, accel: Accel, localized: &Key) -> bool {
         let aliases: &[&str] = match accel.key.sym {
             "prior" => &["page_up"],
             "next" => &["page_down"],
@@ -410,7 +409,9 @@ impl Bind {
 
 /// A combinação já é de um atalho do usuário?
 fn taken(binds: &[Bind], accel: Accel) -> bool {
-    binds.iter().any(|b| !b.own() && b.uses(accel))
+    // O nome da tecla no layout atual, lido uma vez só.
+    let localized = crate::shortcuts::layout::localize(accel).key;
+    binds.iter().any(|b| !b.own() && b.uses(accel, localized))
 }
 
 /// As configurações e as novidades abrem flutuando: lado a lado com outras janelas elas ficariam

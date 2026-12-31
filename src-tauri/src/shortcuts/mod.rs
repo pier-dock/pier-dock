@@ -107,7 +107,11 @@ fn sync_now(app: &AppHandle, registry: &mut Registry, target: &mut Target, reset
     }
     // Suspensos, o que se mostra continua sendo o resultado da última vez.
     if !suspended {
-        let status = registry.statuses();
+        // Sem quem registre (um compositor que não deixa), nenhum atalho vale.
+        let status = match now {
+            Target::None => wanted.into_iter().map(|b| (b.action, Status::Refused)).collect(),
+            _ => registry.statuses(),
+        };
         *STATUS.lock().unwrap() = status.clone();
         let _ = app.emit("shortcuts-changed", status);
     }
