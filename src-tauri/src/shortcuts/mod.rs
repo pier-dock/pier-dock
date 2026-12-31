@@ -1,0 +1,259 @@
+//! Os atalhos globais. O registro recebe a lista de `(ação, atalho)` calculada da config e aplica
+//! as diferenças no backend do sistema; quem decide o que um atalho faz é a dock, pelo id da ação.
+//!
+//! Tudo passa por uma thread só: os registros são em ordem e não travam a interface.
+
+pub mod accel;
+pub mod layout;
+pub mod plan;
+pub mod registry;
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::{Mutex, OnceLock};
+
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
+
+use accel::Accel;
+use registry::{Backend, Binding, Registry, Status};
+
+enum Message {
+    /// `reset`: o backend perdeu o que tinha (extensão recarregada, `hyprctl reload`).
+    Sync { reset: bool },
+    Suspend(bool, Option<Sender<()>>),
+}
+
+static QUEUE: OnceLock<Sender<Message>> = OnceLock::new();
+static APP: OnceLock<AppHandle> = OnceLock::new();
+/// A lista em vigor, para saber a ação dos backends que avisam pelo atalho.
+static BOUND: Mutex<Vec<Binding>> = Mutex::new(Vec::new());
+static STATUS: Mutex<BTreeMap<String, Status>> = Mutex::new(BTreeMap::new());
+/// Gravando um atalho nas configurações: os do Pier não podem disparar.
+static SUSPENDED: AtomicBool = AtomicBool::new(false);
+/// O registrado no plugin e a combinação da lista (a tecla registrada muda com o layout).
+static PLUGIN: Mutex<Vec<(Shortcut, Accel)>> = Mutex::new(Vec::new());
+
+pub fn start(app: AppHandle) {
+    let (queue, messages) = channel();
+    if APP.set(app.clone()).is_err() || QUEUE.set(queue).is_err() {
+        return;
+    }
+    std::thread::spawn(move || {
+        let mut registry = Registry::new();
+        let mut target = Target::None;
+        for message in messages {
+            let (mut reset, mut done) = (false, None);
+            match message {
+                Message::Sync { reset: r } => reset = r,
+                Message::Suspend(suspended, reply) => {
+                    SUSPENDED.store(suspended, Ordering::SeqCst);
+                    done = reply;
+                }
+            }
+            sync_now(&app, &mut registry, &mut target, reset);
+            if let Some(done) = done {
+                let _ = done.send(());
+            }
+        }
+    });
+    sync();
+}
+
+fn send(message: Message) {
+    if let Some(queue) = QUEUE.get() {
+        let _ = queue.send(message);
+    }
+}
+
+/// A config mudou.
+pub fn sync() {
+    send(Message::Sync { reset: false });
+}
+
+/// O backend (re)apareceu sem os atalhos.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn reapply() {
+    send(Message::Sync { reset: true });
+}
+
+pub fn resume() {
+    send(Message::Suspend(false, None));
+}
+
+fn sync_now(app: &AppHandle, registry: &mut Registry, target: &mut Target, reset: bool) {
+    let suspended = SUSPENDED.load(Ordering::SeqCst);
+    let wanted = if suspended {
+        Vec::new()
+    } else {
+        let config = app.state::<crate::config::ConfigState>();
+        let config = config.0.lock().unwrap();
+        plan::bindings(&config.pinned_apps, &config.app_shortcuts)
+    };
+    let now = Target::current();
+    if now != *target {
+        registry.apply(&[], &mut Current(app, *target));
+        registry.forget();
+        *target = now;
+    } else if reset {
+        registry.forget();
+    }
+    if !suspended {
+        *BOUND.lock().unwrap() = wanted.clone();
+    }
+    if now != Target::None {
+        registry.apply(&wanted, &mut Current(app, now));
+    }
+    // Suspensos, o que se mostra continua sendo o resultado da última vez.
+    if !suspended {
+        let status = registry.statuses();
+        *STATUS.lock().unwrap() = status.clone();
+        let _ = app.emit("shortcuts-changed", status);
+    }
+}
+
+/// Quem registra os atalhos nesta sessão.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Target {
+    None,
+    /// `tauri_plugin_global_shortcut`: Windows, macOS e sessões X11.
+    Plugin,
+    #[cfg(target_os = "linux")]
+    Gnome,
+    #[cfg(target_os = "linux")]
+    Hyprland,
+    #[cfg(target_os = "linux")]
+    Kde,
+}
+
+impl Target {
+    #[cfg(not(target_os = "linux"))]
+    fn current() -> Self {
+        Self::Plugin
+    }
+
+    #[cfg(target_os = "linux")]
+    fn current() -> Self {
+        use crate::platform::linux::{gnome_shell, hyprland, is_x11_session, kwin};
+        if gnome_shell::available() {
+            Self::Gnome
+        } else if is_x11_session() {
+            Self::Plugin
+        } else if hyprland::available() {
+            Self::Hyprland
+        } else if kwin::available() {
+            Self::Kde
+        } else {
+            Self::None
+        }
+    }
+}
+
+struct Current<'a>(&'a AppHandle, Target);
+
+impl Backend for Current<'_> {
+    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+    fn apply(&mut self, removed: &[Binding], added: &[Binding], all: &[Binding]) -> Vec<Status> {
+        match self.1 {
+            Target::None => vec![Status::Unknown; added.len()],
+            Target::Plugin => apply_plugin(self.0, removed, added),
+            #[cfg(target_os = "linux")]
+            Target::Gnome => crate::platform::linux::gnome_shell::apply_shortcuts(added, all),
+            #[cfg(target_os = "linux")]
+            Target::Hyprland => crate::platform::linux::hyprland::apply_shortcuts(removed, added),
+            #[cfg(target_os = "linux")]
+            Target::Kde => {
+                use crate::platform::linux::kglobalaccel;
+                kglobalaccel::listen(press_action);
+                kglobalaccel::apply(removed, added)
+            }
+        }
+    }
+}
+
+fn plugin_shortcut(accel: Accel) -> Option<Shortcut> {
+    let mut mods = Modifiers::empty();
+    mods.set(Modifiers::CONTROL, accel.mods.ctrl);
+    mods.set(Modifiers::ALT, accel.mods.alt);
+    mods.set(Modifiers::SHIFT, accel.mods.shift);
+    mods.set(Modifiers::SUPER, accel.mods.meta);
+    let code: Code = layout::localize(accel).key.code.parse().ok()?;
+    Some(Shortcut::new(Some(mods), code))
+}
+
+fn apply_plugin(app: &AppHandle, removed: &[Binding], added: &[Binding]) -> Vec<Status> {
+    let manager = app.global_shortcut();
+    for binding in removed {
+        // Solta o que foi registrado, não o que o layout de agora daria. A trava não atravessa a
+        // chamada ao plugin, que roda na thread principal.
+        let found = PLUGIN.lock().unwrap().iter().find(|(_, a)| *a == binding.accel).map(|(s, _)| *s);
+        let Some(shortcut) = found else { continue };
+        let _ = manager.unregister(shortcut);
+        PLUGIN.lock().unwrap().retain(|(s, _)| *s != shortcut);
+    }
+    added
+        .iter()
+        .map(|binding| {
+            let Some(shortcut) = plugin_shortcut(binding.accel) else { return Status::Refused };
+            if let Err(e) = manager.register(shortcut) {
+                log::info!("o sistema recusou {}: {e}", binding.accel);
+                return Status::Refused;
+            }
+            PLUGIN.lock().unwrap().push((shortcut, binding.accel));
+            // O macOS aceita o registro mesmo quando outro programa já usa a combinação.
+            if cfg!(target_os = "macos") { Status::Unknown } else { Status::Active }
+        })
+        .collect()
+}
+
+/// Um atalho do plugin foi apertado.
+pub fn plugin_pressed(shortcut: &Shortcut) {
+    let accel = PLUGIN.lock().unwrap().iter().find(|(s, _)| s == shortcut).map(|(_, a)| *a);
+    if let Some(accel) = accel {
+        press(accel);
+    }
+}
+
+fn action_of(bound: &[Binding], accel: Accel) -> Option<String> {
+    bound.iter().find(|b| b.accel == accel).map(|b| b.action.clone())
+}
+
+/// Para os backends que avisam qual combinação foi apertada.
+pub fn press(accel: Accel) {
+    let action = action_of(&BOUND.lock().unwrap(), accel);
+    if let Some(action) = action {
+        press_action(&action);
+    }
+}
+
+pub fn press_action(action: &str) {
+    if SUSPENDED.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Some(app) = APP.get() {
+        let _ = app.emit_to(crate::dock_window::DOCK_LABEL, "shortcut-action", action);
+    }
+}
+
+/// Antes de sair: o que sobreviveria ao processo (no Hyprland e no KDE).
+pub fn release() {
+    #[cfg(target_os = "linux")]
+    {
+        crate::platform::linux::hyprland::release_shortcuts();
+        crate::platform::linux::kglobalaccel::release_all();
+    }
+}
+
+#[tauri::command]
+pub fn shortcut_status() -> BTreeMap<String, Status> {
+    STATUS.lock().unwrap().clone()
+}
+
+/// Volta só depois de os atalhos serem soltos, para a combinação chegar à janela que grava.
+#[tauri::command]
+pub async fn suspend_shortcuts(suspended: bool) -> Result<(), String> {
+    let (done, wait) = channel();
+    send(Message::Suspend(suspended, Some(done)));
+    tauri::async_runtime::spawn_blocking(move || wait.recv_timeout(std::time::Duration::from_secs(3)).map_err(|e| e.to_string())).await.map_err(|e| e.to_string())?
+}
