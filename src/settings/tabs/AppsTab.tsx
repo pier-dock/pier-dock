@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Folder, LayoutGrid, Minus, Pin, Search } from "luci
 import { ipc, type AppEntry, type Config } from "../../lib/ipc";
 import { keys, labels } from "../../lib/platform";
 import { useAppIcon } from "../../hooks/useIcon";
-import { iconKeyForEntry } from "../../dock/apps";
+import { iconKeyForEntry, notPinned } from "../../dock/apps";
 import { AppFolders } from "./AppFolders";
 import { activeFolders, addDivider, appKey, folderKey, isDivider, isFolderKey, LAUNCHER_KEY, moveAmong, removeItem, resolveOrder, START_KEY } from "../../dock/order";
 import { Section } from "../../ui/Card";
@@ -59,11 +59,10 @@ export function AppsTab({ config, update }: TabProps) {
   };
 
   const q = normalize(query);
-  const pinnedIds = useMemo(() => new Set(config.pinnedApps.map((p) => p.id)), [config.pinnedApps]);
   const visibleItems = items.filter((k) => !q || normalize(nameOf(k)).includes(q));
   const results = useMemo(
-    () => (installed ?? []).filter((a) => !pinnedIds.has(a.id) && (!q || normalize(a.name).includes(q))).slice(0, 80),
-    [installed, q, pinnedIds],
+    () => notPinned(installed ?? [], config.pinnedApps).filter((a) => !q || normalize(a.name).includes(q)).slice(0, 80),
+    [installed, q, config.pinnedApps],
   );
 
   const move = (key: string, delta: -1 | 1) => {
