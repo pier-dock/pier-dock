@@ -29,22 +29,6 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   color: var(--text-warning);
 }
 
-.welcome-text {
-  flex: 1;
-}
-
-.welcome-text h2 {
-  margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.welcome-text p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
 .settings {
   --glass-blur: var(--window-blur);
   height: 100%;
