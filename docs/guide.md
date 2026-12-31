@@ -11,7 +11,7 @@
 - **App folders:** drag one pinned app onto another and hold until the outline turns solid to keep both in a folder. Click it to open the apps, and rename it in the panel.
 - **GitHub at a glance:** The pull request and review counts can show an icon or a text label, so their meanings are visible without hovering.
 - **AI agents:** Sessions from Claude Code, Codex, opencode, and Gemini CLI at a glance, and a click jumps to the terminal or IDE that started one. Clawd or a Pokémon can walk along the dock while a session runs, and a system notification sound can play when one asks for permission (silent while Do Not Disturb is on).
-- **And more:** Keyboard shortcuts for the apps in position 1 to 9, one-click updates, and an interface in English, Portuguese and Turkish.
+- **And more:** Keyboard shortcuts you can edit for each app, one-click updates, and an interface in English, Portuguese and Turkish.
 
 ## Installation
 
@@ -84,6 +84,7 @@ In-app updates work with the Windows installer, the macOS app, and the AppImage 
 - **Drag** a widget onto another, or onto a group card, and hold until the outline turns solid to create or extend a group. Click the card to open the group; use each widget's X to remove it or **Ungroup** to undo the group.
 - In the sound panel, **Default output** selects the system output; **App audio** shows the controls for individual apps. On supported platforms, each app can use a separate output.
 - **Press** <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> (<kbd>Control</kbd>+<kbd>Option</kbd>+<kbd>1</kbd>…<kbd>9</kbd> on macOS) to open or focus the app in that position.
+- **Change a shortcut** in **Settings** > **Apps**: click it and press the new combination (<kbd>Esc</kbd> cancels). It needs <kbd>Ctrl</kbd>, <kbd>Alt</kbd>, or <kbd>Super</kbd>/<kbd>Cmd</kbd> with another key; function keys also work alone. A custom shortcut follows the app when it moves, works past the ninth position, and takes over the default of a position that used the same combination. Open the app's row to clear it or restore the default. If the system refuses a combination, it is marked **Inactive**; macOS and older GNOME extensions don't report this. On GNOME, custom shortcuts need the latest Pier extension. A shortcut is tied to the key's position and shown with its US-layout name, so on other layouts the letter shown may differ from the one printed on the key.
 
 ## Platform notes
 
@@ -109,7 +110,7 @@ macOS has some limitations compared to Windows:
 
 ### Linux
 
-Pier supports GNOME 45 to 51 on Wayland and X11 through its GNOME Shell extension. The extension also draws the blurred glass material behind the dock and its panels, with rounded corners, on GNOME. On Wayland compositors with `zwlr_layer_shell_v1` and `libgtk-layer-shell` installed (such as KDE Plasma 6, Hyprland, and wlroots compositors like Sway), Pier runs natively as a layer surface: on KDE Plasma 6 it lists and controls windows, reserves screen space, handles fullscreen hiding, tracks the cursor, and registers shortcuts via KWin scripting; on Hyprland (including Omarchy) it does the same through Hyprland's own socket, shows window previews when `grim` is installed, and with a dock on every display each one hides on its own; on wlroots compositors with `zwlr_foreign_toplevel_manager_v1` it lists and controls windows and reserves screen space. On X11 sessions it lists windows and reserves screen space via EWMH (and blurs with KWin on KDE). Without layer-shell on Wayland (such as GNOME without the extension or systems missing `libgtk-layer-shell`), it falls back to XWayland. Pinned apps and widgets work everywhere.
+Pier supports GNOME 45 to 51 on Wayland and X11 through its GNOME Shell extension. The extension also draws the blurred glass material behind the dock and its panels, with rounded corners, on GNOME. On Wayland compositors with `zwlr_layer_shell_v1` and `libgtk-layer-shell` installed (such as KDE Plasma 6, Hyprland, and wlroots compositors like Sway), Pier runs natively as a layer surface: on KDE Plasma 6 it lists and controls windows, reserves screen space, handles fullscreen hiding, tracks the cursor, and registers shortcuts through KDE's global shortcut service (KGlobalAccel); on Hyprland (including Omarchy) it does the same through Hyprland's own socket, shows window previews when `grim` is installed, and with a dock on every display each one hides on its own; on wlroots compositors with `zwlr_foreign_toplevel_manager_v1` it lists and controls windows and reserves screen space. On X11 sessions it lists windows and reserves screen space via EWMH (and blurs with KWin on KDE). Without layer-shell on Wayland (such as GNOME without the extension or systems missing `libgtk-layer-shell`), it falls back to XWayland. Pinned apps and widgets work everywhere.
 
 To use the glass material, keep the dock on another monitor, or have it follow the cursor on GNOME, you need version 6 of the extension. If **Settings** > **General** offers to update it, select **Update the extension**, and then log out and log back in.
 
