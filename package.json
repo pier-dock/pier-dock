@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "tauri": "tauri",
-    "test": "node --test 'src/**/*.test.ts'",
+    "test": "node --test 'src/**/*.test.ts' 'worker/**/*.test.ts'",
     "test:ui": "playwright test",
     "lint": "eslint ."
   },
