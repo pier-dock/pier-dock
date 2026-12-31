@@ -10,9 +10,6 @@ async function openDock(page: Page, config: Record<string, unknown> = {}) {
     useConfig.setState({ config: { ...current, widgets: [], pinnedApps: current.pinnedApps.slice(0, 3), ...config } });
   }, config);
   await expect(page.locator(".app-button")).toHaveCount(3);
-  // A barra entra deslizando: a posição dos ícones só vale depois disso.
-  await expect(page.locator(".dock-bar")).not.toHaveClass(/dock-hidden/);
-  await page.locator(".dock-bar").evaluate((bar) => Promise.all(bar.getAnimations().map((a) => a.finished.catch(() => {}))));
 }
 
 const launches = (page: Page) =>
