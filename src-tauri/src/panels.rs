@@ -126,7 +126,8 @@ fn activate_x11(panel: &WebviewWindow) {
             let xid = gtk_window.window().and_then(|w| w.downcast::<gdkx11::X11Window>().ok()).map(|w| w.xid() as u32);
             if let (Some(xid), Some(x11)) = (xid, crate::platform::linux::x11::get()) {
                 // O gerenciador ainda pode não conhecer a janela: insiste um pouco.
-                std::thread::spawn(move || {
+                // Sem `thread::spawn`: ele entra em pânico, e num callback do GTK isso aborta o Pier.
+                let _ = std::thread::Builder::new().spawn(move || {
                     for _ in 0..10 {
                         x11.activate(xid);
                         std::thread::sleep(Duration::from_millis(50));
