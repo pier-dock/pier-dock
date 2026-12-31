@@ -82,3 +82,13 @@ test("fixar um app aberto usa o instalado, ou monta a entrada pela primeira jane
   assert.equal(entry.exe, "C:\\Apps\\notepad.exe");
   assert.equal(entry.aumid, null);
 });
+
+test("no Linux, um app web instalado não cai no navegador fixado", () => {
+  const brave: AppEntry = { id: "brave", name: "Brave", target: "brave", exe: "/opt/brave/brave", aumid: "brave-browser.desktop" };
+  const web: AppEntry = { id: "basecamp", name: "Basecamp", target: "basecamp", exe: "/usr/bin/launch-webapp", aumid: "Basecamp.desktop" };
+  const window = win({ exe: "/opt/brave/brave", aumid: "Basecamp.desktop" });
+  const apps = buildDockApps([brave], [window], true, [brave, web]);
+  assert.deepEqual(apps.map((a) => [a.name, a.windows.length]), [["Brave", 0], ["Basecamp", 1]]);
+  // Sem entrada própria na lista de instalados, continua valendo o executável.
+  assert.equal(buildDockApps([brave], [window], true, [brave])[0]!.windows.length, 1);
+});

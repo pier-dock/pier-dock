@@ -31,16 +31,16 @@ pub struct Rect {
     pub height: f64,
 }
 
-/// O material escolhido nas configurações é o vidro (e não o sólido).
-static GLASS: AtomicBool = AtomicBool::new(true);
+/// Desfocar o que está atrás: vale para o vidro e para o sólido, que só tem a tinta mais opaca.
+static BLUR: AtomicBool = AtomicBool::new(true);
 
 pub fn supported() -> bool {
     backend::supported()
 }
 
-/// Desenhar o vidro: o usuário escolheu o vidro e o sistema sabe desenhá-lo.
+/// Desenhar o desfoque: os efeitos não estão reduzidos e o sistema sabe desenhá-lo.
 pub fn active() -> bool {
-    GLASS.load(Ordering::SeqCst) && supported()
+    BLUR.load(Ordering::SeqCst) && supported()
 }
 
 /// O vidro da barra da dock nasce escondido enquanto ela está fora da tela (abrindo o Pier), para
@@ -49,14 +49,13 @@ fn starts_hidden(key: &str) -> bool {
     crate::dock_window::is_dock_bar(key) && !crate::dock_window::visible_for(key)
 }
 
-pub fn init_material(material: &str) {
-    GLASS.store(material != "solid", Ordering::SeqCst);
+pub fn init_blur(blur: bool) {
+    BLUR.store(blur, Ordering::SeqCst);
 }
 
-/// Troca o material de todas as janelas abertas.
-pub fn set_material(app: &AppHandle, material: &str) {
-    let glass = material != "solid";
-    if GLASS.swap(glass, Ordering::SeqCst) == glass {
+/// Liga ou desliga o desfoque de todas as janelas abertas.
+pub fn set_blur(app: &AppHandle, blur: bool) {
+    if BLUR.swap(blur, Ordering::SeqCst) == blur {
         return;
     }
     for window in app.webview_windows().values() {

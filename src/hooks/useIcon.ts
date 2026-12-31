@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { ipc, type AppEntry } from "../lib/ipc";
 import { ImageCache } from "../lib/imageCache";
-import { normalizePack, resolvePackIcon, type PackTarget } from "../lib/iconPack";
+import { normalizePack, packDrawing, type IconPack, type PackTarget } from "../lib/iconPack";
+import { styleIcon } from "../lib/iconStyle";
 import { useConfig } from "../store/config";
 import type { DockApp } from "../dock/apps";
 
@@ -51,10 +52,39 @@ function toPackTarget(item: DockApp | AppEntry, iconKey: string): PackTarget {
   };
 }
 
-/** Resolves an app's icon, honoring the active `iconPack` setting before falling back to the OS icon. */
-export function useAppIcon(item: DockApp | AppEntry, iconKey: string, small = false): string | null {
-  const pack = normalizePack(useConfig((s) => s.config?.iconPack));
-  const packed = resolvePackIcon(toPackTarget(item, iconKey), pack);
-  const native = useIcon(packed ? null : iconKey, small);
-  return packed ?? native;
+const styled = new ImageCache(256, 12 * 1024 * 1024);
+
+/** O ícone do app no estilo do pacote: o do próprio sistema, redesenhado, ou o logo que o pacote traz. */
+function loadPackIcon(target: PackTarget, iconKey: string, pack: Exclude<IconPack, "system">, small: boolean): Promise<string | null> {
+  const drawing = packDrawing(target, pack);
+  const size = small ? 96 : 256;
+  if (drawing?.fixed) {
+    const { url, logo } = drawing;
+    if (!logo) return Promise.resolve(url);
+    return styled.load(`${pack}:${small ? "s" : "l"}:${logo}`, () => styleIcon(logo, pack, { size, keepPlate: true }).catch(() => null).then((own) => own ?? url));
+  }
+  return styled.load(`${pack}:${small ? "s" : "l"}:${iconKey}:${drawing?.brand ? target.id ?? target.name : ""}`, async () => {
+    const native = await loadIcon(iconKey, small);
+    if (!native) return drawing?.url ?? null;
+    const own = await styleIcon(native, pack, { size, drawn: !!drawing?.brand }).catch(() => null);
+    return own ?? drawing?.url ?? native;
+  });
+}
+
+/** Resolves an app's icon in `pack` (default: the one picked in the settings). */
+export function useAppIcon(item: DockApp | AppEntry, iconKey: string, small = false, pack?: IconPack): string | null {
+  const saved = useConfig((s) => s.config?.iconPack);
+  const active = pack ?? normalizePack(saved);
+  const [src, setSrc] = useState<string | null>(null);
+  const target = toPackTarget(item, iconKey);
+  const targetKey = JSON.stringify(target);
+  useEffect(() => {
+    let alive = true;
+    const load = active === "system" ? loadIcon(iconKey, small) : loadPackIcon(JSON.parse(targetKey), iconKey, active, small);
+    load.then((s) => alive && setSrc(s));
+    return () => {
+      alive = false;
+    };
+  }, [targetKey, iconKey, small, active]);
+  return src;
 }

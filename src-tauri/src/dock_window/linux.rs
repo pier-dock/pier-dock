@@ -20,10 +20,11 @@ use super::{
     set_extra_visible, set_visible, visible_for, want_visible, want_visible_base, Band, Placement, AUTO_HIDE_NEVER, BASE_VISIBLE, BOTTOM, DOCK_LABEL,
     FULLSCREEN_ACTIVE, HOVER_GRACE_MS, LEFT, RIGHT, TOP,
 };
-use crate::platform::linux::{gnome_shell, layer_shell, x11};
+use crate::platform::linux::{gnome_shell, hyprland, layer_shell, x11};
 
 /// As docks com o mouse em cima, por rótulo: a folga de hover só vale na janela do cursor, mas
-/// qualquer uma delas revela todas.
+/// qualquer uma delas revela todas. No Hyprland, que diz as janelas de cada monitor, cada dock
+/// decide por si.
 static HOVER: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 static CENTERS: Mutex<BTreeMap<String, (i32, i32)>> = Mutex::new(BTreeMap::new());
 
@@ -66,7 +67,7 @@ pub fn init(window: &WebviewWindow) {
 }
 
 /// Uma dock extra recebe a mesma preparação da principal. A visibilidade dela também é decidida
-/// pela thread da principal, e só a principal reserva área de trabalho.
+/// na thread da principal, e só a principal reserva área de trabalho.
 pub fn init_extra(window: &WebviewWindow, monitor_id: &str) {
     prepare_window(window);
     apply_layout_extra(window, monitor_id);
@@ -237,6 +238,12 @@ fn fullscreen_for(label: &str) -> bool {
     center.is_some_and(crate::windows_list::fullscreen_at)
 }
 
+/// Há um app à vista no monitor da dock `label`? (só no Hyprland)
+fn occupied_for(label: &str) -> bool {
+    let center = CENTERS.lock().unwrap().get(label).copied();
+    center.is_some_and(hyprland::occupied_at)
+}
+
 fn cover(window: &WebviewWindow, covered: bool) {
     if covered {
         let _ = window.hide();
@@ -255,7 +262,8 @@ fn cover(window: &WebviewWindow, covered: bool) {
 /// região de input delas coerente com isso.
 fn start_visibility_thread(window: WebviewWindow) {
     std::thread::spawn(move || {
-        let mut hover_until = Instant::now();
+        let per_monitor = hyprland::available();
+        let mut hover_until: BTreeMap<String, Instant> = BTreeMap::new();
         // O frontend monta segundos depois da thread subir; cobrir a entrada dele também.
         let mut wake_until = Instant::now();
         let mut was_ready = false;
@@ -266,18 +274,22 @@ fn start_visibility_thread(window: WebviewWindow) {
             std::thread::sleep(Duration::from_millis(tick_ms));
             let now = Instant::now();
             let hovered = HOVER.lock().unwrap().clone();
-            if !hovered.is_empty() {
-                hover_until = now + Duration::from_millis(HOVER_GRACE_MS);
+            for label in &hovered {
+                hover_until.insert(label.clone(), now + Duration::from_millis(HOVER_GRACE_MS));
             }
-            let hovering = now < hover_until;
-            let base = want_visible_base(hovering, crate::windows_list::app_has_focus);
+            hover_until.retain(|_, until| now < *until);
+            // A dock também fica enquanto o painel que ela abriu estiver aberto.
+            let hovering_on = |label: &str| hover_until.contains_key(label) || crate::panels::owns_open_panel(label);
+            let hovering = if per_monitor { hovering_on(DOCK_LABEL) } else { !hover_until.is_empty() };
+            let app_focused = || if per_monitor { occupied_for(DOCK_LABEL) } else { crate::windows_list::app_has_focus() };
+            let base = want_visible_base(hovering, app_focused);
             BASE_VISIBLE.store(base, Ordering::SeqCst);
 
             let fullscreen = fullscreen_for(DOCK_LABEL);
             if fullscreen != FULLSCREEN_ACTIVE.swap(fullscreen, Ordering::SeqCst) {
                 cover(&window, fullscreen);
             }
-            set_visible(&window, want_visible(hovering, crate::windows_list::app_has_focus));
+            set_visible(&window, want_visible(hovering, app_focused));
 
             let mut visibility = Vec::new();
             for (label, dock) in window.app_handle().webview_windows() {
@@ -290,7 +302,8 @@ fn start_visibility_thread(window: WebviewWindow) {
                     if changed {
                         cover(&dock, fullscreen);
                     }
-                    set_extra_visible(&dock, BASE_VISIBLE.load(Ordering::SeqCst) && !fullscreen);
+                    let base = if per_monitor { want_visible_base(hovering_on(&label), || occupied_for(&label)) } else { base };
+                    set_extra_visible(&dock, base && !fullscreen);
                 }
                 let visible = visible_for(&label);
                 visibility.push((label, visible));
@@ -354,6 +367,9 @@ pub fn cursor(app: &AppHandle) -> Option<(f64, f64)> {
         return Some((x as f64, y as f64));
     }
     if let Some((x, y)) = crate::platform::linux::kwin::pointer() {
+        return Some((x as f64, y as f64));
+    }
+    if let Some((x, y)) = hyprland::pointer() {
         return Some((x as f64, y as f64));
     }
     app.cursor_position().ok().map(|c| (c.x, c.y))

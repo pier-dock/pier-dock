@@ -2,6 +2,7 @@ import { unpinApp } from "../dock/order";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Menu } from "@tauri-apps/api/menu";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
+import { menuPoint } from "../lib/menuPoint";
 import { Search } from "lucide-react";
 import { ipc, type AppEntry } from "../lib/ipc";
 import { iconKeyForEntry } from "../dock/apps";
@@ -93,7 +94,7 @@ export function Launcher() {
   const onContextMenu = (e: React.MouseEvent, app: AppEntry) => {
     e.preventDefault();
     e.stopPropagation();
-    showMenu(app);
+    showMenu(app, menuPoint(e));
   };
 
   // Pelo teclado o menu abre embaixo do item selecionado, não onde o ponteiro estiver.

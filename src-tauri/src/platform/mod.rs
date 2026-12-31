@@ -27,6 +27,8 @@ pub struct PlatformInfo {
     pub liquid_glass: bool,
     /// Dá para ler o cursor em qualquer monitor (a dock pode seguir o cursor)?
     pub follow_cursor: bool,
+    /// Os menus nativos precisam de uma posição na janela que os abre (Hyprland).
+    pub anchor_menus: bool,
     /// A área reservada acompanha a dock fora do monitor principal? Falso só com a extensão do
     /// GNOME anterior à versão 4.
     pub reserve_any_monitor: bool,
@@ -47,7 +49,7 @@ pub async fn platform_info(window: tauri::WebviewWindow) -> Result<PlatformInfo,
 
 #[cfg(windows)]
 fn info() -> PlatformInfo {
-    PlatformInfo { os: "windows", window_list: "ok", hide_native: true, shortcuts: true, glass: crate::backdrop::supported(), glass_needs_extension: false, liquid_glass: false, follow_cursor: true, reserve_any_monitor: true, fullscreen_per_monitor: true }
+    PlatformInfo { os: "windows", window_list: "ok", hide_native: true, shortcuts: true, glass: crate::backdrop::supported(), glass_needs_extension: false, liquid_glass: false, follow_cursor: true, anchor_menus: false, reserve_any_monitor: true, fullscreen_per_monitor: true }
 }
 
 #[cfg(target_os = "linux")]
@@ -100,7 +102,9 @@ pub fn on_terminate(cleanup: fn()) {
     std::thread::spawn(move || {
         if let Some(signal) = signals.forever().next() {
             cleanup();
-            std::process::exit(128 + signal);
+            // Sem os destrutores de `std::process::exit`: a thread principal ainda desenha, e desmontar
+            // o driver de vídeo embaixo dela derrubava o processo.
+            signal_hook::low_level::exit(128 + signal);
         }
     });
 }

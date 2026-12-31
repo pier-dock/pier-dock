@@ -539,6 +539,8 @@ export interface PlatformInfo {
   liquidGlass: boolean;
   /** Dá para ler o cursor em qualquer monitor (a dock pode seguir o cursor). */
   followCursor: boolean;
+  /** Os menus nativos precisam de uma posição na janela que os abre (Hyprland). */
+  anchorMenus: boolean;
   /** A área reservada acompanha a dock fora do monitor principal (falso com a extensão do GNOME antiga). */
   reserveAnyMonitor: boolean;
   fullscreenPerMonitor: boolean;

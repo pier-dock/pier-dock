@@ -21,7 +21,7 @@ Baixe o instalador da sua plataforma na [versão mais recente](https://github.co
 | --- | --- | --- |
 | Windows 10 e 11 | `Pier_x.y.z_x64-setup.exe` | Instala em `%LOCALAPPDATA%\Pier`, sem pedir administrador. |
 | macOS 12 ou mais recente | `Pier_x.y.z_universal.dmg` | Roda nativamente em Macs com Apple Silicon e Intel. |
-| Linux (GNOME 45 a 51, KDE Plasma 6) | `install.sh` (recomendado), `Pier_x.y.z_amd64.deb` ou `Pier_x.y.z_amd64.AppImage` | O instalador configura o AppImage, o comando e a entrada no menu, sem sudo ou FUSE. Instale o `.deb` com `sudo apt install ./Pier_x.y.z_amd64.deb`, ou torne o AppImage executável com `chmod +x` e rode-o. No KDE Plasma não é preciso mais nada; no GNOME, instale a extensão pelas configurações do Pier. |
+| Linux (GNOME 45 a 51, KDE Plasma 6, Hyprland e Omarchy) | `install.sh` (recomendado), `Pier_x.y.z_amd64.deb` ou `Pier_x.y.z_amd64.AppImage` | O instalador configura o AppImage, o comando e a entrada no menu, sem sudo ou FUSE. Instale o `.deb` com `sudo apt install ./Pier_x.y.z_amd64.deb`, ou torne o AppImage executável com `chmod +x` e rode-o. No KDE Plasma e no Hyprland não é preciso mais nada; no GNOME, instale a extensão pelas configurações do Pier. |
 
 #### Instalador para Linux
 
@@ -109,7 +109,7 @@ O macOS tem algumas limitações em relação ao Windows:
 
 ### Linux
 
-O Pier oferece suporte ao GNOME 45 a 51, em Wayland e X11, pela extensão do GNOME Shell. A extensão também desenha o material de vidro desfocado atrás da dock e dos painéis, com cantos arredondados, no GNOME. Em compositors Wayland com `zwlr_layer_shell_v1` e `libgtk-layer-shell` instalados (como KDE Plasma 6 e compositors wlroots como Sway ou Hyprland), o Pier roda nativamente como layer surface: no KDE Plasma 6 ele lista e controla janelas, reserva espaço na tela, oculta em tela cheia, acompanha o cursor e registra atalhos via script do KWin; em compositors wlroots com `zwlr_foreign_toplevel_manager_v1` ele lista e controla janelas e reserva espaço na tela. Em sessões X11, lista janelas e reserva espaço via EWMH (e aplica o blur do KWin no KDE). Sem layer-shell no Wayland, ele cai para o XWayland. Apps fixados e widgets funcionam em todos.
+O Pier oferece suporte ao GNOME 45 a 51, em Wayland e X11, pela extensão do GNOME Shell. A extensão também desenha o material de vidro desfocado atrás da dock e dos painéis, com cantos arredondados, no GNOME. Em compositors Wayland com `zwlr_layer_shell_v1` e `libgtk-layer-shell` instalados (como KDE Plasma 6, Hyprland e compositors wlroots como Sway), o Pier roda nativamente como layer surface: no KDE Plasma 6 ele lista e controla janelas, reserva espaço na tela, oculta em tela cheia, acompanha o cursor e registra atalhos via script do KWin; no Hyprland (inclusive no Omarchy) ele faz o mesmo pelo socket do próprio Hyprland, mostra as prévias das janelas quando o `grim` está instalado e, com uma dock em cada monitor, cada uma se oculta por conta própria; em compositors wlroots com `zwlr_foreign_toplevel_manager_v1` ele lista e controla janelas e reserva espaço na tela. Em sessões X11, lista janelas e reserva espaço via EWMH (e aplica o blur do KWin no KDE). Sem layer-shell no Wayland, ele cai para o XWayland. Apps fixados e widgets funcionam em todos.
 
 Para usar o material de vidro, deixar a dock em outro monitor ou fazer ela seguir o cursor no GNOME, você precisa da versão 6 da extensão. Se **Configurações** > **Geral** oferecer a atualização, clique em **Atualizar a extensão** e depois encerre a sessão e entre de novo.
 

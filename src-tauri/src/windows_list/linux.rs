@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter};
 
 use super::{mark_dirty, WindowInfo, WindowsSnapshot};
 use crate::dock_window::{Band, DOCK_LABEL};
-use crate::platform::linux::{dbus, desktop_entry, foreign_toplevel, gnome_shell, is_native_wayland, is_x11_session, kwin, x11};
+use crate::platform::linux::{dbus, desktop_entry, foreign_toplevel, gnome_shell, hyprland, is_native_wayland, is_x11_session, kwin, x11};
 
 pub use crate::platform::linux::kwin::place_update as kwin_place_update;
 
@@ -41,6 +41,9 @@ fn note_fullscreen(state: Fullscreen) {
 }
 
 pub fn fullscreen_at(point: (i32, i32)) -> bool {
+    if hyprland::available() {
+        return hyprland::fullscreen_at(point);
+    }
     FULLSCREEN.lock().unwrap().at(point)
 }
 
@@ -55,6 +58,10 @@ pub fn start(app: AppHandle) {
         x11::watch(mark_dirty);
     } else if kwin::available() {
         kwin::start(mark_dirty, move |index| {
+            let _ = app.emit_to(DOCK_LABEL, "shortcut-app", index);
+        });
+    } else if hyprland::available() {
+        hyprland::start(mark_dirty, move |index| {
             let _ = app.emit_to(DOCK_LABEL, "shortcut-app", index);
         });
     } else if is_native_wayland() {
@@ -143,6 +150,25 @@ pub fn snapshot() -> WindowsSnapshot {
                 badge: 0,
             })
             .collect()
+    } else if let Some(state) = hyprland::state() {
+        match state.active.and_then(|id| state.windows.iter().find(|w| w.id == id)) {
+            Some(active) => note_focus(active.id, active.pid, true),
+            None => APP_FOCUSED.store(false, Ordering::SeqCst),
+        }
+        state
+            .windows
+            .into_iter()
+            .filter(|w| w.pid != own as u32)
+            .map(|w| WindowInfo {
+                id: w.id,
+                exe: exe_of(w.pid),
+                aumid: resolve_aumid(&w.class, &w.initial_class),
+                title: w.title,
+                minimized: w.minimized,
+                pid: w.pid,
+                badge: 0,
+            })
+            .collect()
     } else if let Some(list) = foreign_toplevel::list_windows() {
         if let Some(active) = list.iter().find(|w| w.activated) {
             LAST_FOREGROUND.store(active.id, Ordering::SeqCst);
@@ -200,6 +226,9 @@ pub fn is_minimized(id: i64) -> bool {
     if let Some(snap) = kwin::list_windows() {
         return snap.windows.iter().any(|w| w.id == id && w.minimized);
     }
+    if let Some(state) = hyprland::state() {
+        return state.windows.iter().any(|w| w.id == id && w.minimized);
+    }
     if let Some(list) = foreign_toplevel::list_windows() {
         return list.iter().any(|w| w.id == id && w.minimized);
     }
@@ -211,6 +240,8 @@ pub fn activate(id: i64) {
         let _ = shell.activate(id as u64);
     } else if kwin::available() {
         kwin::activate(id);
+    } else if hyprland::available() {
+        hyprland::activate(id);
     } else if foreign_toplevel::available() {
         foreign_toplevel::activate(id);
     } else if let Some(x) = x11_session() {
@@ -224,6 +255,8 @@ pub fn minimize(id: i64) {
         let _ = shell.minimize(id as u64);
     } else if kwin::available() {
         kwin::minimize(id);
+    } else if hyprland::available() {
+        hyprland::minimize(id);
     } else if foreign_toplevel::available() {
         foreign_toplevel::minimize(id);
     } else if let Some(x) = x11_session() {
@@ -236,6 +269,8 @@ pub fn close(id: i64) {
         let _ = shell.close(id as u64);
     } else if kwin::available() {
         kwin::close(id);
+    } else if hyprland::available() {
+        hyprland::close(id);
     } else if foreign_toplevel::available() {
         foreign_toplevel::close_window(id);
     } else if let Some(x) = x11_session() {
@@ -255,6 +290,9 @@ pub fn toggle_desktop() -> Result<(), String> {
             return shell.toggle_desktop().map_err(|e| e.to_string());
         }
     }
+    if hyprland::available() {
+        return hyprland::toggle_desktop();
+    }
     kwin_toggle_desktop()
 }
 
@@ -266,11 +304,14 @@ fn kwin_toggle_desktop() -> Result<(), String> {
     kwin.call_method("showDesktop", &(!showing,)).map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Prévia de uma janela. Só vale quando a lista vem do X11, aí o id é um XID de verdade; com a
+/// Prévia de uma janela. Só vale quando a lista vem do Hyprland ou do X11 (aí o id é um XID de verdade); com a
 /// extensão do GNOME os ids são do Shell e capturar por eles pegaria outra janela.
 pub fn thumbnail(id: i64) -> Option<Vec<u8>> {
     if gnome_shell::list_windows().is_some() {
         return None;
+    }
+    if hyprland::available() {
+        return super::png_thumbnail(hyprland::thumbnail(id)?);
     }
     super::png_thumbnail(x11_session()?.thumbnail(id as u32)?)
 }

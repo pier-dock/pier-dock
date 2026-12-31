@@ -9,7 +9,7 @@ import { useCalendar } from "../../hooks/useCalendar";
 import { cycles } from "../../popovers/Pomodoro";
 import { Row } from "../../ui/Card";
 import { Segmented } from "../../ui/Segmented";
-import { Switch } from "../../ui/Switch";
+import { Checkbox } from "../../ui/Checkbox";
 import type { TabProps } from "../shared";
 import { useT, dict } from "../../i18n";
 
@@ -420,7 +420,7 @@ function AgentAlertSoundOptions({ config, update }: OptionsProps) {
   return (
     <>
       <Row label={t.agentSoundLabel} description={t.agentSoundHint}>
-        <Switch
+        <Checkbox
           label={t.agentSoundLabel}
           checked={enabled}
           disabled={!enabled && sounds.length === 0}

@@ -1,22 +1,29 @@
 import { normalize } from "../../popovers/launcherSearch";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Folder, LayoutGrid, Minus, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Folder, LayoutGrid, Minus, Pin, Search } from "lucide-react";
 import { ipc, type AppEntry, type Config } from "../../lib/ipc";
 import { keys, labels } from "../../lib/platform";
 import { useAppIcon } from "../../hooks/useIcon";
 import { iconKeyForEntry } from "../../dock/apps";
 import { AppFolders } from "./AppFolders";
-import { activeFolders, appKey, folderKey, isDivider, isFolderKey, LAUNCHER_KEY, moveAmong, removeItem, resolveOrder, START_KEY } from "../../dock/order";
-import { Card, Row, SectionLabel } from "../../ui/Card";
+import { activeFolders, addDivider, appKey, folderKey, isDivider, isFolderKey, LAUNCHER_KEY, moveAmong, removeItem, resolveOrder, START_KEY } from "../../dock/order";
+import { Section } from "../../ui/Card";
+import { Checkbox } from "../../ui/Checkbox";
 import { Kbd } from "../../ui/Kbd";
+import { ListToolbar } from "../ListToolbar";
 import type { TabProps } from "../shared";
 import { useT } from "../../i18n";
 
-function AppIconImg({ entry, size }: { entry: AppEntry; size: number }) {
-  const src = useAppIcon(entry, iconKeyForEntry(entry), size <= 40);
-  const style = { width: size, height: size };
+const ICON_SIZE = 22;
+
+function AppIconImg({ entry }: { entry: AppEntry }) {
+  const src = useAppIcon(entry, iconKeyForEntry(entry), true);
+  const style = { width: ICON_SIZE, height: ICON_SIZE };
   return src ? <img className="row-icon" style={style} src={src} alt="" /> : <span className="row-icon placeholder" style={style} />;
 }
+
+const glyphOf = (key: string) =>
+  isFolderKey(key) ? <Folder size={13} /> : key === START_KEY ? <Search size={13} /> : key === LAUNCHER_KEY ? <LayoutGrid size={13} /> : <Minus size={13} />;
 
 /** Itens da aba Apps: apps fixados, o botão de apps e os separadores (os widgets têm a aba deles). */
 const isAppsItem = (config: Config) => {
@@ -28,8 +35,10 @@ const isAppsItem = (config: Config) => {
 export function AppsTab({ config, update }: TabProps) {
   const [installed, setInstalled] = useState<AppEntry[] | null>(null);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
-  const t = useT().apps;
+  const [filter, setFilter] = useState<"all" | "pinned" | "installed">("all");
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const { apps: t, common, dock, settings } = useT();
+  const filterLabel = settings.filter;
   const platformLabels = labels();
   useEffect(() => {
     ipc.listInstalledApps().then(setInstalled).catch(() => setInstalled([]));
@@ -38,7 +47,6 @@ export function AppsTab({ config, update }: TabProps) {
   const appsByKey = new Map(config.pinnedApps.map((p) => [appKey(p.id), p]));
   const among = isAppsItem(config);
   const items = resolveOrder(config).filter(among);
-  const current = selected && items.includes(selected) ? selected : (items.find((k) => appsByKey.has(k)) ?? items[0]);
   const foldersByKey = new Map(activeFolders(config).map((f) => [folderKey(f.id), f]));
   const folderName = useT().folders.defaultName;
   const nameOf = (key: string) =>
@@ -63,130 +71,124 @@ export function AppsTab({ config, update }: TabProps) {
     if (patch) update(patch);
   };
   const remove = (key: string) => update(removeItem(config, key));
-  const pin = (app: AppEntry) => {
-    update({ pinnedApps: [...config.pinnedApps, app] });
-    setSelected(appKey(app.id));
-  };
+  const pin = (app: AppEntry) => update({ pinnedApps: [...config.pinnedApps, app] });
+
+  const showPinned = filter !== "installed";
+  const showInstalled = filter !== "pinned";
+  const empty = !!q && !(showPinned && visibleItems.length) && !(showInstalled && results.length) && installed !== null;
 
   return (
-    <div className="split">
-      <div className="split-list">
-        <label className="search-field">
-          <Search size={16} aria-hidden />
-          <span className="visually-hidden">{t.search}</span>
-          <input placeholder={t.searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        <div className="list-scroll">
-          <SectionLabel aside={items.length}>{t.pinned}</SectionLabel>
+    <>
+      <ListToolbar
+        label={t.search}
+        placeholder={t.searchPlaceholder}
+        query={query}
+        onQuery={setQuery}
+        filterLabel={filterLabel}
+        filter={filter}
+        onFilter={setFilter}
+        filters={[
+          { value: "all", label: t.filterAll },
+          { value: "pinned", label: `${t.pinned} (${items.length})` },
+          { value: "installed", label: t.installed },
+        ]}
+      />
+      {empty && <p className="table-empty">{t.noResults(query.trim())}</p>}
+
+      {showPinned && (!q || visibleItems.length > 0) && (
+        <Section
+          title={t.pinned}
+          icon={Pin}
+          aside={
+            <button className="btn" onClick={() => update((c) => addDivider(c))}>
+              {dock.addDivider}
+            </button>
+          }
+        >
+          <div className="table-head apps-grid" aria-hidden>
+            <span>{t.name}</span>
+            <span>{t.shortcutColumn}</span>
+          </div>
           {visibleItems.map((key) => {
             const app = appsByKey.get(key);
             const shortcut = shortcutOf(key);
+            const name = nameOf(key);
+            const position = items.indexOf(key) + 1;
+            const open = key === expanded;
             return (
-              <button key={key} className="list-item" aria-current={key === current} onClick={() => setSelected(key)}>
-                {app ? (
-                  <AppIconImg entry={app} size={24} />
-                ) : (
-                  <span className="row-icon glyph">
-                    {isFolderKey(key) ? <Folder size={14} /> : key === START_KEY ? <Search size={14} /> : key === LAUNCHER_KEY ? <LayoutGrid size={14} /> : <Minus size={14} />}
-                  </span>
+              <div key={key} className="table-item" data-open={open || undefined}>
+                <div className="table-row apps-grid">
+                  <button className="table-name" aria-expanded={open} onClick={() => setExpanded(open ? null : key)}>
+                    {app ? <AppIconImg entry={app} /> : <span className="row-icon glyph">{glyphOf(key)}</span>}
+                    <span className="table-text">{name}</span>
+                  </button>
+                  <span>{shortcut && <Kbd keys={shortcut} />}</span>
+                  <Checkbox checked label={t.inDock(name)} onChange={() => remove(key)} />
+                </div>
+                {open && (
+                  <div className="table-detail">
+                    {app && (
+                      <span className="table-detail-text">
+                        <span className="detail-path">{app.target}</span>
+                        <span>{shortcut ? t.shortcutHint : t.noShortcut}</span>
+                      </span>
+                    )}
+                    <span className="stepper">
+                      {common.positionOf(position, items.length)}
+                      <button className="btn btn-icon" aria-label={common.moveUp} disabled={position <= 1} onClick={() => move(key, -1)}>
+                        <ArrowUp size={14} />
+                      </button>
+                      <button className="btn btn-icon" aria-label={common.moveDown} disabled={position >= items.length} onClick={() => move(key, 1)}>
+                        <ArrowDown size={14} />
+                      </button>
+                    </span>
+                    <button className="btn btn-danger" onClick={() => remove(key)}>
+                      {t.remove}
+                    </button>
+                  </div>
                 )}
-                <span className="list-item-name">{nameOf(key)}</span>
-                {shortcut && <Kbd keys={shortcut} />}
-              </button>
+              </div>
             );
           })}
-          <p className="list-hint">{t.reorderHint(platformLabels.dropHint)}</p>
-          <AppFolders config={config} update={update} />
-          {!config.showStartButton && (
-            <button className="btn-text" onClick={() => update({ showStartButton: true })}>
-              <Plus size={14} aria-hidden /> {t.showStartButton(platformLabels.startButton)}
-            </button>
-          )}
-          {!config.showLauncher && (
-            <button className="btn-text" onClick={() => update({ showLauncher: true })}>
-              <Plus size={14} aria-hidden /> {t.showLauncher}
-            </button>
-          )}
-          <SectionLabel aside={installed ? results.length : undefined}>{t.installed}</SectionLabel>
-          {installed === null && <p className="list-hint">{t.loadingApps}</p>}
-          {results.map((app) => (
-            <div key={app.id} className="list-item static">
-              <AppIconImg entry={app} size={24} />
-              <span className="list-item-name muted">{app.name}</span>
-              <button className="icon-button" aria-label={t.pinApp(app.name)} title={t.pin} onClick={() => pin(app)}>
-                <Plus size={16} />
+          <div className="section-foot">
+            <p className="field-hint">{t.reorderHint(platformLabels.dropHint)}</p>
+            {!config.showStartButton && (
+              <button className="btn" onClick={() => update({ showStartButton: true })}>
+                {t.showStartButton(platformLabels.startButton)}
               </button>
+            )}
+            {!config.showLauncher && (
+              <button className="btn" onClick={() => update({ showLauncher: true })}>
+                {t.showLauncher}
+              </button>
+            )}
+          </div>
+        </Section>
+      )}
+
+      {showPinned && !q && <AppFolders config={config} update={update} />}
+
+      {showInstalled && (!q || results.length > 0) && (
+        <Section title={t.installed} icon={LayoutGrid}>
+          {installed === null && (
+            <div className="section-foot">
+              <p className="field-hint">{t.loadingApps}</p>
+            </div>
+          )}
+          {results.map((app) => (
+            <div key={app.id} className="table-item">
+              <div className="table-row apps-grid">
+                <span className="table-name">
+                  <AppIconImg entry={app} />
+                  <span className="table-text">{app.name}</span>
+                </span>
+                <span />
+                <Checkbox checked={false} label={t.inDock(app.name)} onChange={() => pin(app)} />
+              </div>
             </div>
           ))}
-        </div>
-      </div>
-      {current && (
-        <ItemDetail
-          name={nameOf(current)}
-          app={appsByKey.get(current)}
-          glyph={isFolderKey(current) ? <Folder size={24} /> : current === START_KEY ? <Search size={24} /> : <Minus size={24} />}
-          shortcut={shortcutOf(current)}
-          position={items.indexOf(current) + 1}
-          total={items.length}
-          onMove={(delta) => move(current, delta)}
-          onRemove={() => remove(current)}
-        />
+        </Section>
       )}
-    </div>
-  );
-}
-
-function ItemDetail({
-  name,
-  app,
-  glyph,
-  shortcut,
-  position,
-  total,
-  onMove,
-  onRemove,
-}: {
-  name: string;
-  app?: AppEntry;
-  glyph: React.ReactNode;
-  shortcut: string | null;
-  position: number;
-  total: number;
-  onMove: (delta: -1 | 1) => void;
-  onRemove: () => void;
-}) {
-  const t = useT();
-  return (
-    <div className="split-detail">
-      <div className="detail-head">
-        {app ? <AppIconImg entry={app} size={56} /> : <span className="row-icon glyph large">{glyph}</span>}
-        <div className="detail-title">
-          <span className="detail-name">{name}</span>
-          {app && <span className="detail-path">{app.target}</span>}
-        </div>
-      </div>
-      <Card>
-        {app && (
-          <Row label={t.apps.shortcut} description={shortcut ? t.apps.shortcutHint : t.apps.noShortcut}>
-            {shortcut ? <Kbd keys={shortcut} /> : <span className="row-value">—</span>}
-          </Row>
-        )}
-        <Row label={t.apps.position} description={t.common.dragInDock}>
-          <span className="row-value">{t.common.positionOf(position, total)}</span>
-          <button className="icon-button bordered" aria-label={t.common.moveUp} disabled={position <= 1} onClick={() => onMove(-1)}>
-            <ArrowUp size={16} />
-          </button>
-          <button className="icon-button bordered" aria-label={t.common.moveDown} disabled={position >= total} onClick={() => onMove(1)}>
-            <ArrowDown size={16} />
-          </button>
-        </Row>
-      </Card>
-      <div className="detail-actions">
-        <button className="btn btn-danger" onClick={onRemove}>
-          <Trash2 size={15} aria-hidden />
-          {t.apps.remove}
-        </button>
-      </div>
-    </div>
+    </>
   );
 }

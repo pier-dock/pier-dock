@@ -48,7 +48,7 @@ export function iconKeyForEntry(entry: AppEntry): string {
   return entry.target;
 }
 
-function findPinned(pinned: AppEntry[], w: WindowInfo): number {
+function findPinned(pinned: AppEntry[], w: WindowInfo, installed: AppEntry[]): number {
   if (w.aumid) {
     const byAumid = pinned.findIndex((p) => p.aumid && lower(p.aumid) === lower(w.aumid));
     if (byAumid >= 0) return byAumid;
@@ -57,7 +57,9 @@ function findPinned(pinned: AppEntry[], w: WindowInfo): number {
     if (lower(w.aumid).includes("_crx_")) return -1;
   }
   if (!w.exe) return -1;
-  return pinned.findIndex((p) => p.exe && lower(p.exe) === lower(w.exe));
+  // No Linux, um app web instalado também roda no executável do navegador, mas tem o `.desktop` dele.
+  const ownApp = os === "linux" && !!w.aumid && installed.some((a) => lower(a.aumid) === lower(w.aumid));
+  return pinned.findIndex((p) => p.exe && lower(p.exe) === lower(w.exe) && !(ownApp && p.aumid));
 }
 
 /** App instalado correspondente a uma janela: dá nome e ícone certos (ex.: PWAs que rodam no chrome.exe). */
@@ -96,7 +98,7 @@ export function buildDockApps(
   const running = new Map<string, DockApp>();
 
   for (const w of windows) {
-    const idx = findPinned(pinned, w);
+    const idx = findPinned(pinned, w, installed);
     if (idx >= 0) {
       pinnedApps[idx].windows.push(w);
       continue;

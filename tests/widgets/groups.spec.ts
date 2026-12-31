@@ -59,7 +59,7 @@ test("settings lists a group, dissolves it and creates another", async ({ page }
 
   const groups = page.getByRole("region", { name: "Groups" });
   await expect(groups.getByText("Volume, Clock, Wi-Fi")).toBeVisible();
-  await groups.getByRole("button", { name: "Create group" }).click();
+  await page.getByRole("button", { name: "Create group" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Create group" });
   await dialog.getByRole("checkbox", { name: "Bluetooth" }).check();

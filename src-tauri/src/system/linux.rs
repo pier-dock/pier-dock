@@ -7,7 +7,7 @@ use std::path::Path;
 use zbus::zvariant::OwnedValue;
 
 use super::{Battery, Bluetooth, BluetoothDevice, DoNotDisturb, Network, Volume};
-use crate::platform::linux::{dbus, gnome_shell, x11};
+use crate::platform::linux::{dbus, gnome_shell, hyprland, x11};
 use crate::util::{run, spawn_detached};
 
 fn read(path: &Path) -> String {
@@ -206,6 +206,9 @@ pub fn open_shell(kind: &str) -> Result<(), String> {
     }
     match kind {
         "start" => {
+            if hyprland::available() && spawn_detached("omarchy-menu", &["toggle", "root"]).is_ok() {
+                return Ok(());
+            }
             let x11 = x11::get().ok_or("Application launcher is unavailable in this session")?;
             x11.tap_super();
             Ok(())
@@ -214,7 +217,8 @@ pub fn open_shell(kind: &str) -> Result<(), String> {
             let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
             super::settings::launch(&super::settings::candidates(&desktop, kind), |program, args| spawn_detached(program, args))
         },
-        "system-monitor" => spawn_detached("gnome-system-monitor", &[]),
+        // O Omarchy não traz monitor gráfico: o dele é o btop, num terminal.
+        "system-monitor" => spawn_detached("gnome-system-monitor", &[]).or_else(|e| spawn_detached("omarchy-launch-or-focus-tui", &["btop"]).map_err(|_| e)),
         "calendar" => spawn_detached("gnome-calendar", &[]),
         _ => Err(format!("System action unavailable: {kind}")),
     }

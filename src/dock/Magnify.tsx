@@ -91,10 +91,13 @@ export function Magnify({ children }: { children: ReactNode }) {
   const reducedMotion = useReducedMotion();
   const spring = useSpring(size, reducedMotion ? { duration: 0 } : HOVER_SPRING);
   useLayoutEffect(() => geometry.register(ref.current!, center, spring), [geometry, center, spring]);
-  const scale = useTransform(spring, (value) => value / ctx.base);
+  // The layer is rasterized once: draw it at its largest size (`zoom`) and only ever scale it down,
+  // otherwise the WebView stretches the resting bitmap and the magnified icon looks blurry.
+  const zoom = Math.max(1, ctx.scale);
+  const scale = useTransform(spring, (value) => value / (ctx.base * zoom));
   return (
     <motion.div ref={ref} className="magnify" style={{ width: spring, height: spring }}>
-      <motion.div className="magnify-artwork" style={{ width: ctx.base, height: ctx.base, scale }}>
+      <motion.div className="magnify-artwork" style={{ width: ctx.base, height: ctx.base, zoom, scale }}>
         {children}
       </motion.div>
     </motion.div>

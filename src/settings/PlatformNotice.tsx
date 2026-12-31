@@ -49,7 +49,7 @@ export function PlatformNotice({ platform, refresh }: { platform: PlatformInfo |
         {t.checkAgain}
       </button>
       {action && (
-        <button className="btn btn-warning" onClick={action.run}>
+        <button className="btn" onClick={action.run}>
           {action.label}
         </button>
       )}

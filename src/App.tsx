@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { useDockProfile } from "./dock/useDockProfile";
+import { setMenusAnchored } from "./lib/menuPoint";
 import { ipc } from "./lib/ipc";
 import { locale, useLang } from "./i18n";
 import { currentView } from "./lib/view";
@@ -32,7 +33,7 @@ export function App() {
   const [glassSupported, setGlassSupported] = useState<boolean | null>(null);
   const [liquidGlass, setLiquidGlass] = useState(false);
   useEffect(() => {
-    ipc.platformInfo().then((p) => { setGlassSupported(p.glass); setLiquidGlass(p.liquidGlass); }).catch(() => setGlassSupported(false));
+    ipc.platformInfo().then((p) => { setGlassSupported(p.glass); setLiquidGlass(p.liquidGlass); setMenusAnchored(p.anchorMenus); }).catch(() => setGlassSupported(false));
   }, []);
 
   const dockProfile = useDockProfile(config);
@@ -47,6 +48,8 @@ export function App() {
     root.dataset.reducedEffects = String(reducedEffects);
     const glass = material === "glass" && glassSupported && !reducedEffects;
     root.dataset.material = glass ? "glass" : "solid";
+    // O sólido também desfoca o que está atrás dele; quem desliga isso é "reduzir efeitos".
+    root.dataset.blur = String(glassSupported && !reducedEffects);
     root.dataset.liquid = String(glass && liquidGlass);
     root.style.setProperty("--dock-opacity", String(glassOpacity));
   }, [accent, material, glassOpacity, reducedEffects, glassSupported, liquidGlass]);

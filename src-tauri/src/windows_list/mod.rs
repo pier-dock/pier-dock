@@ -148,12 +148,14 @@ fn png_data_url(png: &[u8]) -> String {
     format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png))
 }
 
-/// Reduz ao tamanho de exibição (2x para telas densas) e codifica em PNG.
+/// Largura máxima de uma miniatura: a de exibição, em dobro para telas densas.
+pub(crate) const THUMBNAIL_WIDTH: u32 = 336;
+
+/// Reduz ao tamanho de exibição e codifica em PNG.
 pub(crate) fn png_thumbnail(img: image::RgbaImage) -> Option<Vec<u8>> {
-    const MAX_WIDTH: u32 = 336;
-    let img = if img.width() > MAX_WIDTH {
-        let height = (f64::from(img.height()) * f64::from(MAX_WIDTH) / f64::from(img.width())).round().max(1.0) as u32;
-        image::imageops::resize(&img, MAX_WIDTH, height, image::imageops::FilterType::Triangle)
+    let img = if img.width() > THUMBNAIL_WIDTH {
+        let height = (f64::from(img.height()) * f64::from(THUMBNAIL_WIDTH) / f64::from(img.width())).round().max(1.0) as u32;
+        image::imageops::resize(&img, THUMBNAIL_WIDTH, height, image::imageops::FilterType::Triangle)
     } else {
         img
     };

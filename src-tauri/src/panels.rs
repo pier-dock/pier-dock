@@ -55,7 +55,7 @@ pub fn panel_open() -> bool {
 }
 
 /// A dock `label` abriu o painel que está aberto?
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub fn owns_open_panel(label: &str) -> bool {
     OPEN_PANEL.lock().unwrap().as_ref().is_some_and(|panel| panel.owner == label)
 }
@@ -88,6 +88,31 @@ pub fn owner_dock(app: &AppHandle, caller: &WebviewWindow) -> Option<WebviewWind
     let owner = owner_label(caller.label(), open.as_ref().map(|panel| panel.owner.as_str()));
     drop(open);
     app.get_webview_window(&owner)
+}
+
+/// Hyprland: o painel e as docks ficam com o foco até um clique fora deles, que fecha o painel.
+/// Sem o grab o foco segue o mouse, e o painel fecharia no caminho até ele.
+#[cfg(target_os = "linux")]
+fn grab_focus(panel: &WebviewWindow) {
+    use crate::platform::linux::{focus_grab, hyprland};
+    use gtk::prelude::WidgetExt;
+    if !hyprland::available() {
+        return;
+    }
+    let app = panel.app_handle();
+    let docks = app.webview_windows().into_iter().filter(|(label, _)| is_dock_bar(label)).map(|(_, dock)| dock);
+    let windows: Vec<_> = std::iter::once(panel.clone()).chain(docks).filter_map(|w| w.gtk_window().ok()?.window()).collect();
+    let handle = panel.clone();
+    focus_grab::grab(panel.label(), &windows, move || close_panel_window(&handle));
+}
+
+/// Fecha este painel, se ele ainda for o aberto, e avisa a dock dele.
+fn close_panel_window(window: &WebviewWindow) {
+    let closed = OPEN_PANEL.lock().unwrap().take_if(|panel| panel.label == window.label());
+    if let Some(panel) = closed {
+        notify(window.app_handle(), &panel.owner, None);
+    }
+    let _ = window.destroy();
 }
 
 /// Abre o painel de um widget ao lado dele; clicar de novo no mesmo widget fecha. `anchor_x` e
@@ -161,6 +186,7 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
     let window = builder.build().err_str()?;
     #[cfg(target_os = "linux")]
     if crate::platform::linux::is_native_wayland() {
+        use gtk::prelude::WidgetExtManual;
         let _ = window.as_ref().set_bounds(tauri::Rect {
             position: tauri::Position::Physical(tauri::PhysicalPosition::new(0, 0)),
             size: tauri::Size::Physical(tauri::PhysicalSize::new(w.round().max(1.0) as u32, h.round().max(1.0) as u32)),
@@ -170,6 +196,11 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
         let _ = window.run_on_main_thread(move || {
             if let Ok(gw) = win.gtk_window() {
                 crate::platform::linux::layer_shell::init_panel(&gw, px, py, pw, ph, &monitor, scale);
+                // Antes de mapeada a janela não tem superfície, e o grab valeria só para as docks.
+                gw.connect_map_event(move |_, _| {
+                    grab_focus(&win);
+                    gtk::glib::Propagation::Proceed
+                });
             }
         });
     }
@@ -190,6 +221,8 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
     window.on_window_event(move |event| {
         if let WindowEvent::Destroyed = event {
             crate::backdrop::forget(handle.label());
+            #[cfg(target_os = "linux")]
+            crate::platform::linux::focus_grab::release(handle.label());
         }
         if let WindowEvent::Focused(focused) = event {
             if *focused {
@@ -199,11 +232,11 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
             if !was_focused.load(Ordering::SeqCst) {
                 return;
             }
-            let closed = OPEN_PANEL.lock().unwrap().take_if(|panel| panel.label == handle.label());
-            if let Some(panel) = closed {
-                notify(handle.app_handle(), &panel.owner, None);
+            #[cfg(target_os = "linux")]
+            if crate::platform::linux::focus_grab::holds(handle.label()) {
+                return;
             }
-            let _ = handle.destroy();
+            close_panel_window(&handle);
         }
     });
     notify(&app, &owner, Some(&kind));
@@ -252,7 +285,7 @@ pub fn open_settings_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 fn open_settings_tab(app: &AppHandle, tab: &str) -> tauri::Result<WebviewWindow> {
     let title = crate::i18n::settings_title(crate::i18n::current(app));
     let existed = app.get_webview_window(SETTINGS_LABEL).is_some();
-    let window = app_window(app, SETTINGS_LABEL, tab, title, (1040.0, 720.0), (880.0, 600.0))?;
+    let window = app_window(app, SETTINGS_LABEL, tab, title, (1280.0, 800.0), (980.0, 600.0))?;
     if existed && !tab.is_empty() {
         let _ = app.emit_to(SETTINGS_LABEL, "settings-tab", tab);
     }
@@ -297,6 +330,8 @@ fn app_window(app: &AppHandle, label: &str, kind: &str, title: &str, size: (f64,
         .inner_size(size.0, size.1)
         .min_inner_size(min_size.0, min_size.1)
         .theme(Some(tauri::Theme::Dark))
+        // Numa tela menor que a janela, ela abre do tamanho da área útil.
+        .prevent_overflow()
         .center()
         .focused(true);
     // O cabeçalho da página faz as vezes da barra de título, com os semáforos por cima.
@@ -385,7 +420,7 @@ pub fn mica_applied() -> bool {
     !MICA_FAILED.load(Ordering::SeqCst)
 }
 
-/// Vibrancy escura no macOS; sem efeito com o material sólido. No Windows o Mica é aplicado por
+/// Vibrancy escura no macOS; sem efeito com os efeitos reduzidos. No Windows o Mica é aplicado por
 /// `apply_mica`.
 #[cfg(not(any(target_os = "linux", windows)))]
 fn settings_effects() -> tauri::utils::config::WindowEffectsConfig {
@@ -436,7 +471,7 @@ mod tests {
         assert_eq!(owner_label("panel-3", Some("dock-extra-0")), "dock-extra-0");
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn only_the_dock_that_opened_the_panel_owns_it() {
         *OPEN_PANEL.lock().unwrap() = Some(OpenPanel { label: "panel-test".into(), kind: "calendar".into(), owner: "dock-extra-0".into() });
