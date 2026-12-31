@@ -1,15 +1,18 @@
 import { normalize } from "../../popovers/launcherSearch";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Folder, LayoutGrid, Minus, Pin, Search } from "lucide-react";
 import { ipc, type AppEntry, type Config } from "../../lib/ipc";
-import { keys, labels } from "../../lib/platform";
+import { labels, os } from "../../lib/platform";
+import { assignShortcut, formatShortcut, positionShortcut, requiredModifiers, restoreShortcut, shortcutBindings, shortcutOwner, type Recorded } from "../../lib/shortcuts";
+import { isInactive, useShortcutStatus } from "../../hooks/useShortcutStatus";
+import { useConfig } from "../../store/config";
+import { ShortcutRecorder } from "./ShortcutRecorder";
 import { useAppIcon } from "../../hooks/useIcon";
 import { iconKeyForEntry } from "../../dock/apps";
 import { AppFolders } from "./AppFolders";
 import { activeFolders, addDivider, appKey, folderKey, isDivider, isFolderKey, LAUNCHER_KEY, moveAmong, removeItem, resolveOrder, START_KEY } from "../../dock/order";
 import { Section } from "../../ui/Card";
 import { Checkbox } from "../../ui/Checkbox";
-import { Kbd } from "../../ui/Kbd";
 import { ListToolbar } from "../ListToolbar";
 import type { TabProps } from "../shared";
 import { useT } from "../../i18n";
@@ -32,12 +35,12 @@ const isAppsItem = (config: Config) => {
   return (key: string) => ids.has(key) || key === START_KEY || key === LAUNCHER_KEY || isDivider(key);
 };
 
-export function AppsTab({ config, update }: TabProps) {
+export function AppsTab({ config, update, platform }: TabProps) {
   const [installed, setInstalled] = useState<AppEntry[] | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "pinned" | "installed">("all");
   const [expanded, setExpanded] = useState<string | null>(null);
-  const { apps: t, common, dock, settings } = useT();
+  const { apps: t, common, dock, settings, general } = useT();
   const filterLabel = settings.filter;
   const platformLabels = labels();
   useEffect(() => {
@@ -53,9 +56,94 @@ export function AppsTab({ config, update }: TabProps) {
     appsByKey.get(key)?.name ??
     (isFolderKey(key) ? foldersByKey.get(key)?.name || folderName : undefined) ??
     (key === START_KEY ? t.startButton(platformLabels.startButton) : key === LAUNCHER_KEY ? t.launcher : t.divider);
-  const shortcutOf = (key: string) => {
-    const n = config.pinnedApps.findIndex((p) => appKey(p.id) === key) + 1;
-    return n >= 1 && n <= 9 ? `${keys.appShortcut} ${n}` : null;
+  // Atalhos: os deste perfil, como ficam com ele ativo; o estado é o do sistema, do perfil ativo.
+  const status = useShortcutStatus();
+  const activePinned = useConfig((s) => s.config!.pinnedApps);
+  const [recording, setRecording] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ id: string; text: string } | null>(null);
+  const [extensionUpdated, setExtensionUpdated] = useState(false);
+  const supported = platform?.shortcuts !== false;
+  const everyPinned = [...config.pinnedApps, ...config.dockProfiles.flatMap((p) => p.pinnedApps)];
+  const bindings = shortcutBindings(config.pinnedApps, config.appShortcuts);
+  const chips = (accel: string) => formatShortcut(accel, os);
+  const shortcutOf = (app: AppEntry) => {
+    const accel = bindings.get(appKey(app.id));
+    return accel ? chips(accel) : null;
+  };
+  const inactive = (app: AppEntry) => bindings.has(appKey(app.id)) && activePinned.some((p) => p.id === app.id) && isInactive(status, appKey(app.id));
+  const needsExtension = Object.values(status).includes("needs-extension");
+
+  const stopRecording = () => {
+    setRecording(null);
+    setMessage(null);
+  };
+  const record = (app: AppEntry, recorded: Exclude<Recorded, { kind: "pending" }>) => {
+    if (recorded.kind !== "ok") {
+      const text = recorded.kind === "unsupported" ? t.unsupportedKey : t.needsModifier(requiredModifiers(os).join(", "));
+      return setMessage({ id: app.id, text });
+    }
+    const owner = shortcutOwner(everyPinned, config.appShortcuts, app.id, recorded.accel);
+    if (owner) return setMessage({ id: app.id, text: t.shortcutConflict(chips(recorded.accel), owner.name) });
+    update({ appShortcuts: assignShortcut(everyPinned, config.appShortcuts, app.id, recorded.accel) });
+    stopRecording();
+  };
+
+  const recorder = (app: AppEntry, key: string) =>
+    supported && (
+      <ShortcutRecorder
+        name={app.name}
+        shortcut={shortcutOf(app)}
+        inactive={inactive(app)}
+        recording={recording === app.id}
+        onStart={() => {
+          setExpanded(key);
+          setMessage(null);
+          setRecording(app.id);
+        }}
+        onCancel={stopRecording}
+        onRecord={(recorded) => record(app, recorded)}
+      />
+    );
+
+  /** A linha abaixo do app aberto: o que o atalho faz, o que deu errado e as ações. */
+  const shortcutDetail = (app: AppEntry) => {
+    const custom = config.appShortcuts[app.id];
+    const position = config.pinnedApps.findIndex((p) => p.id === app.id) + 1;
+    // O padrão da posição que outro app tomou.
+    const taker =
+      custom === undefined && position <= 9 && !bindings.has(appKey(app.id))
+        ? shortcutOwner(config.pinnedApps, config.appShortcuts, app.id, positionShortcut(position))
+        : undefined;
+    let hint = bindings.has(appKey(app.id)) ? t.shortcutHint : taker ? t.shortcutTakenBy(chips(positionShortcut(position)), taker.name) : t.noShortcut;
+    if (inactive(app)) hint = status[appKey(app.id)] === "needs-extension" ? t.shortcutsNeedExtension : t.shortcutRefused;
+    if (recording === app.id) hint = t.recordingHint;
+    return (
+      <>
+        <span aria-live="polite">{message?.id === app.id ? message.text : hint}</span>
+        <span className="shortcut-actions">
+          <button
+            className="btn-text"
+            disabled={custom === ""}
+            onClick={() => {
+              stopRecording();
+              update({ appShortcuts: assignShortcut(everyPinned, config.appShortcuts, app.id, "") });
+            }}
+          >
+            {t.clearShortcut}
+          </button>
+          <button
+            className="btn-text"
+            disabled={custom === undefined}
+            onClick={() => {
+              stopRecording();
+              update({ appShortcuts: restoreShortcut(config.appShortcuts, app.id) });
+            }}
+          >
+            {t.restoreShortcut}
+          </button>
+        </span>
+      </>
+    );
   };
 
   const q = normalize(query);
@@ -111,7 +199,7 @@ export function AppsTab({ config, update }: TabProps) {
           </div>
           {visibleItems.map((key) => {
             const app = appsByKey.get(key);
-            const shortcut = shortcutOf(key);
+            const folder = foldersByKey.get(key);
             const name = nameOf(key);
             const position = items.indexOf(key) + 1;
             const open = key === expanded;
@@ -122,15 +210,37 @@ export function AppsTab({ config, update }: TabProps) {
                     {app ? <AppIconImg entry={app} /> : <span className="row-icon glyph">{glyphOf(key)}</span>}
                     <span className="table-text">{name}</span>
                   </button>
-                  <span>{shortcut && <Kbd keys={shortcut} />}</span>
+                  <span>{app && recorder(app, key)}</span>
                   <Checkbox checked label={t.inDock(name)} onChange={() => remove(key)} />
                 </div>
+                {open &&
+                  folder?.members.map((id) => {
+                    const member = config.pinnedApps.find((p) => p.id === id);
+                    return (
+                      member && (
+                        <Fragment key={id}>
+                          <div className="table-row apps-grid">
+                            <span className="table-name">
+                              <AppIconImg entry={member} />
+                              <span className="table-text">{member.name}</span>
+                            </span>
+                            <span>{recorder(member, key)}</span>
+                          </div>
+                          {supported && (
+                            <div className="table-detail">
+                              <span className="table-detail-text">{shortcutDetail(member)}</span>
+                            </div>
+                          )}
+                        </Fragment>
+                      )
+                    );
+                  })}
                 {open && (
                   <div className="table-detail">
                     {app && (
                       <span className="table-detail-text">
                         <span className="detail-path">{app.target}</span>
-                        <span>{shortcut ? t.shortcutHint : t.noShortcut}</span>
+                        {supported && shortcutDetail(app)}
                       </span>
                     )}
                     <span className="stepper">
@@ -150,6 +260,19 @@ export function AppsTab({ config, update }: TabProps) {
               </div>
             );
           })}
+          {needsExtension && (
+            <div className="section-foot" role="status">
+              <p className="field-hint">{extensionUpdated ? general.extensionUpdated : t.shortcutsNeedExtension}</p>
+              {!extensionUpdated && (
+                <button
+                  className="btn-text"
+                  onClick={() => void ipc.platformSetup("install-extension").then(() => setExtensionUpdated(true)).catch(console.error)}
+                >
+                  {general.updateExtension}
+                </button>
+              )}
+            </div>
+          )}
           <div className="section-foot">
             <p className="field-hint">{t.reorderHint(platformLabels.dropHint)}</p>
             {!config.showStartButton && (
