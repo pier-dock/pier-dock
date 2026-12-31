@@ -193,6 +193,10 @@ fn start_pointer_thread(window: &WebviewWindow, update: impl Fn(&WebviewWindow, 
 pub fn hit_rect_changed(_app: &AppHandle) {}
 
 /// Em pontos: com telas de escalas diferentes, só eles se comparam entre monitores (`contains`).
+pub fn cursor_is_logical() -> bool {
+    true
+}
+
 pub fn cursor(_app: &AppHandle) -> Option<(f64, f64)> {
     pointer::cursor_points()
 }

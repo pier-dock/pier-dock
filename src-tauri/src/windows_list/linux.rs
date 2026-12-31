@@ -11,8 +11,6 @@ use crate::dock_window::Band;
 use crate::shortcuts::{self, accel::Accel};
 use crate::platform::linux::{dbus, desktop_entry, foreign_toplevel, gnome_shell, hyprland, is_native_wayland, is_x11_session, kwin, x11};
 
-pub use crate::platform::linux::kwin::place_update as kwin_place_update;
-
 /// Última janela de outro processo que esteve em foco.
 static LAST_FOREGROUND: AtomicI64 = AtomicI64::new(0);
 /// Um app (não o desktop, a visão geral ou a própria dock) está em foco.
@@ -192,8 +190,8 @@ pub fn snapshot() -> WindowsSnapshot {
             .collect()
     } else if let Some(x) = x11_session() {
         match x.active_window() {
-            Some(active) => note_focus(active as i64, x.pid(active), true),
-            None => APP_FOCUSED.store(false, Ordering::SeqCst),
+            Some(active) if !x.is_shell_window(active) => note_focus(active as i64, x.pid(active), true),
+            _ => APP_FOCUSED.store(false, Ordering::SeqCst),
         }
         note_fullscreen(Fullscreen::Stack(x.stacking()));
         x.windows()
