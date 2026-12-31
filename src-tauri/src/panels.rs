@@ -2,6 +2,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
@@ -34,6 +35,11 @@ struct OpenPanel {
 
 static OPEN_PANEL: Mutex<Option<OpenPanel>> = Mutex::new(None);
 static PANEL_COUNTER: AtomicU32 = AtomicU32::new(0);
+/// Quando o lançador fechou por ter perdido o foco.
+static LAUNCHER_BLURRED: Mutex<Option<Instant>> = Mutex::new(None);
+/// No X11 o grab da tecla tira o foco antes de o aperto chegar: um atalho logo depois de o
+/// lançador fechar assim é o pedido de fechar, e não de abrir outro.
+const BLUR_GRACE: Duration = Duration::from_millis(400);
 
 /// O frontend decide o que renderizar por esta variável global, injetada antes da página carregar.
 fn view_script(view: &str, kind: &str, anchor: Option<(f64, f64)>) -> String {
@@ -108,7 +114,15 @@ fn grab_focus(panel: &WebviewWindow) {
 
 /// Fecha este painel, se ele ainda for o aberto, e avisa a dock dele.
 fn close_panel_window(window: &WebviewWindow) {
-    let closed = OPEN_PANEL.lock().unwrap().take_if(|panel| panel.label == window.label());
+    let closed = {
+        let mut open = OPEN_PANEL.lock().unwrap();
+        let closed = open.take_if(|panel| panel.label == window.label());
+        // Ainda com a trava, para o atalho não passar no meio.
+        if closed.as_ref().is_some_and(|panel| panel.kind == "launcher") {
+            *LAUNCHER_BLURRED.lock().unwrap() = Some(Instant::now());
+        }
+        closed
+    };
     if let Some(panel) = closed {
         notify(window.app_handle(), &panel.owner, None);
     }
@@ -166,6 +180,10 @@ struct Placement {
 /// Tamanho do painel do lançador, igual a `PANEL_SIZES.launcher` em `sizes.ts`.
 const LAUNCHER_SIZE: (f64, f64) = (720.0, 500.0);
 
+fn just_blurred(at: Option<Instant>, now: Instant) -> bool {
+    at.is_some_and(|at| now.duration_since(at) < BLUR_GRACE)
+}
+
 /// O monitor do cursor; sem saber onde ele está, `fallback`. `logical`: o cursor vem em pixels
 /// lógicos (macOS e KWin), e cada monitor é comparado na própria escala.
 fn monitor_under(monitors: &[(Band, f64)], cursor: Option<(f64, f64)>, logical: bool, fallback: Option<(Band, f64)>) -> Option<(Band, f64)> {
@@ -191,6 +209,9 @@ fn centered(monitor: Band, scale: f64, width: f64, height: f64) -> (f64, f64) {
 /// depende da dock, que pode estar escondida e continua como está.
 pub fn toggle_launcher(app: &AppHandle) -> Result<(), String> {
     if take_open_panel(app).is_some_and(|panel| panel.kind == "launcher") {
+        return Ok(());
+    }
+    if just_blurred(LAUNCHER_BLURRED.lock().unwrap().take(), Instant::now()) {
         return Ok(());
     }
     let monitors: Vec<(Band, f64)> = app
@@ -546,6 +567,14 @@ mod tests {
         assert_eq!(under(None, false, Some(main)), Some(main));
         assert_eq!(under(None, false, None), Some(left));
         assert_eq!(monitor_under(&[], None, false, None), None);
+    }
+
+    #[test]
+    fn a_press_right_after_the_focus_loss_does_not_reopen_the_launcher() {
+        let at = Instant::now();
+        assert!(just_blurred(Some(at), at + Duration::from_millis(20)));
+        assert!(!just_blurred(Some(at), at + BLUR_GRACE));
+        assert!(!just_blurred(None, at));
     }
 
     #[test]
