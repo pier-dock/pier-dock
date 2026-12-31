@@ -1186,7 +1186,7 @@ input[type="range"] {
   accent-color: var(--accent);
 }
 
-/* Pré-visualizações. O sol de pontos é o do site (morfhq/site, scripts/dither.mjs): um pixel do
+/* Pré-visualizações. O sol de pontos é o do site (morfhq/pier-website, scripts/dither.mjs): um pixel do
    PNG por ponto, e cada ponto ocupa 2px. */
 .preview-stage {
   position: relative;
