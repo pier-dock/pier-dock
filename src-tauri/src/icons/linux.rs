@@ -3,6 +3,7 @@
 //! tamanho.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use crate::platform::linux::desktop_entry;
 
@@ -75,6 +76,13 @@ fn current_theme() -> Option<String> {
     None
 }
 
+/// Lido uma vez: fora do KDE custa um `gsettings`, e o marcador do cache precisa valer para todos os
+/// ícones da execução.
+pub fn theme_name() -> Option<&'static str> {
+    static THEME: OnceLock<Option<String>> = OnceLock::new();
+    THEME.get_or_init(current_theme).as_deref()
+}
+
 fn icon_bases() -> Vec<PathBuf> {
     let mut bases = Vec::new();
     if let Some(home) = dirs::home_dir() {
@@ -93,7 +101,7 @@ fn pixmap_dirs() -> Vec<PathBuf> {
 /// O tema atual seguido dos que ele herda (`Inherits=` do index.theme) e do `hicolor`.
 fn theme_chain(bases: &[PathBuf]) -> Vec<String> {
     let mut chain: Vec<String> = Vec::new();
-    let mut queue = vec![current_theme().unwrap_or_else(|| "Adwaita".into())];
+    let mut queue = vec![theme_name().unwrap_or("Adwaita").to_string()];
     while let Some(theme) = queue.pop() {
         if chain.contains(&theme) || chain.len() > 8 {
             continue;

@@ -16,12 +16,51 @@ use crate::util::{data_dir, reject_network_path, ErrStr};
 /// Formatos que o cache guarda, pela extensão do arquivo.
 const FORMATS: [(&str, &str); 2] = [("png", "image/png"), ("svg", "image/svg+xml")];
 
+fn cache_dir() -> std::path::PathBuf {
+    let dir = data_dir().join("icons");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
 fn cache_path(key: &str, ext: &str) -> std::path::PathBuf {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     key.to_lowercase().hash(&mut hasher);
-    let dir = data_dir().join("icons");
-    let _ = std::fs::create_dir_all(&dir);
-    dir.join(format!("{:016x}.{ext}", hasher.finish()))
+    cache_dir().join(format!("{:016x}.{ext}", hasher.finish()))
+}
+
+/// Versão da busca de ícones no Linux: aumente quando o mesmo app passar a achar outro arquivo.
+#[cfg(target_os = "linux")]
+const LOOKUP_VERSION: u32 = 1;
+
+/// O nome é um que o `cache_path` gera?
+#[cfg(target_os = "linux")]
+fn is_cache_file(name: &str) -> bool {
+    name.split_once('.').is_some_and(|(hash, ext)| {
+        hash.len() == 16 && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) && matches!(ext, "png" | "svg" | "s.png")
+    })
+}
+
+/// O cache é indexado só pela chave e não vence: quando a busca ou o tema mudam, é preciso
+/// esvaziá-lo. Sem saber o tema, fica como está.
+#[cfg(target_os = "linux")]
+fn drop_stale_cache(dir: &std::path::Path, theme: Option<&str>) {
+    let Some(theme) = theme else { return };
+    let marker = format!("{LOOKUP_VERSION}\n{theme}\n");
+    let marker_path = dir.join(".lookup");
+    if std::fs::read_to_string(&marker_path).is_ok_and(|old| old == marker) {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let mut clean = true;
+    for entry in entries.flatten() {
+        if entry.file_name().to_str().is_some_and(is_cache_file) {
+            clean &= std::fs::remove_file(entry.path()).is_ok();
+        }
+    }
+    // Sobrou algum: sem o marcador, a próxima abertura tenta de novo.
+    if clean {
+        let _ = std::fs::write(marker_path, marker);
+    }
 }
 
 /// Lado, em px, da versão para listas. Cobre ícones de até 48 px lógicos em tela retina.
@@ -85,6 +124,12 @@ pub fn icon_data_url(key: &str) -> Result<String, String> {
 /// que já cabem no tamanho saem como estão.
 pub fn icon_data_url_sized(key: &str, small: bool) -> Result<String, String> {
     reject_network_path(key)?;
+    // Antes do primeiro ícone, e fora da thread principal: quem chega junto espera aqui.
+    #[cfg(target_os = "linux")]
+    {
+        static FRESH: std::sync::Once = std::sync::Once::new();
+        FRESH.call_once(|| drop_stale_cache(&cache_dir(), backend::theme_name()));
+    }
     if small {
         if let Ok(bytes) = std::fs::read(cache_path(key, "s.png")) {
             return Ok(data_url("image/png", &bytes));
@@ -129,6 +174,38 @@ mod tests {
         for pixel in small.pixels().filter(|p| p[3] > 0) {
             assert!(pixel[0] >= 250, "edge pixel went dark: {pixel:?}");
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_new_theme_or_lookup_empties_the_icon_cache_once() {
+        let dir = std::env::temp_dir().join(format!("pier-icon-cache-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cached = ["0123456789abcdef.png", "0123456789abcdef.svg", "0123456789abcdef.s.png"];
+        let foreign = ["mine.png", "0123456789abcdef.jpg", "0123456789ABCDEF.png", "0123456789abcde.png"];
+        let fill = || cached.iter().chain(&foreign).for_each(|f| std::fs::write(dir.join(f), "x").unwrap());
+        let left = |names: &[&str]| names.iter().filter(|f| dir.join(f).exists()).count();
+
+        // Sem marcador (versão antiga do Pier), o cache sai; o resto fica.
+        fill();
+        drop_stale_cache(&dir, Some("breeze"));
+        assert_eq!((left(&cached), left(&foreign)), (0, foreign.len()));
+        // Mesmo tema: nada muda.
+        fill();
+        drop_stale_cache(&dir, Some("breeze"));
+        assert_eq!(left(&cached), cached.len());
+        // Tema que não se sabe: nada muda.
+        drop_stale_cache(&dir, None);
+        assert_eq!(left(&cached), cached.len());
+        // Outro tema.
+        drop_stale_cache(&dir, Some("Papirus"));
+        assert_eq!((left(&cached), left(&foreign)), (0, foreign.len()));
+        // Marcador de outra versão da busca.
+        fill();
+        std::fs::write(dir.join(".lookup"), "0\nPapirus\n").unwrap();
+        drop_stale_cache(&dir, Some("Papirus"));
+        assert_eq!(left(&cached), 0);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
