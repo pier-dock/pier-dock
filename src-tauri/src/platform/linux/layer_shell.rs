@@ -15,6 +15,7 @@ use crate::dock_window::{Band, Placement, BOTTOM, LEFT, TOP};
 pub const LAYER_TOP: c_int = 2;
 pub const LAYER_OVERLAY: c_int = 3;
 pub const KEYBOARD_ON_DEMAND: c_int = 2;
+const KEYBOARD_NONE: c_int = 0;
 
 const EDGE_LEFT: c_int = 0;
 const EDGE_RIGHT: c_int = 1;
@@ -123,6 +124,17 @@ pub fn gdk_monitor_at(band: &Band) -> Option<gtk::gdk::Monitor> {
     None
 }
 
+/// O KWin dá o teclado a toda layer surface que aceita foco quando ela é mapeada: a dock o tiraria
+/// do app ao abrir, ao voltar da tela cheia e a cada troca de monitor. Nos wlroots ela precisa
+/// aceitar foco para as animações do webview rodarem.
+fn dock_keyboard_mode(kde: bool) -> c_int {
+    if kde {
+        KEYBOARD_NONE
+    } else {
+        KEYBOARD_ON_DEMAND
+    }
+}
+
 /// Prepara uma janela da dock como layer surface antes de ser realizada/mostrada.
 pub fn init_dock(window: &gtk::ApplicationWindow, edge: u8) {
     let Some(api) = api() else { return };
@@ -132,7 +144,7 @@ pub fn init_dock(window: &gtk::ApplicationWindow, edge: u8) {
         (api.init_for_window)(win);
         (api.set_layer)(win, LAYER_TOP);
         (api.set_namespace)(win, c"pier".as_ptr());
-        (api.set_keyboard_mode)(win, KEYBOARD_ON_DEMAND);
+        (api.set_keyboard_mode)(win, dock_keyboard_mode(super::is_kde()));
         // A âncora precisa existir antes do realize: a superfície nasce dela.
         (api.set_anchor)(win, layer_edge(edge), 1);
     }
@@ -214,5 +226,16 @@ pub fn focus_window(window: &gtk::ApplicationWindow) {
     window.activate();
     if let Some(v) = find_webview(window.upcast_ref()) {
         v.grab_focus();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dock_no_kde_nao_pega_o_teclado() {
+        assert_eq!(dock_keyboard_mode(true), KEYBOARD_NONE);
+        assert_eq!(dock_keyboard_mode(false), KEYBOARD_ON_DEMAND);
     }
 }
