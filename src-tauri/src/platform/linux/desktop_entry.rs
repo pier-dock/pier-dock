@@ -21,6 +21,10 @@ pub struct DesktopEntry {
     pub hidden: bool,
     /// O app abre por D-Bus (`org.freedesktop.Application`), sem passar pelo `Exec`.
     pub dbus_activatable: bool,
+    /// `MimeType=` traz `inode/directory`.
+    pub opens_folders: bool,
+    /// `Categories=` traz `FileManager`.
+    pub file_manager: bool,
 }
 
 impl DesktopEntry {
@@ -154,6 +158,8 @@ pub fn parse(id: &str, path: &Path, text: &str, locales: &[String], desktops: &[
             "DBusActivatable" => entry.dbus_activatable = value.eq_ignore_ascii_case("true"),
             "OnlyShowIn" => only_show_in = Some(list(&value)),
             "NotShowIn" => not_show_in = list(&value),
+            "MimeType" => entry.opens_folders = list(&value).iter().any(|m| m == "inode/directory"),
+            "Categories" => entry.file_manager = list(&value).iter().any(|c| c == "filemanager"),
             _ => {
                 if let Some(locale) = key.strip_prefix("Name[").and_then(|k| k.strip_suffix(']')) {
                     if any_localized_name.is_none() && !value.is_empty() {
@@ -243,6 +249,39 @@ pub fn by_id(id: &str) -> Option<DesktopEntry> {
         .cloned()
 }
 
+/// Ids de `[Default Applications]` para `mime` num `mimeapps.list`, na ordem de preferência.
+fn listed_defaults(text: &str, mime: &str) -> Vec<String> {
+    let mut in_group = false;
+    let mut ids = Vec::new();
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_group = line == "[Default Applications]";
+        } else if let Some((key, value)) = line.split_once('=').filter(|_| in_group) {
+            if key.trim() == mime {
+                ids.extend(value.split(';').map(str::trim).filter(|s| !s.is_empty()).map(String::from));
+            }
+        }
+    }
+    ids
+}
+
+/// Apps padrão de `mime`, do mais prioritário ao menos, pela especificação de associações MIME.
+/// Lê só os arquivos, sem chamar o `xdg-mime`. Quem chama descarta os não instalados.
+pub fn default_ids(mime: &str) -> Vec<String> {
+    let mut dirs: Vec<PathBuf> = dirs::config_dir().into_iter().collect();
+    let system = std::env::var("XDG_CONFIG_DIRS").unwrap_or_default();
+    let system = if system.is_empty() { "/etc/xdg".to_string() } else { system };
+    dirs.extend(system.split(':').filter(|s| !s.is_empty()).map(PathBuf::from));
+    dirs.extend(data_dirs().into_iter().map(|d| d.join("applications")));
+    let mut names: Vec<String> = current_desktops().iter().filter(|d| !d.is_empty()).map(|d| format!("{d}-mimeapps.list")).collect();
+    names.push("mimeapps.list".into());
+    dirs.iter()
+        .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .flat_map(|text| listed_defaults(&text, mime))
+        .collect()
+}
+
 pub fn read_file(path: &Path) -> Option<DesktopEntry> {
     let text = std::fs::read_to_string(path).ok()?;
     let id = path.file_name()?.to_string_lossy().into_owned();
@@ -319,5 +358,14 @@ mod tests {
         assert_eq!(e.icon.as_deref(), Some("my-app.png"));
         assert_eq!(e.wm_class.as_deref(), Some("MyApp"));
         assert!(e.hidden);
+    }
+
+    #[test]
+    fn reads_the_default_app_and_what_opens_folders() {
+        let list = "[Added Associations]\ninode/directory=other.desktop;\n[Default Applications]\ntext/plain=kate.desktop\ninode/directory=folio.desktop;thunar.desktop;\n";
+        assert_eq!(listed_defaults(list, "inode/directory"), ["folio.desktop", "thunar.desktop"]);
+        let file = "[Desktop Entry]\nType=Application\nName=Files\nCategories=System;FileManager;\nMimeType=inode/directory;\n";
+        let e = parse("folio.desktop", Path::new("/x"), file, &[], &[]).unwrap();
+        assert!(e.opens_folders && e.file_manager);
     }
 }
