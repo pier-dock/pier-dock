@@ -36,7 +36,23 @@ fn read_ini_value(path: &Path, section: Option<&str>, key: &str) -> Option<Strin
     None
 }
 
+/// No Plasma quem manda é o `kdeglobals`, do usuário ou do sistema, e sem tema nele é o Breeze. O
+/// `gsettings` pode seguir no padrão do GTK, e os ícones sairiam diferentes dos do painel.
+fn kde_theme(config_dirs: &[PathBuf]) -> String {
+    config_dirs
+        .iter()
+        .find_map(|dir| read_ini_value(&dir.join("kdeglobals"), Some("Icons"), "Theme"))
+        .unwrap_or_else(|| "breeze".into())
+}
+
 fn current_theme() -> Option<String> {
+    if crate::platform::linux::is_kde() {
+        let system = std::env::var("XDG_CONFIG_DIRS").unwrap_or_default();
+        let system = if system.is_empty() { "/etc/xdg".to_string() } else { system };
+        let mut dirs: Vec<PathBuf> = dirs::config_dir().into_iter().collect();
+        dirs.extend(system.split(':').filter(|d| !d.is_empty()).map(PathBuf::from));
+        return Some(kde_theme(&dirs));
+    }
     if let Some(out) = crate::util::run("gsettings", &["get", "org.gnome.desktop.interface", "icon-theme"]) {
         let theme = out.trim().trim_matches('\'').trim().to_string();
         if !theme.is_empty() {
@@ -250,5 +266,15 @@ mod tests {
             println!("{name}: {:?}", super::find_in_theme(name));
         }
         assert!(super::find_in_theme("folder").is_some());
+    }
+
+    #[test]
+    fn plasma_without_an_icon_theme_uses_breeze() {
+        let root = std::env::temp_dir().join(format!("pier-kde-theme-test-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        assert_eq!(kde_theme(std::slice::from_ref(&root)), "breeze");
+        std::fs::write(root.join("kdeglobals"), "[Icons]\nTheme=Papirus\n").unwrap();
+        assert_eq!(kde_theme(std::slice::from_ref(&root)), "Papirus");
+        std::fs::remove_dir_all(root).unwrap();
     }
 }
