@@ -112,6 +112,35 @@ fn grab_focus(panel: &WebviewWindow) {
     focus_grab::grab(panel.label(), &windows, move || close_panel_window(&handle));
 }
 
+/// X11: o Pier não vê o aperto que abre o lançador (o grab é do plugin), e a prevenção de roubo
+/// de foco deixa a janela nova sem o teclado. O pedido como "pager" passa por ela. Chamado antes
+/// do `show`: o id da janela só existe depois de mapeada.
+#[cfg(target_os = "linux")]
+fn activate_x11(panel: &WebviewWindow) {
+    use gtk::glib::object::Cast;
+    use gtk::prelude::{WidgetExt, WidgetExtManual};
+    let window = panel.clone();
+    let _ = panel.run_on_main_thread(move || {
+        let Ok(gtk_window) = window.gtk_window() else { return };
+        gtk_window.connect_map_event(|gtk_window, _| {
+            let xid = gtk_window.window().and_then(|w| w.downcast::<gdkx11::X11Window>().ok()).map(|w| w.xid() as u32);
+            if let (Some(xid), Some(x11)) = (xid, crate::platform::linux::x11::get()) {
+                // O gerenciador ainda pode não conhecer a janela: insiste um pouco.
+                std::thread::spawn(move || {
+                    for _ in 0..10 {
+                        x11.activate(xid);
+                        std::thread::sleep(Duration::from_millis(50));
+                        if x11.active_window() == Some(xid) {
+                            break;
+                        }
+                    }
+                });
+            }
+            gtk::glib::Propagation::Proceed
+        });
+    });
+}
+
 /// Fecha este painel, se ele ainda for o aberto, e avisa a dock dele.
 fn close_panel_window(window: &WebviewWindow) {
     let closed = {
@@ -253,8 +282,13 @@ fn build_panel(app: &AppHandle, kind: String, owner: String, place: Placement) -
     // No Linux a janela aparece preta até o WebKitGTK desenhar a primeira vez: só mostra depois
     // que a página carregou.
     #[cfg(target_os = "linux")]
-    let builder = builder.visible(false).on_page_load(|window, payload| {
+    let by_shortcut = anchor.is_none();
+    #[cfg(target_os = "linux")]
+    let builder = builder.visible(false).on_page_load(move |window, payload| {
         if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+            if by_shortcut && !crate::platform::linux::is_native_wayland() {
+                activate_x11(&window);
+            }
             let _ = window.show();
             crate::backdrop::refresh(&window);
             let _ = window.set_focus();
