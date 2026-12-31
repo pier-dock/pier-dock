@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AppEntry, WindowInfo } from "../lib/ipc.ts";
-import { buildDockApps, canOpen, toPinned } from "./apps.ts";
+import { buildDockApps, canOpen, notPinned, toPinned } from "./apps.ts";
 import { appKey } from "./order.ts";
 
 const win = (over: Partial<WindowInfo> = {}): WindowInfo => ({
@@ -110,4 +110,10 @@ test("o tour só aponta para um fixado que está instalado", () => {
   const dolphin = { id: "org.kde.dolphin.desktop", name: "Dolphin", target: "/usr/share/applications/org.kde.dolphin.desktop", aumid: "org.kde.dolphin.desktop" };
   assert.equal(canOpen(pinnedOnly(nautilus), [dolphin]), false);
   assert.ok(canOpen(pinnedOnly(nautilus), null));
+});
+
+test("o gerenciador de arquivos da primeira execução não aparece como não fixado", () => {
+  const dolphin = { id: "org.kde.dolphin", name: "Dolphin", target: "/usr/share/applications/org.kde.dolphin.desktop" };
+  const files = { ...dolphin, id: "files", name: "Arquivos" };
+  assert.deepEqual(notPinned([dolphin, chrome], [files]), [chrome]);
 });

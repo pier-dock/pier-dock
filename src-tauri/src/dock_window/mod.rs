@@ -565,6 +565,12 @@ pub fn set_auto_hide(app: &AppHandle, mode: &str) {
     }
 }
 
+/// Sem ocultar, a dock reserva a faixa dela e as janelas não a cobrem.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn reserves_space() -> bool {
+    AUTO_HIDE.load(Ordering::SeqCst) == AUTO_HIDE_NEVER
+}
+
 pub fn init_auto_hide(mode: &str) {
     AUTO_HIDE.store(parse_auto_hide(mode), Ordering::SeqCst);
 }
@@ -723,7 +729,7 @@ pub fn reserved_rect(window: &WebviewWindow) -> Option<Reserved> {
     let size = monitor.size();
     let bounds = Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32);
     let reserved = (layout().reserved * scale).round().max(0.0) as i32;
-    Some(Reserved { band: reserved_band(bounds, reserved), monitor: bounds, scale })
+    Some(Reserved { band: reserved_band(dock_area(bounds), reserved), monitor: bounds, scale })
 }
 
 /// Área clicável da dock, em pixels da janela: a barra mais a folga para dentro da tela, como
@@ -819,6 +825,14 @@ fn window_rect(edge: u8, bounds: Band, thickness: i32, inset: i32) -> (i32, i32,
     }
 }
 
+/// Onde a dock se apoia: no X11 do Plasma, o monitor sem os painéis; nos outros, o monitor.
+fn dock_area(bounds: Band) -> Band {
+    #[cfg(target_os = "linux")]
+    return backend::dock_area(bounds);
+    #[cfg(not(target_os = "linux"))]
+    bounds
+}
+
 /// Posiciona a janela no monitor dado, encostada na borda escolhida. Não grava em `PLACED`.
 pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Option<Placement> {
     #[cfg(not(target_os = "macos"))]
@@ -830,7 +844,8 @@ pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Opt
     let thickness = (window_thickness(window.label(), layout.window_size) * scale).round().max(1.0) as i32;
     let reserved = (layout.reserved * scale).round().max(0.0) as i32;
     let bounds = Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32);
-    let (x, y, width, height) = window_rect(position(), bounds, thickness, backend::top_inset(bounds));
+    let area = dock_area(bounds);
+    let (x, y, width, height) = window_rect(position(), area, thickness, backend::top_inset(bounds));
     // No macOS o tao converte pixels físicos em pontos pela escala da tela onde a janela está
     // agora, não da tela de destino: indo de um Retina para um monitor 1x, a janela cairia no lugar
     // e no tamanho errados. Em pontos (pela escala do destino) ela chega certa.
@@ -846,7 +861,7 @@ pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Opt
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }
     PLACEMENTS.lock().unwrap().get_or_insert_with(HashMap::new).insert(window.label().to_string(), (x, y));
-    Some(Placement { x, y, width, height, band: reserved_band(bounds, reserved), monitor: bounds, scale })
+    Some(Placement { x, y, width, height, band: reserved_band(area, reserved), monitor: bounds, scale })
 }
 
 /// Posiciona a janela na borda escolhida do monitor da dock, encostada na tela.

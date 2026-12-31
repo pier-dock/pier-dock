@@ -8,7 +8,7 @@ import { isInactive, useKRunner, useShortcutStatus } from "../../hooks/useShortc
 import { useConfig } from "../../store/config";
 import { ShortcutRecorder } from "./ShortcutRecorder";
 import { useAppIcon } from "../../hooks/useIcon";
-import { iconKeyForEntry } from "../../dock/apps";
+import { iconKeyForEntry, notPinned } from "../../dock/apps";
 import { AppFolders } from "./AppFolders";
 import { activeFolders, addDivider, appKey, folderKey, isDivider, isFolderKey, LAUNCHER_KEY, moveAmong, removeItem, resolveOrder, START_KEY } from "../../dock/order";
 import { Row, Section } from "../../ui/Card";
@@ -225,11 +225,10 @@ export function AppsTab({ config, update, platform }: TabProps) {
   );
 
   const q = normalize(query);
-  const pinnedIds = useMemo(() => new Set(config.pinnedApps.map((p) => p.id)), [config.pinnedApps]);
   const visibleItems = items.filter((k) => !q || normalize(nameOf(k)).includes(q));
   const results = useMemo(
-    () => (installed ?? []).filter((a) => !pinnedIds.has(a.id) && (!q || normalize(a.name).includes(q))).slice(0, 80),
-    [installed, q, pinnedIds],
+    () => notPinned(installed ?? [], config.pinnedApps).filter((a) => !q || normalize(a.name).includes(q)).slice(0, 80),
+    [installed, q, config.pinnedApps],
   );
 
   const firstApp = visibleItems.find((k) => appsByKey.has(k));

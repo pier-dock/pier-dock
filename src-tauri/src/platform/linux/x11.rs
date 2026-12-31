@@ -240,6 +240,24 @@ impl X11 {
         let _ = self.conn.flush();
     }
 
+    /// Struts das janelas de outros processos (os painéis).
+    pub fn foreign_struts(&self) -> Vec<[u32; 12]> {
+        let own = std::process::id();
+        self.property32(self.root, self.atoms._NET_CLIENT_LIST, AtomEnum::WINDOW)
+            .into_iter()
+            .filter(|&w| self.property32(w, self.atoms._NET_WM_PID, AtomEnum::CARDINAL).first() != Some(&own))
+            .filter_map(|w| self.property32(w, self.atoms._NET_WM_STRUT_PARTIAL, AtomEnum::CARDINAL).try_into().ok())
+            .collect()
+    }
+
+    /// O `monitor` (`[left, top, right, bottom]`) sem o que os painéis reservam nele.
+    pub fn free_area(&self, monitor: [i32; 4]) -> [i32; 4] {
+        match self.root_size() {
+            Some(screen) => inset_by_struts(monitor, &self.foreign_struts(), screen),
+            None => monitor,
+        }
+    }
+
     /// Tira a reserva de área de trabalho da janela.
     pub fn clear_strut(&self, window: Window) {
         let _ = self.conn.delete_property(window, self.atoms._NET_WM_STRUT_PARTIAL);
@@ -376,6 +394,29 @@ fn strut_for(edge: Edge, band: [i32; 4], screen: impl FnOnce() -> Option<(i32, i
     screen().map(|size| strut_values(edge, band, size))
 }
 
+/// Os struts contam da borda da tela, não da do monitor, e só valem no trecho que anunciam.
+fn inset_by_struts(monitor: [i32; 4], struts: &[[u32; 12]], screen: (i32, i32)) -> [i32; 4] {
+    let [left, top, right, bottom] = monitor;
+    let mut area = monitor;
+    for s in struts {
+        let v = s.map(|v| v as i32);
+        let touches = |from: usize, start: i32, end: i32| v[from] < end && v[from + 1] >= start;
+        if v[0] > 0 && touches(4, top, bottom) && v[0] < right {
+            area[0] = area[0].max(v[0]);
+        }
+        if v[2] > 0 && touches(8, left, right) && v[2] < bottom {
+            area[1] = area[1].max(v[2]);
+        }
+        if v[1] > 0 && touches(6, top, bottom) && screen.0 - v[1] > left {
+            area[2] = area[2].min(screen.0 - v[1]);
+        }
+        if v[3] > 0 && touches(10, left, right) && screen.1 - v[3] > top {
+            area[3] = area[3].min(screen.1 - v[3]);
+        }
+    }
+    area
+}
+
 /// Os 12 valores de `_NET_WM_STRUT_PARTIAL` para uma faixa encostada em `edge`. Os quatro
 /// primeiros são a reserva de cada borda (o `_NET_WM_STRUT` clássico); os outros pares dizem até
 /// onde, ao longo da borda, a reserva vale.
@@ -493,6 +534,17 @@ mod tests {
         assert!(has_any(&[desktop], [desktop, dock]));
         assert!(!has_any(&[normal], [desktop, dock]));
         assert!(!has_any(&[], [desktop, dock]));
+    }
+
+    #[test]
+    fn panels_of_others_shrink_only_the_monitor_they_are_on() {
+        // Painel de 60px embaixo do monitor da esquerda, numa tela de 3840x1080.
+        let panel = [0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 0, 1919];
+        let screen = (3840, 1080);
+        assert_eq!(inset_by_struts([0, 0, 1920, 1080], &[panel], screen), [0, 0, 1920, 1020]);
+        assert_eq!(inset_by_struts([1920, 0, 3840, 1080], &[panel], screen), [1920, 0, 3840, 1080]);
+        let right = [0, 40, 0, 0, 0, 0, 0, 1079, 0, 0, 0, 0];
+        assert_eq!(inset_by_struts([1920, 0, 3840, 1080], &[right], screen), [1920, 0, 3800, 1080]);
     }
 
     #[test]
