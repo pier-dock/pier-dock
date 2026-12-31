@@ -114,11 +114,10 @@ impl X11 {
 
     /// Mesmas regras de "aparece na barra de tarefas" que os painéis X11 usam.
     fn is_app_window(&self, window: Window) -> bool {
-        let types = self.property32(window, self.atoms._NET_WM_WINDOW_TYPE, AtomEnum::ATOM);
-        let normal = types.is_empty()
-            || types.iter().any(|&t| t == self.atoms._NET_WM_WINDOW_TYPE_NORMAL || t == self.atoms._NET_WM_WINDOW_TYPE_DIALOG);
         let states = self.property32(window, self.atoms._NET_WM_STATE, AtomEnum::ATOM);
-        normal && !states.contains(&self.atoms._NET_WM_STATE_SKIP_TASKBAR)
+        let app = [self.atoms._NET_WM_WINDOW_TYPE_NORMAL, self.atoms._NET_WM_WINDOW_TYPE_DIALOG];
+        let types = self.property32(window, self.atoms._NET_WM_WINDOW_TYPE, AtomEnum::ATOM);
+        !self.is_shell_window(window) && (types.is_empty() || types.iter().any(|t| app.contains(t))) && !states.contains(&self.atoms._NET_WM_STATE_SKIP_TASKBAR)
     }
 
     /// Janelas de app, a usada mais recentemente primeiro.
@@ -173,7 +172,7 @@ impl X11 {
     /// A área de trabalho e os painéis também podem ser a janela ativa, mas não são um app.
     pub fn is_shell_window(&self, window: Window) -> bool {
         let types = self.property32(window, self.atoms._NET_WM_WINDOW_TYPE, AtomEnum::ATOM);
-        types.iter().any(|&t| t == self.atoms._NET_WM_WINDOW_TYPE_DESKTOP || t == self.atoms._NET_WM_WINDOW_TYPE_DOCK)
+        has_any(&types, [self.atoms._NET_WM_WINDOW_TYPE_DESKTOP, self.atoms._NET_WM_WINDOW_TYPE_DOCK])
     }
 
     pub fn is_minimized(&self, window: Window) -> bool {
@@ -368,6 +367,11 @@ impl X11 {
     }
 }
 
+/// Basta um dos tipos: o painel do Plasma também se anuncia como `NORMAL`.
+fn has_any(types: &[u32], shell: [u32; 2]) -> bool {
+    types.iter().any(|t| shell.contains(t))
+}
+
 fn strut_for(edge: Edge, band: [i32; 4], screen: impl FnOnce() -> Option<(i32, i32)>) -> Option<[u32; 12]> {
     screen().map(|size| strut_values(edge, band, size))
 }
@@ -480,6 +484,15 @@ mod tests {
         assert_eq!(strut_values(Edge::Top, [0, 0, 1920, 72], screen), [0, 0, 72, 0, 0, 0, 0, 0, 0, 1919, 0, 0]);
         assert_eq!(strut_values(Edge::Left, [0, 0, 72, 1080], screen), [72, 0, 0, 0, 0, 1079, 0, 0, 0, 0, 0, 0]);
         assert_eq!(strut_values(Edge::Right, [1848, 0, 1920, 1080], screen), [0, 72, 0, 0, 0, 0, 0, 1079, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn a_panel_that_also_says_normal_is_still_a_panel() {
+        let (desktop, dock, normal) = (1, 2, 3);
+        assert!(has_any(&[dock, 9, normal], [desktop, dock]));
+        assert!(has_any(&[desktop], [desktop, dock]));
+        assert!(!has_any(&[normal], [desktop, dock]));
+        assert!(!has_any(&[], [desktop, dock]));
     }
 
     #[test]

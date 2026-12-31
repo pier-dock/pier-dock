@@ -583,4 +583,5 @@ mod tests {
         drop(release);
         assert!(within(Duration::from_secs(5), || {}));
     }
+
 }
