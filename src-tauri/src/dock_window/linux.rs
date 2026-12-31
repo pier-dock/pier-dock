@@ -45,6 +45,18 @@ fn apply_layer(label: &str, window: &gtk::ApplicationWindow, p: &Placement, scal
     layer_shell::apply_dock(label, window, position(), p, zone, scale);
 }
 
+/// O X11 do Plasma é o único caminho em que os painéis de outros precisam entrar na conta aqui:
+/// no Wayland o compositor já os respeita.
+fn avoids_panels() -> Option<&'static x11::X11> {
+    x11::get().filter(|_| crate::platform::linux::is_kde() && !crate::platform::linux::is_native_wayland())
+}
+
+pub fn dock_area(bounds: super::Band) -> super::Band {
+    let Some(x11) = avoids_panels() else { return bounds };
+    let [left, top, right, bottom] = x11.free_area([bounds.left, bounds.top, bounds.right, bounds.bottom]);
+    super::Band::new(left, top, right, bottom)
+}
+
 fn activate_wayland(window: &WebviewWindow) {
     if crate::platform::linux::is_native_wayland() {
         let w = window.clone();
@@ -283,7 +295,17 @@ fn start_visibility_thread(window: WebviewWindow) {
         let mut covered_extras = BTreeSet::new();
         let mut last = (Vec::new(), BTreeSet::new());
         let mut tick_ms = 100u64;
+        // O painel do Plasma pode subir depois do Pier, ou mudar de lugar com ele aberto.
+        let mut panels = (Instant::now(), avoids_panels().map(|x| x.foreign_struts()));
         loop {
+            if panels.0.elapsed() >= Duration::from_secs(2) {
+                let struts = avoids_panels().map(|x| x.foreign_struts());
+                if struts != panels.1 {
+                    apply_layout(&window);
+                    crate::extra_dock::apply_all_layouts(window.app_handle());
+                }
+                panels = (Instant::now(), struts);
+            }
             // O mouse que chega numa dock escondida não espera o próximo ciclo: até a região de
             // input crescer, um clique passaria direto para o que está atrás dela.
             let hovered = HOVER_ENTERED.wait_timeout(HOVER.lock().unwrap(), Duration::from_millis(tick_ms)).unwrap().0.clone();
