@@ -51,6 +51,10 @@ Encontrou um bug ou tem uma ideia? [Abra uma issue](https://github.com/pier-dock
 
 Veja os downloads e as notas de versão nas [releases do GitHub](https://github.com/pier-dock/pier-dock/releases).
 
+## Privacidade e assinatura de código
+
+O Pier não tem telemetria. A [política de privacidade](https://www.pierdock.dev/pt-br/privacy) lista todos os serviços a que ele se conecta, e a [política de assinatura de código](https://www.pierdock.dev/pt-br/code-signing-policy) explica como as versões para Windows são aprovadas e assinadas.
+
 ## Licença
 
 Copyright © 2026 Nathan Ferreira e Matheus Basilio. Licenciado sob a [GNU GPL v3.0 ou posterior](LICENSE).
