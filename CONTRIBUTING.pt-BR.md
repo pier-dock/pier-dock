@@ -6,7 +6,7 @@
 
 Obrigado por ajudar o Pier. Este guia explica como compilar o Pier a partir do código, rodar os testes e enviar um pull request.
 
-Para reportar um bug ou sugerir um recurso, [abra uma issue](https://github.com/pier-dock/pier-dock/issues/new/choose) e escolha o modelo correspondente.
+Para reportar um bug ou sugerir um recurso, [abra uma issue](https://github.com/morfhq/pier-dock/issues/new/choose) e escolha o modelo correspondente.
 
 ## Estrutura do projeto
 

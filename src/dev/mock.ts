@@ -635,9 +635,9 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   stop_local_port: () => true,
   pipeline_status: () => ({
     status: "ok",
-    repo: "pier-dock/pier-dock",
+    repo: "morfhq/pier-dock",
     error: null,
-    runs: [{ id: 1, workflow: "CI", title: "feat(widgets): list local ports", branch: "main", state: "success", startedAt: "2026-12-16T10:00:00Z", updatedAt: "2026-12-16T10:04:12Z", url: "https://github.com/pier-dock/pier-dock/actions" }],
+    runs: [{ id: 1, workflow: "CI", title: "feat(widgets): list local ports", branch: "main", state: "success", startedAt: "2026-12-16T10:00:00Z", updatedAt: "2026-12-16T10:04:12Z", url: "https://github.com/morfhq/pier-dock/actions" }],
   }),
   open_pipeline_run: () => null,
   system_usage: () => usage,
@@ -672,7 +672,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   check_update: () => ({ version: "0.2.0", notes: null }),
   report_environment: () => ({ version: "0.1.0", os: "macOS 15.6 Sequoia", arch: "aarch64", desktop: null }),
   recent_logs: () => "[2026-10-18][10:02:11][pier][WARN] falha ao procurar atualização: timeout",
-  report_issue: () => ({ kind: "created", url: "https://github.com/pier-dock/pier-dock/issues/1" }),
+  report_issue: () => ({ kind: "created", url: "https://github.com/morfhq/pier-dock/issues/1" }),
 };
 
 if (!insideTauri) {

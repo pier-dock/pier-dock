@@ -107,7 +107,7 @@ else
             fail 'Install curl or wget, or use --appimage with a local file.'
         fi
     }
-    base=https://github.com/pier-dock/pier-dock/releases/latest/download
+    base=https://github.com/morfhq/pier-dock/releases/latest/download
     asset=Pier-linux-$arch.AppImage
     printf 'Downloading the latest Pier release...\n'
     download "$base/$asset" "$stage/Pier.AppImage"
