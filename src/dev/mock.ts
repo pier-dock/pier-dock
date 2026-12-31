@@ -507,7 +507,8 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   tour_get: () => tourView,
   tour_action: (args) => share("tour-action", args.action),
   set_tour_rect: () => null,
-  get_config: () => config,
+  get_config: () => ({ ...config }),
+  "plugin:menu|new": () => [1, "menu"],
   save_config: (args) => {
     Object.assign(config, args.config);
     share("config-changed", { ...config });

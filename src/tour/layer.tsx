@@ -13,6 +13,8 @@ export interface Rect {
 const TRAVEL = { type: "spring", mass: 0.6, stiffness: 260, damping: 26 } as const;
 /** Quanto o anel folga do alvo. */
 const PAD = 5;
+/** Quando conferir se o alvo continua à vista. */
+const SETTLE = [500, 1000, 1600];
 /** Sem o alvo depois disso, o passo é pulado. */
 const MISSING_AFTER = 1500;
 
@@ -61,7 +63,12 @@ export function useTargetRect(target: string | undefined, all: boolean, key: str
     let frame = 0;
     let found = false;
     let last: Rect | null = null;
+    let settle: number[] = [];
     const resize = new ResizeObserver(() => schedule());
+    const reveal = (el: HTMLElement) => el.scrollIntoView({ block: "center", inline: "nearest", behavior: still ? "auto" : "smooth" });
+    // Rolar à mão vale mais que o acerto do tour.
+    const release = () => settle.forEach((id) => window.clearTimeout(id));
+    window.addEventListener("wheel", release, { passive: true });
     const measure = () => {
       frame = 0;
       const list = elements(selector, all);
@@ -69,7 +76,15 @@ export function useTargetRect(target: string | undefined, all: boolean, key: str
       if (!found) {
         found = true;
         window.clearTimeout(timer);
-        list[0].scrollIntoView({ block: "center", inline: "nearest", behavior: still ? "auto" : "smooth" });
+        reveal(list[0]);
+        // A página ainda se acomoda (chunk da aba, prévia, atualizações) e pode empurrar o alvo.
+        settle = SETTLE.map((ms) =>
+          window.setTimeout(() => {
+            const box = list[0].getBoundingClientRect();
+            if (box.top < 0 || box.bottom > window.innerHeight) reveal(list[0]);
+            schedule();
+          }, ms),
+        );
         list.forEach((el) => resize.observe(el));
       }
       const next = union(list);
@@ -89,6 +104,8 @@ export function useTargetRect(target: string | undefined, all: boolean, key: str
     schedule();
     return () => {
       window.clearTimeout(timer);
+      release();
+      window.removeEventListener("wheel", release);
       cancelAnimationFrame(frame);
       changes.disconnect();
       resize.disconnect();
