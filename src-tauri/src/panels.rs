@@ -314,9 +314,15 @@ fn build_panel(app: &AppHandle, kind: String, owner: String, place: Placement) -
         });
         let win = window.clone();
         let (px, py, pw, ph) = (x.round() as i32, y.round() as i32, width.round().max(1.0) as i32, height.round().max(1.0) as i32);
+        // Sem ocultar, a zona exclusiva da dock já afasta o painel; ocultando, a folga é a faixa dela.
+        let beside = crate::platform::linux::is_kde().then(|| {
+            let band = reserved.band;
+            let thickness = if matches!(position(), TOP | crate::dock_window::BOTTOM) { band.height() } else { band.width() };
+            (position(), if crate::dock_window::reserves_space() { 0 } else { thickness })
+        });
         let _ = window.run_on_main_thread(move || {
             if let Ok(gw) = win.gtk_window() {
-                crate::platform::linux::layer_shell::init_panel(&gw, px, py, pw, ph, &monitor, scale);
+                crate::platform::linux::layer_shell::init_panel(&gw, px, py, pw, ph, &monitor, scale, beside);
                 // Antes de mapeada a janela não tem superfície, e o grab valeria só para as docks.
                 gw.connect_map_event(move |_, _| {
                     grab_focus(&win);

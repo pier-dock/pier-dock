@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AppEntry, WindowInfo } from "../lib/ipc.ts";
-import { buildDockApps, toPinned } from "./apps.ts";
+import { buildDockApps, notPinned, toPinned } from "./apps.ts";
 import { appKey } from "./order.ts";
 
 const win = (over: Partial<WindowInfo> = {}): WindowInfo => ({
@@ -91,4 +91,10 @@ test("no Linux, um app web instalado não cai no navegador fixado", () => {
   assert.deepEqual(apps.map((a) => [a.name, a.windows.length]), [["Brave", 0], ["Basecamp", 1]]);
   // Sem entrada própria na lista de instalados, continua valendo o executável.
   assert.equal(buildDockApps([brave], [window], true, [brave])[0]!.windows.length, 1);
+});
+
+test("o gerenciador de arquivos da primeira execução não aparece como não fixado", () => {
+  const dolphin = { id: "org.kde.dolphin", name: "Dolphin", target: "/usr/share/applications/org.kde.dolphin.desktop" };
+  const files = { ...dolphin, id: "files", name: "Arquivos" };
+  assert.deepEqual(notPinned([dolphin, chrome], [files]), [chrome]);
 });
