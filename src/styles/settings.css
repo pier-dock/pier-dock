@@ -435,6 +435,12 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   color: var(--white);
 }
 
+/* O ✓ sai da tela durante o clique que desmarca. Se o clique fosse nele, o WebKit não o veria mais
+   dentro da caixa, e um `label` em volta a clicaria de novo, marcando de volta. */
+.checkbox svg {
+  pointer-events: none;
+}
+
 .checkbox:is(:hover, [data-hover]):not(:disabled) {
   background: var(--fill-active);
 }

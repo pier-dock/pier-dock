@@ -397,10 +397,10 @@ export function WidgetsTab({ config, update }: TabProps) {
     set: (kind, patch) => update((c) => ({ widgets: c.widgets.map((w) => (w.kind === kind ? { ...w, ...patch } : w)) })),
   };
 
-  // Os em uso vêm primeiro; a ordenação é estável, então cada grupo mantém a ordem da dock.
-  const supported = config.widgets
-    .filter((w) => widgetSupported(w.kind))
-    .sort((a, b) => Number(inUse(config, b)) - Number(inUse(config, a)));
+  // Os em uso vêm primeiro; a ordenação é estável, então cada grupo mantém a ordem da dock. Vale a
+  // ordem de quando a aba abriu: reordenar a cada clique tiraria o próximo cartão de baixo do mouse.
+  const [order] = useState(() => [...config.widgets].sort((a, b) => Number(inUse(config, b)) - Number(inUse(config, a))).map((w) => w.kind));
+  const supported = config.widgets.filter((w) => widgetSupported(w.kind)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   const groups = activeGroups(config).filter(
     (group) => group.members.filter((kind) => config.widgets.some((w) => w.kind === kind && widgetSupported(w.kind))).length >= 2,
   );
