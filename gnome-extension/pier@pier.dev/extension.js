@@ -17,7 +17,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const VERSION = 6;
+const VERSION = 7;
 const APP_NAME = 'dev.pier.App';
 const BUS_NAME = 'dev.pier.Shell';
 const OBJECT_PATH = '/dev/pier/Shell';
@@ -48,10 +48,12 @@ const IFACE = `
     <method name="SetReservedAt"><arg type="s" direction="in" name="edge"/><arg type="u" direction="in" name="height"/><arg type="i" direction="in" name="x"/><arg type="i" direction="in" name="y"/></method>
     <method name="Pointer"><arg type="i" direction="out" name="x"/><arg type="i" direction="out" name="y"/></method>
     <method name="SetShortcutsEnabled"><arg type="b" direction="in" name="enabled"/></method>
+    <method name="SetShortcuts"><arg type="a(ss)" direction="in" name="shortcuts"/><arg type="as" direction="out" name="refused"/></method>
     <method name="SupportsGlass"><arg type="b" direction="out" name="supported"/></method>
     <method name="SetGlass"><arg type="s" direction="in" name="json"/></method>
     <signal name="WindowsChanged"/>
     <signal name="ShortcutActivated"><arg type="u" name="index"/></signal>
+    <signal name="ShortcutPressed"><arg type="s" name="action"/></signal>
     <property name="Version" type="u" access="read"/>
   </interface>
 </node>`;
@@ -472,7 +474,11 @@ class PierService {
     }
 
     SetShortcutsEnabledAsync([enabled], invocation) {
-        this._handle(invocation, () => this._setShortcuts(enabled));
+        this._handle(invocation, () => this._setShortcutsEnabled(enabled));
+    }
+
+    SetShortcutsAsync([shortcuts], invocation) {
+        this._handle(invocation, () => new GLib.Variant('(as)', [this._setShortcuts(shortcuts)]));
     }
 
     SupportsGlassAsync(_params, invocation) {
@@ -788,31 +794,48 @@ class PierService {
         this._reserve.set_size(width, height);
     }
 
-    // ---- Atalhos Ctrl+Alt+1..9 ----
+    // ---- Atalhos ----
 
-    _setShortcuts(enabled) {
-        if (enabled && this._accelerators.size === 0) {
-            for (let i = 0; i < 9; i++) {
-                const action = global.display.grab_accelerator(`<Control><Alt>${i + 1}`, Meta.KeyBindingFlags.NONE);
-                if (action === Meta.KeyBindingAction.NONE)
-                    continue;
-                Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action), Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
-                this._accelerators.set(action, i);
-            }
-            this._acceleratorSignal = global.display.connect('accelerator-activated', (_d, action) => {
-                const index = this._accelerators.get(action);
-                if (index !== undefined)
-                    this._dbus?.emit_signal('ShortcutActivated', new GLib.Variant('(u)', [index]));
-            });
-        } else if (!enabled && this._accelerators.size > 0) {
-            for (const action of this._accelerators.keys()) {
-                global.display.ungrab_accelerator(action);
-                Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action), Shell.ActionMode.NONE);
-            }
-            this._accelerators.clear();
-            global.display.disconnect(this._acceleratorSignal);
-            this._acceleratorSignal = 0;
+    // Versões do Pier anteriores ao SetShortcuts: só os Ctrl+Alt+1..9, avisados pela posição.
+    _setShortcutsEnabled(enabled) {
+        this._releaseShortcuts();
+        if (!enabled)
+            return;
+        for (let i = 0; i < 9; i++)
+            this._grab(`<Control><Alt>${i + 1}`, 'ShortcutActivated', new GLib.Variant('(u)', [i]));
+    }
+
+    // Troca a lista inteira de [ação, acelerador] e devolve as ações que o Shell recusou.
+    _setShortcuts(shortcuts) {
+        this._releaseShortcuts();
+        return shortcuts
+            .filter(([id, accelerator]) => !this._grab(accelerator, 'ShortcutPressed', new GLib.Variant('(s)', [id])))
+            .map(([id]) => id);
+    }
+
+    _grab(accelerator, signal, args) {
+        const action = global.display.grab_accelerator(accelerator, Meta.KeyBindingFlags.NONE);
+        if (action === Meta.KeyBindingAction.NONE)
+            return false;
+        Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action), Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
+        this._accelerators.set(action, [signal, args]);
+        this._acceleratorSignal ||= global.display.connect('accelerator-activated', (_d, activated) => {
+            const emit = this._accelerators.get(activated);
+            if (emit)
+                this._dbus?.emit_signal(...emit);
+        });
+        return true;
+    }
+
+    _releaseShortcuts() {
+        for (const action of this._accelerators.keys()) {
+            global.display.ungrab_accelerator(action);
+            Main.wm.allowKeybinding(Meta.external_binding_name_for_action(action), Shell.ActionMode.NONE);
         }
+        this._accelerators.clear();
+        if (this._acceleratorSignal)
+            global.display.disconnect(this._acceleratorSignal);
+        this._acceleratorSignal = 0;
     }
 
     _reset() {
@@ -820,7 +843,7 @@ class PierService {
         this._restoreDesktop();
         this._setHideNative(false);
         this._setReserved('bottom', 0);
-        this._setShortcuts(false);
+        this._releaseShortcuts();
         this._clearGlass();
     }
 }

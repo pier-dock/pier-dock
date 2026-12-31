@@ -1,7 +1,7 @@
 {
   "uuid": "pier@pier.dev",
   "name": "Pier",
-  "description": "Connects GNOME Shell to Pier: lists and focuses windows, shows the desktop, reserves screen space, draws glass behind the dock and panels, hides the Dash, and registers the Ctrl+Alt+1..9 shortcuts.",
+  "description": "Connects GNOME Shell to Pier: lists and focuses windows, shows the desktop, reserves screen space, draws glass behind the dock and panels, hides the Dash, and registers the keyboard shortcuts of the dock apps.",
   "shell-version": [
     "45",
     "46",
@@ -11,5 +11,5 @@
     "50",
     "51"
   ],
-  "version": 6
+  "version": 7
 }
