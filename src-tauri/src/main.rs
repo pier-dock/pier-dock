@@ -192,6 +192,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             quit_app,
             shortcuts::shortcut_status,
+            shortcuts::krunner_status,
             shortcuts::suspend_shortcuts,
             config::get_config,
             config::save_config,

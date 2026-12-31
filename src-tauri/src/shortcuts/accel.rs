@@ -160,6 +160,21 @@ impl Accel {
         format!("{mods}0x{:02x}", self.key.xkb)
     }
 
+    /// O inverso de `qt`, para assumir as teclas de outro app. `None`: a tecla não está na tabela
+    /// ou a combinação não vale como atalho do Pier.
+    pub fn from_qt(combination: i32) -> Option<Self> {
+        let bits = combination as u32;
+        let mods = Mods {
+            ctrl: bits & 0x0400_0000 != 0,
+            alt: bits & 0x0800_0000 != 0,
+            shift: bits & 0x0200_0000 != 0,
+            meta: bits & 0x1000_0000 != 0,
+        };
+        let keypad = bits & 0x2000_0000 != 0;
+        let key = KEYS.iter().find(|k| k.qt == bits & 0x01ff_ffff && k.sym.starts_with("kp_") == keypad)?;
+        (mods.ctrl || mods.alt || mods.meta || key.is_function()).then_some(Self { mods, key })
+    }
+
     /// `QKeyCombination` do Qt. O KDE casa atalhos pelo símbolo: vale o do layout dos EUA.
     pub fn qt(&self) -> i32 {
         let mut bits = self.key.qt;
@@ -182,6 +197,17 @@ mod tests {
 
     fn accel(text: &str) -> Accel {
         text.parse().unwrap()
+    }
+
+    #[test]
+    fn reads_back_what_it_writes_for_qt() {
+        for text in ["Alt+Space", "Alt+F2", "Ctrl+Alt+Shift+Super+KeyK", "F13", "Ctrl+Numpad1", "Ctrl+Digit1"] {
+            assert_eq!(Accel::from_qt(accel(text).qt()), Some(accel(text)), "{text}");
+        }
+        // Search, Meta sozinho e uma letra sem modificador ficam com o dono.
+        for key in [0x0100_0092, 0x1000_0000, 0x41] {
+            assert_eq!(Accel::from_qt(key), None, "{key:#x}");
+        }
     }
 
     #[test]

@@ -34,6 +34,18 @@ static STATUS: Mutex<BTreeMap<String, Status>> = Mutex::new(BTreeMap::new());
 static SUSPENDED: AtomicBool = AtomicBool::new(false);
 /// O registrado no plugin e a combinação da lista (a tecla registrada muda com o layout).
 static PLUGIN: Mutex<Vec<(Shortcut, Accel)>> = Mutex::new(Vec::new());
+static KRUNNER: Mutex<KRunner> = Mutex::new(KRunner { available: false, keys: Vec::new(), failed: false });
+
+/// O que a linha do lançador nas configurações mostra sobre o KRunner.
+#[derive(Clone, serde::Serialize)]
+pub struct KRunner {
+    /// Plasma: a opção existe.
+    available: bool,
+    /// As teclas que estão com o lançador.
+    keys: Vec<String>,
+    /// Não deu para assumir: elas voltaram para o KRunner.
+    failed: bool,
+}
 
 pub fn start(app: AppHandle) {
     let (queue, messages) = channel();
@@ -84,13 +96,13 @@ pub fn resume() {
 
 fn sync_now(app: &AppHandle, registry: &mut Registry, target: &mut Target, reset: bool) {
     let suspended = SUSPENDED.load(Ordering::SeqCst);
-    let wanted = if suspended {
-        Vec::new()
-    } else {
+    let (pinned, custom, launcher, replace) = {
         let config = app.state::<crate::config::ConfigState>();
         let config = config.0.lock().unwrap();
-        plan::bindings(&config.pinned_apps, &config.app_shortcuts)
+        (config.pinned_apps.clone(), config.app_shortcuts.clone(), config.launcher_shortcut.clone(), config.replace_krunner)
     };
+    let krunner = take_krunner(replace);
+    let mut wanted = if suspended { Vec::new() } else { plan::bindings(&pinned, &custom, &launcher, &krunner) };
     let now = Target::current();
     let changed = now != *target;
     if changed {
@@ -109,6 +121,20 @@ fn sync_now(app: &AppHandle, registry: &mut Registry, target: &mut Target, reset
             registry.apply(&wanted, backend);
         }
     }
+    // Só depois de soltas as do Pier o daemon aceita as teclas de volta.
+    if !replace {
+        give_back_krunner();
+    } else if !suspended && !krunner.is_empty() && !all_active(&wanted, registry) {
+        // No X11 o `kglobalaccel` pode ainda não ter largado a tecla: uma segunda tentativa.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        registry.apply(&wanted, &mut Current(app, now));
+        if !all_active(&wanted, registry) {
+            wanted.retain(|b| !b.action.starts_with(plan::KRUNNER));
+            registry.apply(&wanted, &mut Current(app, now));
+            *BOUND.lock().unwrap() = wanted.clone();
+            fail_krunner();
+        }
+    }
     // Suspensos, o que se mostra continua sendo o resultado da última vez.
     if !suspended {
         // Sem quem registre (um compositor que não deixa), nenhum atalho vale.
@@ -119,6 +145,50 @@ fn sync_now(app: &AppHandle, registry: &mut Registry, target: &mut Target, reset
         *STATUS.lock().unwrap() = status.clone();
         let _ = app.emit("shortcuts-changed", status);
     }
+}
+
+fn all_active(wanted: &[Binding], registry: &Registry) -> bool {
+    let statuses = registry.statuses();
+    wanted.iter().filter(|b| b.action.starts_with(plan::KRUNNER)).all(|b| statuses.get(&b.action) == Some(&Status::Active))
+}
+
+/// Com a opção ligada, as teclas do KRunner que agora são do lançador.
+#[cfg(target_os = "linux")]
+fn take_krunner(replace: bool) -> Vec<Accel> {
+    use crate::platform::linux::{is_kde, krunner};
+    let mut state = KRUNNER.lock().unwrap();
+    state.available = is_kde();
+    // Depois de uma falha, só tenta de novo quando a opção for religada.
+    state.failed &= replace;
+    let mut keys = Vec::new();
+    if replace && state.available && !state.failed {
+        match krunner::take() {
+            Ok(taken) => keys = taken,
+            Err(e) => {
+                log::warn!("as teclas do KRunner ficaram com ele: {e}");
+                state.failed = true;
+            }
+        }
+    }
+    state.keys = keys.iter().map(Accel::to_string).collect();
+    keys
+}
+
+#[cfg(not(target_os = "linux"))]
+fn take_krunner(_replace: bool) -> Vec<Accel> {
+    Vec::new()
+}
+
+fn give_back_krunner() {
+    #[cfg(target_os = "linux")]
+    crate::platform::linux::krunner::give_back();
+}
+
+fn fail_krunner() {
+    give_back_krunner();
+    let mut state = KRUNNER.lock().unwrap();
+    state.keys.clear();
+    state.failed = true;
 }
 
 /// Quem registra os atalhos nesta sessão.
@@ -239,7 +309,16 @@ pub fn press_action(action: &str) {
     if SUSPENDED.load(Ordering::SeqCst) {
         return;
     }
-    if let Some(app) = APP.get() {
+    let Some(app) = APP.get() else { return };
+    // O lançador abre sem a dock; o resto é ela que resolve.
+    if action.starts_with(plan::LAUNCHER) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(e) = crate::panels::toggle_launcher(&app) {
+                log::warn!("o lançador não abriu: {e}");
+            }
+        });
+    } else {
         let _ = app.emit_to(crate::dock_window::DOCK_LABEL, "shortcut-action", action);
     }
 }
@@ -248,9 +327,26 @@ pub fn press_action(action: &str) {
 pub fn release() {
     #[cfg(target_os = "linux")]
     {
-        crate::platform::linux::hyprland::release_shortcuts();
-        crate::platform::linux::kglobalaccel::release_all();
+        use crate::platform::linux::{hyprland, kglobalaccel, krunner};
+        hyprland::release_shortcuts();
+        kglobalaccel::release_all();
+        if krunner::holding() {
+            // No X11 o grab do plugin impediria o KRunner de pegar a tecla de volta.
+            if let Some(app) = APP.get() {
+                let grabbed: Vec<Shortcut> = PLUGIN.lock().unwrap().iter().map(|(s, _)| *s).collect();
+                for shortcut in grabbed {
+                    let _ = app.global_shortcut().unregister(shortcut);
+                }
+                PLUGIN.lock().unwrap().clear();
+            }
+            krunner::give_back();
+        }
     }
+}
+
+#[tauri::command]
+pub fn krunner_status() -> KRunner {
+    KRUNNER.lock().unwrap().clone()
 }
 
 #[tauri::command]

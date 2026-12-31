@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
-use crate::dock_window::{dock_position, is_dock_bar, position, reserved_rect, DOCK_LABEL, LEFT, RIGHT, TOP};
+use crate::dock_window::{cursor, cursor_is_logical, dock_position, is_dock_bar, position, reserved_rect, Band, DOCK_LABEL, LEFT, RIGHT, TOP};
 use crate::util::ErrStr;
 
 pub const SETTINGS_LABEL: &str = "settings";
@@ -147,12 +147,78 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
         _ => (centered_x, reserved.band.top as f64 - h),
     };
 
+    let place = Placement { x, y, width, height, monitor, scale, anchor: Some((anchor_x, anchor_y)) };
+    build_panel(&app, kind, owner, place)
+}
+
+/// Onde o painel abre: `x`, `y` e `monitor` em pixels físicos de tela, o tamanho em lógicos.
+struct Placement {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    monitor: Band,
+    scale: f64,
+    /// `None`: centrado, sem widget que o abriu.
+    anchor: Option<(f64, f64)>,
+}
+
+/// Tamanho do painel do lançador, igual a `PANEL_SIZES.launcher` em `sizes.ts`.
+const LAUNCHER_SIZE: (f64, f64) = (720.0, 500.0);
+
+/// O monitor do cursor; sem saber onde ele está, `fallback`. `logical`: o cursor vem em pixels
+/// lógicos (macOS e KWin), e cada monitor é comparado na própria escala.
+fn monitor_under(monitors: &[(Band, f64)], cursor: Option<(f64, f64)>, logical: bool, fallback: Option<(Band, f64)>) -> Option<(Band, f64)> {
+    let under = cursor.and_then(|(x, y)| {
+        monitors.iter().copied().find(|&(m, scale)| {
+            let scale = if logical { scale } else { 1.0 };
+            x >= m.left as f64 / scale && x < m.right as f64 / scale && y >= m.top as f64 / scale && y < m.bottom as f64 / scale
+        })
+    });
+    under.or(fallback).or_else(|| monitors.first().copied())
+}
+
+/// O canto de um painel `width`×`height` (lógicos) no meio do monitor, em pixels físicos. Maior que o
+/// monitor, fica encostado no começo dele.
+fn centered(monitor: Band, scale: f64, width: f64, height: f64) -> (f64, f64) {
+    let (w, h) = (width * scale, height * scale);
+    let x = monitor.left as f64 + ((monitor.right - monitor.left) as f64 - w) / 2.0;
+    let y = monitor.top as f64 + ((monitor.bottom - monitor.top) as f64 - h) / 2.0;
+    (x.max(monitor.left as f64).round(), y.max(monitor.top as f64).round())
+}
+
+/// O atalho global do lançador: abre no meio do monitor em uso, ou fecha o que estiver aberto. Não
+/// depende da dock, que pode estar escondida e continua como está.
+pub fn toggle_launcher(app: &AppHandle) -> Result<(), String> {
+    if take_open_panel(app).is_some_and(|panel| panel.kind == "launcher") {
+        return Ok(());
+    }
+    let monitors: Vec<(Band, f64)> = app
+        .available_monitors()
+        .err_str()?
+        .iter()
+        .map(|m| {
+            let (pos, size) = (m.position(), m.size());
+            (Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32), m.scale_factor())
+        })
+        .collect();
+    let dock = app.get_webview_window(DOCK_LABEL).and_then(|dock| reserved_rect(&dock)).map(|r| (r.monitor, r.scale));
+    let (monitor, scale) = monitor_under(&monitors, cursor(app), cursor_is_logical(), dock).ok_or("no monitor")?;
+    let (width, height) = (LAUNCHER_SIZE.0 + 2.0 * PANEL_INSET, LAUNCHER_SIZE.1 + 2.0 * PANEL_INSET);
+    let (x, y) = centered(monitor, scale, width, height);
+    // Sem dono: nenhuma dock fica à mostra por causa dele.
+    build_panel(app, "launcher".into(), String::new(), Placement { x, y, width, height, monitor, scale, anchor: None })
+}
+
+fn build_panel(app: &AppHandle, kind: String, owner: String, place: Placement) -> Result<(), String> {
+    let Placement { x, y, width, height, monitor, scale, anchor } = place;
+    let (w, h) = (width * scale, height * scale);
     let label = format!("panel-{}", PANEL_COUNTER.fetch_add(1, Ordering::SeqCst));
     // A extensão do GNOME identifica a janela pelo título para posicionar o vidro atrás dela;
     // painéis são skipTaskbar, então o sufixo não aparece para o usuário.
     let title = if cfg!(target_os = "linux") { format!("Pier Panel {label}") } else { "Pier Panel".to_string() };
-    let builder = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
-        .initialization_script(view_script("panel", &kind, Some((anchor_x, anchor_y))))
+    let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
+        .initialization_script(view_script("panel", &kind, anchor))
         .title(title)
         .decorations(false)
         .transparent(true)
@@ -239,7 +305,13 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
             close_panel_window(&handle);
         }
     });
-    notify(&app, &owner, Some(&kind));
+    // Aberto por um atalho, sem clique, o sistema pode não dar o foco sozinho (no Linux a janela
+    // ainda está escondida e o `on_page_load` cuida disso).
+    #[cfg(not(target_os = "linux"))]
+    if anchor.is_none() {
+        let _ = window.set_focus();
+    }
+    notify(app, &owner, Some(&kind));
     *OPEN_PANEL.lock().unwrap() = Some(OpenPanel { label, kind, owner });
     Ok(())
 }
@@ -458,6 +530,30 @@ pub async fn open_whats_new(app: AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_launcher_goes_to_the_cursors_monitor_or_the_docks() {
+        // Um monitor à esquerda (coordenadas negativas) a 1x e o principal a 2x.
+        let left = (Band::new(-1920, 0, 0, 1080), 1.0);
+        let main = (Band::new(0, 0, 3840, 2160), 2.0);
+        let monitors = [left, main];
+        let under = |cursor, logical, dock| monitor_under(&monitors, cursor, logical, dock);
+        assert_eq!(under(Some((-10.0, 500.0)), false, Some(main)), Some(left));
+        assert_eq!(under(Some((3000.0, 1500.0)), false, Some(left)), Some(main));
+        // Lógicos: o monitor a 2x vai só até 1920×1080.
+        assert_eq!(under(Some((1900.0, 1000.0)), true, Some(left)), Some(main));
+        assert_eq!(under(Some((3000.0, 1500.0)), true, Some(left)), Some(left));
+        assert_eq!(under(None, false, Some(main)), Some(main));
+        assert_eq!(under(None, false, None), Some(left));
+        assert_eq!(monitor_under(&[], None, false, None), None);
+    }
+
+    #[test]
+    fn centers_in_physical_pixels_of_the_monitors_scale() {
+        assert_eq!(centered(Band::new(-1920, 0, 0, 1080), 1.0, 756.0, 536.0), (-1338.0, 272.0));
+        assert_eq!(centered(Band::new(0, -2160, 3840, 0), 2.0, 756.0, 536.0), (1164.0, -1616.0));
+        assert_eq!(centered(Band::new(100, 200, 1124, 968), 1.5, 756.0, 536.0), (100.0, 200.0));
+    }
 
     #[test]
     fn a_dock_owns_the_panels_it_opens() {

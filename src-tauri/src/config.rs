@@ -195,6 +195,10 @@ pub struct Config {
     /// Atalhos personalizados, pelo id do app (ver `shortcuts/accel.rs`); vazio = sem atalho. Valem
     /// para todos os perfis.
     pub app_shortcuts: BTreeMap<String, String>,
+    /// Atalho que abre o lançador no meio do monitor; vazio = nenhum.
+    pub launcher_shortcut: String,
+    /// KDE: o lançador assume as teclas globais do KRunner (ver `platform/linux/krunner.rs`).
+    pub replace_krunner: bool,
     /// Apps fixados no topo do lançador, em galeria. Independe dos fixados na dock.
     pub launcher_pinned: Vec<AppEntry>,
     pub weather_location: Option<WeatherLocation>,
@@ -342,6 +346,8 @@ impl Default for Config {
             show_start_button: true,
             show_launcher: false,
             app_shortcuts: BTreeMap::new(),
+            launcher_shortcut: String::new(),
+            replace_krunner: false,
             launcher_pinned: Vec::new(),
             weather_location: None,
             market_tickers: FREE_MARKET_TICKERS.iter().map(|t| t.to_string()).collect(),
@@ -519,6 +525,8 @@ fn normalize(mut config: Config) -> Config {
 
     let mut config = normalize_profiles(config);
     config.app_shortcuts = normalize_shortcuts(&config.pinned_apps, std::mem::take(&mut config.app_shortcuts));
+    config.launcher_shortcut =
+        config.launcher_shortcut.parse::<crate::shortcuts::accel::Accel>().map(|accel| accel.to_string()).unwrap_or_default();
     config
 }
 
@@ -1197,6 +1205,14 @@ mod tests {
         let config = parse(r#"{"pinnedApps":[{"id":"a","name":"A","target":"a"}]}"#).unwrap();
         assert!(config.app_shortcuts.is_empty());
         assert!(Config::default().app_shortcuts.is_empty());
+    }
+
+    #[test]
+    fn the_launcher_shortcut_is_opt_in_and_canonical() {
+        let config = Config::default();
+        assert!(config.launcher_shortcut.is_empty() && !config.replace_krunner);
+        assert_eq!(parse(r#"{"pinnedApps":[],"launcherShortcut":"Alt+Ctrl+Space","replaceKrunner":true}"#).unwrap().launcher_shortcut, "Ctrl+Alt+Space");
+        assert!(parse(r#"{"pinnedApps":[],"launcherShortcut":"KeyA"}"#).unwrap().launcher_shortcut.is_empty());
     }
 
     #[test]

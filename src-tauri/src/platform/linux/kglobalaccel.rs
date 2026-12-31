@@ -130,11 +130,36 @@ fn apply_to(daemon: &dyn Daemon, removed: &[Binding], added: &[Binding]) -> Vec<
         .collect()
 }
 
+/// Uma vez por execução, antes de registrar ou de mexer nas teclas de outro app.
+pub fn clean_up_leftovers() {
+    static CLEANED: Once = Once::new();
+    if let Some(bus) = Bus::connect() {
+        CLEANED.call_once(|| clean_up(&bus));
+    }
+}
+
 pub fn apply(removed: &[Binding], added: &[Binding]) -> Vec<Status> {
     let Some(bus) = Bus::connect() else { return vec![Status::Unknown; added.len()] };
-    static CLEANED: Once = Once::new();
-    CLEANED.call_once(|| clean_up(&bus));
+    clean_up_leftovers();
     apply_to(&bus, removed, added)
+}
+
+/// `[componente, ação, nomes]` de uma ação de outro app: os nomes não importam para achá-la.
+fn foreign_id<'a>(component: &'a str, action: &'a str) -> Vec<&'a str> {
+    vec![component, action, "", ""]
+}
+
+/// As teclas de outro app; `None` sem o daemon ou sem o componente.
+pub fn foreign_keys(component: &str, action: &str) -> Option<Vec<Vec<i32>>> {
+    let bus = Bus::connect()?;
+    bus.1.call::<_, _, OwnedObjectPath>("getComponent", &(component,)).ok()?;
+    let keys: Vec<Sequence> = bus.1.call("shortcutKeys", &(foreign_id(component, action),)).ok()?;
+    Some(keys.into_iter().map(|(keys,)| keys).collect())
+}
+
+pub fn set_foreign_keys(component: &str, action: &str, keys: &[Vec<i32>]) -> Option<()> {
+    let keys: Vec<Sequence> = keys.iter().map(|k| (k.clone(),)).collect();
+    Bus::connect()?.1.call("setForeignShortcutKeys", &(foreign_id(component, action), keys)).ok()
 }
 
 pub fn release_all() {
