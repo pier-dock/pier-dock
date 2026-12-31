@@ -10,6 +10,9 @@ const SIZES: [&str; 13] = [
     "scalable", "512x512", "256x256", "192x192", "128x128", "96x96", "64x64", "48x48", "32x32", "24x24", "22x22", "16x16", "symbolic",
 ];
 const CONTEXTS: [&str; 5] = ["apps", "places", "mimetypes", "devices", "categories"];
+/// O Breeze guarda alguns ícones de app só nestes (emojis, relatar erro). Procurados depois de tudo
+/// falhar: a busca vai do maior tamanho ao menor, e juntos trocariam ícones que hoje já são achados.
+const FALLBACK_CONTEXTS: [&str; 4] = ["preferences", "actions", "status", "emblems"];
 const EXTS: [&str; 7] = ["svg", "png", "webp", "jpg", "jpeg", "ico", "bmp"];
 
 fn read_ini_value(path: &Path, section: Option<&str>, key: &str) -> Option<String> {
@@ -129,15 +132,22 @@ fn find_in_theme_with(name: &str, bases: &[PathBuf], pixmaps: &[PathBuf]) -> Opt
         .map(str::to_ascii_lowercase)
         .filter(|ext| EXTS.contains(&ext.as_str()))
         .and_then(|_| Path::new(name).file_stem().and_then(|s| s.to_str()));
-    for theme in theme_chain(bases) {
+    let themes = theme_chain(bases);
+    find_in_contexts(name, stem, &themes, bases, &CONTEXTS)
+        .or_else(|| pixmaps.iter().find_map(|dir| candidate_in_dir(dir, name, stem)))
+        .or_else(|| find_in_contexts(name, stem, &themes, bases, &FALLBACK_CONTEXTS))
+}
+
+fn find_in_contexts(name: &str, stem: Option<&str>, themes: &[String], bases: &[PathBuf], contexts: &[&str]) -> Option<PathBuf> {
+    for theme in themes {
         for base in bases {
-            let root = base.join(&theme);
+            let root = base.join(theme);
             if !root.is_dir() {
                 continue;
             }
             for size in SIZES {
                 let short = size.split('x').next().unwrap_or(size);
-                for context in CONTEXTS {
+                for context in contexts {
                     // "48x48/apps" (freedesktop), "apps/48" (Breeze e derivados) e variações @2x.
                     for dir in [
                         root.join(size).join(context),
@@ -154,14 +164,14 @@ fn find_in_theme_with(name: &str, bases: &[PathBuf], pixmaps: &[PathBuf]) -> Opt
                     return Some(found);
                 }
             }
-            for context in CONTEXTS {
+            for context in contexts {
                 if let Some(found) = candidate_in_dir(&root.join(context), name, stem) {
                     return Some(found);
                 }
             }
         }
     }
-    pixmaps.iter().find_map(|dir| candidate_in_dir(dir, name, stem))
+    None
 }
 
 fn find_in_theme(name: &str) -> Option<PathBuf> {
@@ -254,6 +264,17 @@ mod tests {
         let _ = std::fs::write(&themed, b"png");
         let _ = std::fs::write(&pixmap, b"<svg/>");
 
+        // O Breeze põe o de emojis só em `preferences/32`.
+        let preferences = icons.join("hicolor/preferences/32");
+        let _ = std::fs::create_dir_all(&preferences);
+        let emoticons = preferences.join("sample-emoticons.svg");
+        let _ = std::fs::write(&emoticons, b"<svg/>");
+        // Um ícone menor nas pastas de sempre continua valendo mais que um maior nas outras.
+        let actions = icons.join("hicolor/64x64/actions");
+        let _ = std::fs::create_dir_all(&actions);
+        let _ = std::fs::write(actions.join("sample-app.png"), b"png");
+
+        assert_eq!(find_in_theme_with("sample-emoticons", &[icons.clone()], &[pixmaps.clone()]), Some(emoticons));
         assert_eq!(find_in_theme_with("sample-app.png", &[icons.clone()], &[pixmaps.clone()]), Some(themed));
         assert_eq!(find_in_theme_with("pixmap-only", &[icons], &[pixmaps]), Some(pixmap));
         let _ = std::fs::remove_dir_all(&root);
