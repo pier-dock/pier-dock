@@ -51,6 +51,10 @@ Found a bug or have an idea? [Open an issue](https://github.com/morfhq/pier-dock
 
 See the [GitHub releases](https://github.com/morfhq/pier-dock/releases) for downloads and release notes.
 
+## Privacy and code signing
+
+Pier has no telemetry. The [privacy policy](https://www.pierdock.dev/privacy) lists every service it connects to, and the [code signing policy](https://www.pierdock.dev/code-signing-policy) covers how Windows releases are approved and signed.
+
 ## License
 
 Copyright © 2026 Nathan Ferreira and Matheus Basilio. Licensed under the [GNU GPL v3.0 or later](LICENSE).
