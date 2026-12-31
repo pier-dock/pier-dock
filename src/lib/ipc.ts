@@ -137,6 +137,8 @@ export interface Config {
   showStartButton: boolean;
   /** Botão do lançador de apps do próprio Pier (a lista de todos os instalados). */
   showLauncher: boolean;
+  /** Atalhos personalizados pelo id do app (`lib/shortcuts.ts`); "" é sem atalho. Valem em todos os perfis. */
+  appShortcuts: Record<string, string>;
   /** Apps fixados no topo do lançador, em galeria. Independe dos fixados na dock. */
   launcherPinned: AppEntry[];
   weatherLocation: WeatherLocation | null;
@@ -643,6 +645,11 @@ export interface CenterState {
   needsAccess: boolean;
 }
 
+/** "unknown": registrado, mas o sistema não diz se vale. */
+export type ShortcutStatus = "active" | "refused" | "unknown" | "needs-extension";
+/** Por ação: `app:<id>` ou `position:<n>`. */
+export type ShortcutStatuses = Record<string, ShortcutStatus>;
+
 export const ipc = {
   getConfig: () => invoke<Config>("get_config"),
   saveConfig: (config: Config) => invoke<void>("save_config", { config }),
@@ -651,6 +658,9 @@ export const ipc = {
   importConfig: () => invoke<boolean>("import_config"),
   resetConfig: () => invoke<void>("reset_config"),
   quit: () => invoke<void>("quit_app"),
+  shortcutStatus: () => invoke<ShortcutStatuses>("shortcut_status"),
+  /** Solta os atalhos do Pier enquanto um é gravado. */
+  suspendShortcuts: (suspended: boolean) => invoke<void>("suspend_shortcuts", { suspended }),
 
   setDockLayout: (layout: { reserved: number; windowSize: number; hoverHeadroom: number }) =>
     invoke<void>("set_dock_layout", { layout }),

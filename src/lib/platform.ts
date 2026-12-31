@@ -18,8 +18,6 @@ export const widgetSupported = (kind: string) =>
 
 /** Teclas dos atalhos como aparecem nos chips (`Kbd`), com os símbolos do Mac no macOS. */
 export const keys = {
-  /** Modificadores do atalho global que abre o app N da dock (Ctrl+Alt+N, ⌃⌥N no Mac). */
-  appShortcut: os === "macos" ? "⌃ ⌥" : "Ctrl Alt",
   command: os === "macos" ? "⌘" : "Ctrl",
 };
 
