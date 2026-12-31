@@ -1,0 +1,416 @@
+/* Tour do primeiro uso: um destaque que viaja, um balão e um ponteiro. Vale nas configurações e na
+   dock. `data-still` é o "menos movimento"; `data-paused`, a janela escondida. */
+
+.tour-spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.tour-dim-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.tour-hole,
+.tour-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 10px;
+}
+
+.tour-hole {
+  box-shadow: 0 0 0 200vmax var(--guide-dim);
+}
+
+/* O contorno escuro por fora separa o vermelho de um fundo claro. */
+.tour-ring {
+  box-shadow:
+    0 0 0 2px var(--guide),
+    0 0 0 3px var(--guide-edge),
+    0 0 18px 4px var(--guide-halo);
+}
+
+.tour-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--guide);
+  animation: tour-pulse 1.6s ease-out infinite;
+}
+
+@keyframes tour-pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.tour-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* Aparece enquanto viaja e sai depois de mostrar o gesto. */
+  animation: tour-pointer 2.4s ease forwards;
+}
+
+.tour-pointer svg {
+  position: absolute;
+  overflow: visible;
+  fill: var(--white);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.tour-pointer .tour-pointer-mouse {
+  left: 22px;
+  top: 8px;
+}
+
+.tour-pointer .tour-pointer-button {
+  fill: var(--guide);
+}
+
+.tour-pointer-ripple {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--guide);
+  opacity: 0;
+  animation: tour-ripple 0.55s ease-out 1.15s;
+}
+
+@keyframes tour-pointer {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes tour-ripple {
+  from {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+.tour-bubble {
+  position: fixed;
+  z-index: 70;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 14px 16px;
+  border-radius: var(--radius-dock);
+  border: 1px solid var(--glass-border);
+  background: var(--surface-raised);
+  box-shadow: var(--popover-shadow);
+  color: var(--text);
+  outline: none;
+  --from-x: 0px;
+  --from-y: 0px;
+  animation: tour-enter 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+/* Entra vindo do lado do alvo. */
+.tour-bubble[data-side="bottom"] {
+  --from-y: -14px;
+}
+
+.tour-bubble[data-side="top"] {
+  --from-y: 14px;
+}
+
+.tour-bubble[data-side="right"] {
+  --from-x: -14px;
+}
+
+.tour-bubble[data-side="left"] {
+  --from-x: 14px;
+}
+
+@keyframes tour-enter {
+  from {
+    opacity: 0;
+    transform: translate(var(--from-x), var(--from-y)) scale(0.96);
+  }
+}
+
+.tour-text > *,
+.tour-bubble > .tour-footer,
+.tour-intro > h2,
+.tour-intro > p {
+  animation: tour-stagger 0.3s ease both;
+}
+
+.tour-text > :nth-child(1) {
+  animation-delay: 0.08s;
+}
+
+.tour-text > :nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.tour-text > :nth-child(3) {
+  animation-delay: 0.22s;
+}
+
+.tour-bubble > .tour-footer {
+  animation-delay: 0.26s;
+}
+
+@keyframes tour-stagger {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+.tour-bubble h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tour-bubble p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.tour-text p + p {
+  margin-top: 6px;
+}
+
+.tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.tour-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.tour-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--indicator);
+  opacity: 0.6;
+}
+
+.tour-dots span[data-current] {
+  width: 14px;
+  background: var(--guide);
+  opacity: 1;
+  animation: tour-stretch 0.35s ease;
+}
+
+@keyframes tour-stretch {
+  from {
+    width: 5px;
+  }
+}
+
+/* Na dock o balão é baixo e estreito. */
+.tour-dock {
+  width: 270px;
+  padding: 10px 12px;
+}
+
+.tour-dock .tour-footer {
+  margin-top: 8px;
+}
+
+.tour-dock .btn {
+  height: 26px;
+  padding: 0 10px;
+}
+
+.tour-dock .btn-text {
+  height: 26px;
+  padding: 0 8px;
+}
+
+/* Abertura: as peças do símbolo entram uma a uma. */
+.tour-intro {
+  width: 340px;
+  padding: 28px 24px 20px;
+  text-align: center;
+}
+
+.tour-intro .logo {
+  margin-bottom: 14px;
+  overflow: visible;
+}
+
+.tour-intro .tour-footer {
+  justify-content: space-between;
+  margin-top: 20px;
+}
+
+.tour-intro > h2 {
+  animation-delay: 0.55s;
+}
+
+.tour-intro > p {
+  animation-delay: 0.65s;
+}
+
+.tour-intro .tour-footer {
+  animation-delay: 0.75s;
+}
+
+.tour-intro .logo > * {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tour-piece 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.35) both;
+}
+
+.tour-intro .logo > :nth-child(1) {
+  animation-delay: 0.05s;
+}
+
+.tour-intro .logo > :nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.tour-intro .logo > :nth-child(3) {
+  animation-delay: 0.28s;
+}
+
+.tour-intro .logo > :nth-child(4) {
+  animation-delay: 0.38s;
+}
+
+.tour-intro .logo > :nth-child(5) {
+  animation-delay: 0.52s;
+}
+
+@keyframes tour-piece {
+  from {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.5);
+  }
+}
+
+/* Fim do tour: os ícones da dock fazem uma onda, uma vez. */
+.dock-root[data-tour-finale] .app-icon,
+.dock-root[data-tour-finale] .launcher-button {
+  animation: tour-wave 0.55s ease calc(var(--wave, 0) * 70ms);
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(2) {
+  --wave: 1;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(3) {
+  --wave: 2;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(4) {
+  --wave: 3;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(5) {
+  --wave: 4;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(6) {
+  --wave: 5;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(7) {
+  --wave: 6;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(8) {
+  --wave: 7;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(9) {
+  --wave: 8;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(10) {
+  --wave: 9;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(11) {
+  --wave: 10;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(12) {
+  --wave: 11;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(13) {
+  --wave: 12;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(14) {
+  --wave: 13;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(15) {
+  --wave: 14;
+}
+
+.dock-root[data-tour-finale] .dock-bar > :nth-child(16) {
+  --wave: 15;
+}
+
+@keyframes tour-wave {
+  45% {
+    transform: translateY(-10px);
+  }
+}
+
+[data-paused],
+[data-paused] * {
+  animation-play-state: paused !important;
+}
+
+[data-still],
+[data-still] * {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-root[data-tour-finale] .app-icon,
+  .dock-root[data-tour-finale] .launcher-button {
+    animation: none;
+  }
+}
+
+html[data-reduced-effects="true"] .dock-root[data-tour-finale] .app-icon,
+html[data-reduced-effects="true"] .dock-root[data-tour-finale] .launcher-button {
+  animation: none;
+}

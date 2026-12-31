@@ -107,7 +107,7 @@ export function AppsTab({ config, update }: TabProps) {
         >
           <div className="table-head apps-grid" aria-hidden>
             <span>{t.name}</span>
-            <span>{t.shortcutColumn}</span>
+            <span data-guide="shortcut-column">{t.shortcutColumn}</span>
           </div>
           {visibleItems.map((key) => {
             const app = appsByKey.get(key);
@@ -122,7 +122,7 @@ export function AppsTab({ config, update }: TabProps) {
                     {app ? <AppIconImg entry={app} /> : <span className="row-icon glyph">{glyphOf(key)}</span>}
                     <span className="table-text">{name}</span>
                   </button>
-                  <span>{shortcut && <Kbd keys={shortcut} />}</span>
+                  <span data-guide={shortcut ? "shortcut-column" : undefined}>{shortcut && <Kbd keys={shortcut} />}</span>
                   <Checkbox checked label={t.inDock(name)} onChange={() => remove(key)} />
                 </div>
                 {open && (
@@ -158,7 +158,7 @@ export function AppsTab({ config, update }: TabProps) {
               </button>
             )}
             {!config.showLauncher && (
-              <button className="btn" onClick={() => update({ showLauncher: true })}>
+              <button className="btn" data-guide="launcher-add" onClick={() => update({ showLauncher: true })}>
                 {t.showLauncher}
               </button>
             )}
@@ -175,9 +175,9 @@ export function AppsTab({ config, update }: TabProps) {
               <p className="field-hint">{t.loadingApps}</p>
             </div>
           )}
-          {results.map((app) => (
+          {results.map((app, i) => (
             <div key={app.id} className="table-item">
-              <div className="table-row apps-grid">
+              <div className="table-row apps-grid" data-guide={i === 0 ? "apps-pin" : undefined}>
                 <span className="table-name">
                   <AppIconImg entry={app} />
                   <span className="table-text">{app.name}</span>

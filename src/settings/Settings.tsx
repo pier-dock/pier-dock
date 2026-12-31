@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { User } from "lucide-react";
 import { ipc, type PlatformInfo } from "../lib/ipc";
@@ -9,7 +9,7 @@ import { useConfig } from "../store/config";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Logo } from "../ui/Logo";
 import { PlatformNotice } from "./PlatformNotice";
-import { SYSTEM_STEP, Welcome } from "./Welcome";
+import { SettingsTour } from "../tour/SettingsTour";
 import type { TabProps } from "./shared";
 import { AppsTab } from "./tabs/AppsTab";
 import { WidgetCount, WidgetsTab } from "./tabs/WidgetsTab";
@@ -59,15 +59,17 @@ export function Settings() {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const refreshPlatform = () => void ipc.platformInfo().then(setPlatform).catch(() => {});
   useEffect(refreshPlatform, []);
-  // Passo do guia aberto, ou `null`. No primeiro uso ele abre sozinho; depois, só pela aba Geral.
-  const [guide, setGuide] = useState<number | null>(null);
+  // No primeiro uso o tour abre sozinho; depois, só pela aba Geral.
+  const [touring, setTouring] = useState(false);
   useEffect(() => {
-    ipc.firstRun().then((first) => first && setGuide(0)).catch(() => {});
+    // Um reload no meio do tour não pode deixar a dock presa nele.
+    void ipc.tourSet(null).catch(() => {});
+    ipc.firstRun().then((first) => first && setTouring(true)).catch(() => {});
   }, []);
-  const closeGuide = () => {
-    setGuide(null);
-    tabRefs.current[tab]?.focus();
-  };
+  const closeTour = useCallback(() => {
+    setTouring(false);
+    document.querySelector<HTMLElement>('.settings-nav [aria-selected="true"]')?.focus();
+  }, []);
 
   useEffect(() => {
     const unlisten = listen<string>("settings-tab", (e) => {
@@ -100,7 +102,7 @@ export function Settings() {
   };
   const props: TabProps = scoped
     ? { config: profileView(config, editingId), update: (p) => void scopedUpdate(update, editingId)(p), platform }
-    : { config, update: (p) => void update(p), platform, editProfile, openGuide: () => setGuide(0) };
+    : { config, update: (p) => void update(p), platform, editProfile, openGuide: () => setTouring(true) };
   const { Content } = TABS.find((t) => t.id === tab)!;
   const contentKey = scoped ? `${tab}:${editingId}` : tab;
 
@@ -148,15 +150,14 @@ export function Settings() {
             {scoped && <ProfileScope config={config} editingId={editingId} onChange={setEditing} />}
             {tab === "appearance" && <RestoreAppearance config={config} update={props.update} />}
           </div>
-          {/* O passo do sistema já traz este aviso. */}
-          {guide !== SYSTEM_STEP && <PlatformNotice platform={platform} refresh={refreshPlatform} />}
-          {guide !== null && <Welcome step={guide} setStep={setGuide} platform={platform} refresh={refreshPlatform} done={closeGuide} />}
+          <PlatformNotice platform={platform} refresh={refreshPlatform} />
           {scoped && editingId !== config.activeProfile && <p className="field-hint profile-scope-hint">{t.profiles.notActive}</p>}
           <ErrorBoundary key={contentKey}>
             <Content {...props} />
           </ErrorBoundary>
         </main>
       </div>
+      {touring && <SettingsTour platform={platform} refresh={refreshPlatform} setTab={setTab} done={closeTour} />}
     </div>
   );
 }

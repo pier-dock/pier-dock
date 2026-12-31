@@ -152,12 +152,14 @@ export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, 
     <div
       ref={setNodeRef}
       className={`dock-item ${isDragging ? "dragging" : ""} ${merge ? `merge-${merge}` : ""}`}
+      data-guide-app={app.pinned?.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
       {hover && !isDragging && <Tooltip label={app.name} keys={shortcut ? `${keys.appShortcut} ${shortcut}` : undefined} />}
       <button
+        data-guide="dock-app"
         className={`app-button ${hover && !isDragging ? "hovered" : ""}`}
         aria-label={state ? `${app.name} (${state})` : app.name}
         onClick={onClick}

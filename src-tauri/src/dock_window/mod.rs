@@ -38,6 +38,29 @@ pub const RIGHT: u8 = 3;
 
 static POSITION: AtomicU8 = AtomicU8::new(BOTTOM);
 
+/// Um passo do tour na dock: ela fica à mostra.
+static TOUR_HOLD: AtomicBool = AtomicBool::new(false);
+/// O balão do tour na dock principal, clicável como a barra.
+static TOUR: Mutex<Option<HitRect>> = Mutex::new(None);
+
+pub fn set_tour_hold(app: &AppHandle, hold: bool) {
+    TOUR_HOLD.store(hold, Ordering::SeqCst);
+    if !hold {
+        *TOUR.lock().unwrap() = None;
+        backend::hit_rect_changed(app);
+    }
+}
+
+#[tauri::command]
+pub fn set_tour_rect(app: AppHandle, rect: Option<HitRect>) {
+    *TOUR.lock().unwrap() = rect;
+    backend::hit_rect_changed(&app);
+}
+
+fn tour_rect_for(label: &str) -> Option<HitRect> {
+    (label == DOCK_LABEL).then(|| *TOUR.lock().unwrap()).flatten()
+}
+
 /// A dock está à mostra (ou escondida pelo "ocultar automaticamente"). Começa escondida: ela entra
 /// na tela quando a página já desenhou a barra (`start_monitor_watch`).
 static VISIBLE: AtomicBool = AtomicBool::new(false);
@@ -413,6 +436,9 @@ fn want_visible(hovering: bool, app_focused: impl FnOnce() -> bool) -> bool {
 /// `want_visible` sem considerar a tela cheia.
 #[allow(dead_code)]
 fn want_visible_base(hovering: bool, app_focused: impl FnOnce() -> bool) -> bool {
+    if TOUR_HOLD.load(Ordering::SeqCst) {
+        return true;
+    }
     if MOVING.load(Ordering::SeqCst) {
         return false;
     }
@@ -616,7 +642,10 @@ fn pet_rect_for(label: &str) -> Option<HitRect> {
 /// O ponto (em pixels lógicos da janela `label`) está sobre o Clawd dela?
 #[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn over_pet_for(label: &str, x: f64, y: f64) -> bool {
-    pet_rect_for(label).is_some_and(|r| x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)
+    [pet_rect_for(label), tour_rect_for(label)]
+        .into_iter()
+        .flatten()
+        .any(|r| x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)
 }
 
 /// Como `over_pet_for`, na dock principal.

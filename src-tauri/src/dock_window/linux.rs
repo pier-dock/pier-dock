@@ -16,7 +16,7 @@ use gtk::prelude::*;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::{
-    auto_hide, clickable_area_with, edge_name, hit_rect_for, is_dock_bar, layout, pet_rect_for, place_window, place_window_on, position, reveal_strip,
+    auto_hide, clickable_area_with, edge_name, hit_rect_for, is_dock_bar, layout, pet_rect_for, place_window, place_window_on, position, reveal_strip, tour_rect_for,
     set_extra_visible, set_visible, visible_for, want_visible, want_visible_base, Placement, AUTO_HIDE_NEVER, BASE_VISIBLE, BOTTOM, DOCK_LABEL,
     FULLSCREEN_ACTIVE, HOVER_GRACE_MS, LEFT, RIGHT, TOP,
 };
@@ -229,7 +229,7 @@ fn update_input_region(window: &WebviewWindow) {
         };
         let rect = gtk::cairo::RectangleInt::new(x0 as i32, y0 as i32, ((x1 - x0) as i32).max(1), ((y1 - y0) as i32).max(1));
         let region = gtk::cairo::Region::create_rectangle(&rect);
-        if let Some(pet) = pet_rect_for(label).filter(|_| visible) {
+        for pet in [pet_rect_for(label), tour_rect_for(label)].into_iter().flatten().filter(|_| visible) {
             let pet = gtk::cairo::RectangleInt::new(pet.x as i32, pet.y as i32, pet.width as i32, pet.height as i32);
             let _ = region.union_rectangle(&pet);
         }

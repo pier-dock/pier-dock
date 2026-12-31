@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { ipc, type TourView } from "../lib/ipc";
+import { keys } from "../lib/platform";
+import { useT } from "../i18n";
+import { useConfig } from "../store/config";
+import { Bubble, Spotlight, useTargetRect, useTourGuard, type Rect } from "./layer";
+import { TourCard, type TourAction } from "./TourCard";
+import { resolveStop, STOPS } from "./stops";
+import { tourText } from "./text";
+
+/** Espaço a mais na janela da dock para o balão, saindo da barra. */
+export const TOUR_ROOM = { horizontal: 70, vertical: 90 };
+
+/** O passo que a dock principal deve mostrar; `null` fora do tour e nas docks extras. */
+export function useDockTour() {
+  const [view, setView] = useState<TourView | null>(null);
+  const main = getCurrentWebviewWindow().label === "dock";
+  useEffect(() => {
+    if (!main) return;
+    let told = false;
+    const subscription = listen<TourView | null>("tour", (e) => {
+      told = true;
+      setView(e.payload);
+    });
+    void subscription.then(() => ipc.tourGet()).then((v) => !told && setView(v ?? null)).catch(() => {});
+    return () => {
+      void subscription.then((unlisten) => unlisten());
+    };
+  }, [main]);
+  return view;
+}
+
+const ignore = () => {};
+const action = (name: TourAction | "done" | "missing" | "nofit") => void ipc.tourAction(name).catch(console.error);
+
+export function DockTour({ view }: { view: TourView }) {
+  const t = useT().tour;
+  const config = useConfig((s) => s.config!);
+  const stop = STOPS.find((s) => s.id === view.stop)!;
+  const resolved = resolveStop(stop, { config, platform: null, item: view.item });
+  const bar = stop.target === "dock-bar";
+  const key = `${stop.id}:${view.item ?? ""}`;
+  const missing = useCallback(() => action("missing"), []);
+  const rect = useTargetRect(resolved.target, false, key, missing);
+  const barRect = useTargetRect("dock-bar", false, key, ignore);
+  useEffect(() => () => void ipc.setTourRect(null).catch(console.error), []);
+
+  // No passo do fundo da dock só vale o botão direito, fora dos ícones.
+  const allows = useCallback((e: Event) => !bar || (!(e.target as Element).closest("button") && (e.type === "contextmenu" || (e as MouseEvent).button === 2)), [bar]);
+  useTourGuard(resolved.target, () => action("skip"), allows);
+
+  // O gesto de verdade conclui o passo.
+  const { completes } = stop;
+  useEffect(() => {
+    if (completes !== "click" && completes !== "context" && completes !== "launcher") return;
+    const clicked = completes === "launcher" ? '[data-guide="dock-launcher"]' : '[data-guide="dock-app"]';
+    const done = (e: Event) => {
+      const el = e.target as Element;
+      const ok = completes === "context" ? e.type === "contextmenu" && !el.closest("button") && el.closest('[data-guide="dock-bar"]') : e.type === "click" && el.closest(clicked);
+      if (ok) action("done");
+    };
+    // No bubbling, depois que a dock fez a parte dela.
+    window.addEventListener("click", done);
+    window.addEventListener("contextmenu", done);
+    return () => {
+      window.removeEventListener("click", done);
+      window.removeEventListener("contextmenu", done);
+    };
+  }, [completes, key]);
+
+  const placed = useCallback((r: Rect) => {
+    void ipc.setTourRect({ ...r, radius: 0 }).catch(console.error);
+    if (r.y < 0 || r.y + r.height > window.innerHeight) action("nofit");
+  }, []);
+
+  const radius = useRef(0);
+  const barEl = document.querySelector('[data-guide="dock-bar"]');
+  if (barEl) radius.current = parseFloat(getComputedStyle(barEl).borderTopLeftRadius) || 0;
+
+  const { title, text } = tourText(t, stop.id as Exclude<typeof stop.id, "intro">, { platform: null, panel: "ok", shortcut: keys.appShortcut, missingExtension: false });
+  return (
+    <>
+      <Spotlight rect={rect} clip={bar ? null : barRect} radius={radius.current} pointer={rect ? stop.pointer : undefined} stopKey={key} />
+      {barRect && (
+        // O balão se ancora na barra inteira no eixo da espessura, para não cobrir os ícones.
+        <Bubble target={rect && anchor(rect, barRect)} stopKey={key} labelledBy="tour-title" className="tour-dock" onPlaced={placed} sideways={barRect.height > barRect.width}>
+          <TourCard title={title} text={text} step={view.step} steps={view.steps} last={false} onAction={action} />
+        </Bubble>
+      )}
+    </>
+  );
+}
+
+function anchor(target: Rect, bar: Rect): Rect {
+  return bar.width >= bar.height ? { x: target.x, width: target.width, y: bar.y, height: bar.height } : { y: target.y, height: target.height, x: bar.x, width: bar.width };
+}

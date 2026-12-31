@@ -36,9 +36,9 @@ export function Card({ children }: { children: ReactNode }) {
 }
 
 /** Linha de ajuste: rótulo e descrição à esquerda, controle à direita. */
-export function Row({ label, description, children }: { label: ReactNode; description?: ReactNode; children?: ReactNode }) {
+export function Row({ label, description, guide, children }: { label: ReactNode; description?: ReactNode; guide?: string; children?: ReactNode }) {
   return (
-    <div className="row">
+    <div className="row" data-guide={guide}>
       <div className="row-text">
         <span className="row-label">{label}</span>
         {description && <span className="row-description">{description}</span>}

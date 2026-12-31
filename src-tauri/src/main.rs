@@ -33,6 +33,7 @@ mod power;
 mod report;
 mod system;
 mod taskbar;
+mod tour;
 mod updater;
 mod usage;
 mod util;
@@ -213,6 +214,10 @@ fn main() {
             config::import_config,
             config::reset_config,
             config::first_run,
+            tour::tour_set,
+            tour::tour_get,
+            tour::tour_action,
+            dock_window::set_tour_rect,
             dock_window::set_dock_layout,
             dock_window::set_hit_rect,
             dock_window::set_pet_rect,
@@ -404,6 +409,7 @@ fn main() {
         .expect("erro ao iniciar o Pier");
 
     app.run(|app, event| match event {
+        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == panels::SETTINGS_LABEL => tour::end(app),
         // Fechar a janela de configurações ou um painel não deve encerrar a dock.
         RunEvent::ExitRequested { code: None, api, .. } if app.get_webview_window(dock_window::DOCK_LABEL).is_some() => {
             api.prevent_exit();

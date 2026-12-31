@@ -186,7 +186,7 @@ export function AppearanceTab({ config, update, platform }: TabProps) {
 
       <Section title={t.dock} icon={PanelBottom}>
         <SliderRow id="icon-size" label={t.iconSize} value={config.iconSize} display={`${config.iconSize} px`} min={32} max={72} step={2} onChange={(iconSize) => update({ iconSize })} />
-        <Row label={t.dockPosition}>
+        <Row label={t.dockPosition} guide="dock-position">
           <Segmented
             label={t.dockPosition}
             value={config.dockPosition}

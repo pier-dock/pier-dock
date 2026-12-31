@@ -41,6 +41,8 @@ import { activeFolders, appKey, activeGroups, addDivider, applyOrder, folderIdOf
 import { DockWidget, DockWidgetsProvider } from "../widgets/DockWidgets";
 import { togglePanel } from "../widgets/Tile";
 import { Tooltip } from "../ui/Tooltip";
+import { DockTour, TOUR_ROOM, useDockTour } from "../tour/DockTour";
+import { resolveStop, STOPS } from "../tour/stops";
 
 /** Espera antes de fechar a faixa quando o cursor sai da dock (ver o efeito do `mouseleave`). */
 const PREVIEW_CLOSE_DELAY = 200;
@@ -124,6 +126,7 @@ function LauncherButton({ onRemove, attention }: { onRemove: () => void; attenti
     <SortableItem id={LAUNCHER_KEY} className={attention.length ? "widget-slot has-attention" : "widget-slot"} onContextMenu={onContextMenu}>
       <button
         ref={ref}
+        data-guide="dock-launcher"
         className="launcher-button"
         aria-label={dict().dock.launcher}
         title={dict().dock.launcher}
@@ -249,14 +252,20 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     setPreview((p) => (p && apps.some((a) => a.key === p.key && a.windows.length > 1) ? p : null));
   }, [apps]);
 
+  // Num passo do tour na dock, a janela cresce para o balão caber.
+  const tour = useDockTour();
+  const tourStop = tour && STOPS.find((s) => s.id === tour.stop);
+  const onTour = tourStop && resolveStop(tourStop, { config, platform: null, item: tour.item }).window === "dock" ? tour : null;
+  const windowSize = metrics.windowSize + (onTour ? TOUR_ROOM[vertical ? "vertical" : "horizontal"] : 0);
+
   // Reserva de tela + tamanho da janela no Rust.
   useEffect(() => {
     ipc.setDockLayout({
       reserved: metrics.reserved,
-      windowSize: metrics.windowSize,
+      windowSize,
       hoverHeadroom: metrics.hoverHeadroom,
     });
-  }, [metrics.reserved, metrics.windowSize, metrics.hoverHeadroom]);
+  }, [metrics.reserved, windowSize, metrics.hoverHeadroom]);
 
   // Área clicável: fora dela a janela vira click-through.
   useEffect(() => {
@@ -704,6 +713,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     <div
       className="dock-root"
       data-pos={position}
+      data-tour-finale={tour?.stop === "finish" || undefined}
       style={{
         ["--icon" as string]: `${fit.icon}px`,
         ["--preview-offset" as string]: `${previewOffset}px`,
@@ -713,6 +723,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
         ref={barRef}
         className={`dock-bar ${full ? "dock-full" : ""} ${dockColumns > 1 ? "dock-wrapped" : ""} ${visible ? "" : "dock-hidden"}`}
         data-glass
+        data-guide="dock-bar"
         style={barStyle}
         onMouseMove={(e) => mouse.set(vertical ? e.clientY : e.clientX)}
         onMouseLeave={() => mouse.set(Infinity)}
@@ -769,6 +780,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
       {previewApp && preview && (
         <WindowPreview app={previewApp} anchor={preview} position={position} onClose={() => setPreview(null)} onHoverChange={onPreviewHover} />
       )}
+      {onTour && <DockTour view={onTour} />}
     </div>
     </MagnifyGeometry>
     </DockUpdateProvider>

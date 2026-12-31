@@ -173,7 +173,7 @@ function WidgetCard({ widget, data, actions, config, onConfigure }: Omit<WidgetP
       </header>
       <p className="widget-card-summary">{info.summary}</p>
       <footer className="widget-card-foot">
-        <label className="widget-card-state">
+        <label className="widget-card-state" data-guide={on ? undefined : "widget-add"}>
           <Checkbox checked={on} label={t.show(info.name)} onChange={() => actions.toggle(widget.kind)} />
           {on ? t.filterDock : t.add}
         </label>

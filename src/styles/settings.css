@@ -262,89 +262,6 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   flex: 1;
 }
 
-.welcome {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: var(--fill);
-}
-
-.welcome-text {
-  flex: 1;
-}
-
-.welcome-text h2 {
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.welcome-text p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.welcome-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* Guia do primeiro uso: os passos empilhados ao lado do símbolo. */
-.welcome-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-}
-
-.welcome-text h2 {
-  margin: 0;
-  outline: none;
-}
-
-.welcome-text ul {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding-left: 18px;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.welcome-text ul.welcome-tabs {
-  padding: 0;
-  list-style: none;
-}
-
-.welcome-tabs li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.welcome-tabs strong {
-  font-weight: 500;
-  color: var(--text);
-}
-
-.welcome-footer {
-  align-self: stretch;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-/* O texto de "Pular" alinha com o de cima; o respiro do `.btn-text` fica para fora. */
-.welcome-footer > .btn-text {
-  margin-left: -12px;
-}
-
 /* Seções */
 .section {
   border-radius: 10px;
@@ -504,7 +421,8 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
 }
 
 /* Dentro das configurações os controles são mais baixos e sem borda. */
-.settings .btn {
+.settings .btn,
+.tour-bubble .btn {
   height: 28px;
   justify-content: center;
   padding: 0 12px;
@@ -514,12 +432,15 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   background: var(--divider);
 }
 
-.settings .btn:is(:hover, [data-hover]):not(:disabled) {
+.settings .btn:is(:hover, [data-hover]):not(:disabled),
+.tour-bubble .btn:is(:hover, [data-hover]):not(:disabled) {
   background: var(--border-window);
 }
 
 .settings .btn-primary,
-.settings .btn-primary:is(:hover, [data-hover]):not(:disabled) {
+.settings .btn-primary:is(:hover, [data-hover]):not(:disabled),
+.tour-bubble .btn-primary,
+.tour-bubble .btn-primary:is(:hover, [data-hover]):not(:disabled) {
   background: var(--text);
   color: var(--ink);
 }
