@@ -150,6 +150,13 @@ pub fn init_dock(window: &gtk::ApplicationWindow, edge: u8) {
     }
 }
 
+/// O KWin centra a dock lateral no que sobra dos painéis de cima e de baixo: com a altura do
+/// monitor, ela vazaria da tela. Presa às duas pontas, é ele quem dá a altura. As de cima e de
+/// baixo não: o KWin as arruma antes dos painéis laterais, e elas os encurtariam.
+fn stretches(kde: bool, edge: c_int) -> bool {
+    kde && matches!(edge, EDGE_LEFT | EDGE_RIGHT)
+}
+
 /// Atualiza âncoras, margens, zona exclusiva e tamanho de uma dock.
 pub(crate) fn apply_dock(label: &str, window: &gtk::ApplicationWindow, edge: u8, p: &Placement, zone_px: i32, scale: i32) {
     let Some(api) = api() else { return };
@@ -175,6 +182,12 @@ pub(crate) fn apply_dock(label: &str, window: &gtk::ApplicationWindow, edge: u8,
             }
         }
         unsafe { (api.set_anchor)(win, edge, 1) };
+        if stretches(super::is_kde(), edge) {
+            unsafe {
+                (api.set_anchor)(win, EDGE_TOP, 1);
+                (api.set_anchor)(win, EDGE_BOTTOM, 1);
+            }
+        }
     }
     drop(last_edges);
     for (e, margin) in margins.into_iter().enumerate() {
@@ -183,11 +196,13 @@ pub(crate) fn apply_dock(label: &str, window: &gtk::ApplicationWindow, edge: u8,
     unsafe { (api.set_exclusive_zone)(win, logical(zone_px)) };
     let w = (p.width as i32 / scale).max(1);
     let h = (p.height as i32 / scale).max(1);
+    // No eixo preso às duas pontas não se pede mínimo, senão a janela não encolhe.
+    let min_h = if stretches(super::is_kde(), edge) { -1 } else { h };
     window.set_default_size(w, h);
-    window.set_size_request(w, h);
+    window.set_size_request(w, min_h);
     window.resize(w, h);
     if let Some(v) = find_webview(window.upcast_ref()) {
-        v.set_size_request(w, h);
+        v.set_size_request(w, min_h);
     }
     window.activate();
 }
@@ -237,5 +252,12 @@ mod tests {
     fn a_dock_no_kde_nao_pega_o_teclado() {
         assert_eq!(dock_keyboard_mode(true), KEYBOARD_NONE);
         assert_eq!(dock_keyboard_mode(false), KEYBOARD_ON_DEMAND);
+    }
+
+    #[test]
+    fn only_side_docks_on_kde_stretch() {
+        assert!(stretches(true, EDGE_LEFT) && stretches(true, EDGE_RIGHT));
+        assert!(!stretches(true, EDGE_TOP) && !stretches(true, EDGE_BOTTOM));
+        assert!(!stretches(false, EDGE_LEFT));
     }
 }
