@@ -4,10 +4,11 @@
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 use super::{mark_dirty, WindowInfo, WindowsSnapshot};
-use crate::dock_window::{Band, DOCK_LABEL};
+use crate::dock_window::Band;
+use crate::shortcuts::{self, accel::Accel};
 use crate::platform::linux::{dbus, desktop_entry, foreign_toplevel, gnome_shell, hyprland, is_native_wayland, is_x11_session, kwin, x11};
 
 /// Última janela de outro processo que esteve em foco.
@@ -45,23 +46,26 @@ pub fn fullscreen_at(point: (i32, i32)) -> bool {
     FULLSCREEN.lock().unwrap().at(point)
 }
 
-pub fn start(app: AppHandle) {
-    gnome_shell::watch(mark_dirty, mark_dirty, {
-        let app = app.clone();
-        move |index| {
-            let _ = app.emit_to(DOCK_LABEL, "shortcut-app", index as usize);
-        }
-    });
+pub fn start(_app: AppHandle) {
+    gnome_shell::watch(
+        || {
+            mark_dirty();
+            shortcuts::reapply();
+        },
+        mark_dirty,
+        |index| shortcuts::press(Accel::position(index as usize + 1)),
+        shortcuts::press_action,
+    );
     if is_x11_session() {
         x11::watch(mark_dirty);
     } else if kwin::available() {
-        kwin::start(mark_dirty, move |index| {
-            let _ = app.emit_to(DOCK_LABEL, "shortcut-app", index);
-        });
+        kwin::start(mark_dirty);
     } else if hyprland::available() {
-        hyprland::start(mark_dirty, move |index| {
-            let _ = app.emit_to(DOCK_LABEL, "shortcut-app", index);
-        });
+        hyprland::start(
+            mark_dirty,
+            shortcuts::press,
+            shortcuts::reapply,
+        );
     } else if is_native_wayland() {
         foreign_toplevel::start(mark_dirty);
     }

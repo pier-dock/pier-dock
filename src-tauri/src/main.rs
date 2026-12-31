@@ -16,6 +16,7 @@ mod github;
 mod i18n;
 mod icons;
 mod keyboard;
+mod launcher_search;
 mod market;
 mod notes;
 mod media;
@@ -31,6 +32,7 @@ mod pomodoro;
 mod ports;
 mod power;
 mod report;
+mod shortcuts;
 mod system;
 mod taskbar;
 mod tour;
@@ -47,20 +49,8 @@ use std::sync::Mutex;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, RunEvent};
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
-
-const APP_DIGITS: [Code; 9] = [
-    Code::Digit1,
-    Code::Digit2,
-    Code::Digit3,
-    Code::Digit4,
-    Code::Digit5,
-    Code::Digit6,
-    Code::Digit7,
-    Code::Digit8,
-    Code::Digit9,
-];
+use tauri::{AppHandle, Manager, RunEvent};
+use tauri_plugin_global_shortcut::ShortcutState;
 
 fn quit(app: &AppHandle) {
     taskbar::restore();
@@ -146,13 +136,6 @@ fn refresh_autostart(app: &AppHandle) {
     }
 }
 
-/// Ctrl+Alt+1..9 (⌃⌥ no macOS) abre/foca o app na posição N da dock (a dock decide o que fazer).
-fn register_shortcuts(app: &AppHandle) {
-    for code in APP_DIGITS {
-        let _ = app.global_shortcut().register(Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), code));
-    }
-}
-
 // Login launches the AppImage directly, without the installer's wrapper.
 fn autostart_args() -> Option<Vec<&'static str>> {
     #[cfg(target_os = "linux")]
@@ -181,12 +164,10 @@ fn main() {
     }
     taskbar::install_crash_guards();
 
-    let shortcuts = tauri_plugin_global_shortcut::Builder::new()
-        .with_handler(|app, shortcut, event| {
+    let shortcut_plugin = tauri_plugin_global_shortcut::Builder::new()
+        .with_handler(|_app, shortcut, event| {
             if event.state() == ShortcutState::Pressed {
-                if let Some(index) = APP_DIGITS.iter().position(|c| shortcut.key == *c) {
-                    let _ = app.emit_to(dock_window::DOCK_LABEL, "shortcut-app", index);
-                }
+                shortcuts::plugin_pressed(shortcut);
             }
         })
         .build();
@@ -203,11 +184,20 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(shortcuts)
+        .plugin(shortcut_plugin)
         .manage(config::ConfigState(Mutex::new(config)))
         .manage(updater::UpdateState::default())
+        .on_window_event(|window, event| {
+            // Fechada no meio de uma gravação, as configurações não podem deixar os atalhos soltos.
+            if window.label() == panels::SETTINGS_LABEL && matches!(event, tauri::WindowEvent::Destroyed) {
+                shortcuts::resume();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             quit_app,
+            shortcuts::shortcut_status,
+            shortcuts::krunner_status,
+            shortcuts::suspend_shortcuts,
             config::get_config,
             config::save_config,
             config::export_config,
@@ -236,6 +226,9 @@ fn main() {
             windows_list::window_thumbnail,
             apps::list_installed_apps,
             apps::launch_app,
+            launcher_search::settings_pages,
+            launcher_search::is_command,
+            launcher_search::run_command,
             apps::resolve_app_path,
             icons::get_icon,
             media::media_state,
@@ -390,15 +383,13 @@ fn main() {
             audio::start();
             pomodoro::start(handle.clone());
             usage::start();
-            register_shortcuts(&handle);
             migrate_autostart(&handle);
             #[cfg(not(debug_assertions))]
             refresh_autostart(&handle);
             #[cfg(not(debug_assertions))]
             updater::start(handle.clone());
-            // No GNOME (inclusive Wayland) quem registra os atalhos é a extensão.
-            #[cfg(target_os = "linux")]
-            platform::linux::gnome_shell::set_shortcuts_enabled(true);
+            // Depois das janelas: no Linux o backend depende do que elas detectaram.
+            shortcuts::start(handle.clone());
             if let Err(e) = build_tray(&handle) {
                 log::error!("falha ao criar o ícone da bandeja: {e}");
             }
@@ -415,6 +406,7 @@ fn main() {
             api.prevent_exit();
         }
         RunEvent::Exit => {
+            shortcuts::release();
             taskbar::restore();
             #[cfg(target_os = "linux")]
             taskbar::wait();

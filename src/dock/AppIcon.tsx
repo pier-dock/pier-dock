@@ -5,7 +5,6 @@ import { CSS } from "@dnd-kit/utilities";
 import { Menu } from "@tauri-apps/api/menu";
 import { menuPoint } from "../lib/menuPoint";
 import { ipc, type DockPosition } from "../lib/ipc";
-import { keys } from "../lib/platform";
 import { useAppIcon } from "../hooks/useIcon";
 import { useDockUpdate } from "./dockUpdate";
 import { Tooltip } from "../ui/Tooltip";
@@ -38,7 +37,8 @@ interface Props {
   active: boolean;
   sortable: boolean;
   /** Posição para o atalho Ctrl+Alt+N (⌃⌥N no macOS, 1 a 9), se o app tiver um. */
-  shortcut?: number;
+  /** Os chips do atalho do app. */
+  shortcut?: string;
   /** Abre a faixa de prévias das janelas depois de um instante de hover. */
   onPreview?: (app: DockApp, anchor: { x: number; y: number }) => void;
   /** O cursor entrou ou saiu do ícone: a faixa aberta para este app fecha quando ele sai dos dois. */
@@ -159,7 +159,7 @@ export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, 
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      {hover && !isDragging && <Tooltip label={app.name} keys={shortcut ? `${keys.appShortcut} ${shortcut}` : undefined} />}
+      {hover && !isDragging && <Tooltip label={app.name} keys={shortcut} />}
       <button
         data-guide={openable ? "dock-app" : undefined}
         className={`app-button ${hover && !isDragging ? "hovered" : ""}`}

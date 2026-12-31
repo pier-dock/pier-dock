@@ -16,7 +16,8 @@ O Pier (ou Pier Dock) é uma dock gratuita e de código aberto para Windows, mac
 
 ## Num relance
 
-- **Apps à mão:** Fixe, reordene e alterne entre apps. Use um atalho para abrir ou focar qualquer um dos nove primeiros apps fixados. O menu dos separadores é acessível pelo teclado.
+- **Apps à mão:** Fixe, reordene e alterne entre apps. Use um atalho para abrir ou focá-los: os nove primeiros já têm um, e você pode mudar o atalho de qualquer app fixado. O menu dos separadores é acessível pelo teclado.
+- **Lançador num atalho:** abra-o no meio da tela com um atalho seu, busque apps e configurações do sistema, faça uma conta ou rode um comando. No KDE Plasma, ele pode ficar no lugar do KRunner.
 - **Pastas de apps:** solte um app fixado sobre outro para guardar apps relacionados num ícone só.
 - **Uma dock para cada contexto:** Tenha perfis separados, com apps, widgets e cor de destaque próprios, e role sobre a dock para alternar entre eles.
 - **Widgets para o seu dia:** Controle a música, confira o clima e o próximo compromisso, inicie um Pomodoro e ajuste as configurações do sistema pela dock.

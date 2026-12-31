@@ -137,6 +137,12 @@ export interface Config {
   showStartButton: boolean;
   /** Botão do lançador de apps do próprio Pier (a lista de todos os instalados). */
   showLauncher: boolean;
+  /** Atalhos personalizados pelo id do app (`lib/shortcuts.ts`); "" é sem atalho. Valem em todos os perfis. */
+  appShortcuts: Record<string, string>;
+  /** Atalho que abre o lançador no meio do monitor; "" é nenhum. */
+  launcherShortcut: string;
+  /** KDE: o lançador assume as teclas globais do KRunner. */
+  replaceKrunner: boolean;
   /** Apps fixados no topo do lançador, em galeria. Independe dos fixados na dock. */
   launcherPinned: AppEntry[];
   weatherLocation: WeatherLocation | null;
@@ -654,6 +660,26 @@ export interface CenterState {
   needsAccess: boolean;
 }
 
+/** "unknown": registrado, mas o sistema não diz se vale. */
+export type ShortcutStatus = "active" | "refused" | "unknown" | "needs-extension";
+/** Por ação: `app:<id>`, `position:<n>`, `launcher` ou `launcher:krunner<n>`. */
+export type ShortcutStatuses = Record<string, ShortcutStatus>;
+
+/** Se há KRunner para substituir (Plasma), as teclas que estão com o lançador e se falhou. */
+export interface KRunnerStatus {
+  available: boolean;
+  keys: string[];
+  failed: boolean;
+}
+
+/** Uma página de configuração do sistema: abre pelo `target` (`launchApp`) ou pelo `kind` (`openShell`). */
+export interface SettingsPage {
+  /** Vazio: o nome vem da tradução do `kind`. */
+  name: string;
+  target: string;
+  kind: "" | "bluetooth" | "sound" | "network";
+}
+
 export const ipc = {
   getConfig: () => invoke<Config>("get_config"),
   saveConfig: (config: Config) => invoke<void>("save_config", { config }),
@@ -662,6 +688,15 @@ export const ipc = {
   importConfig: () => invoke<boolean>("import_config"),
   resetConfig: () => invoke<void>("reset_config"),
   quit: () => invoke<void>("quit_app"),
+  shortcutStatus: () => invoke<ShortcutStatuses>("shortcut_status"),
+  /** Solta os atalhos do Pier enquanto um é gravado. */
+  suspendShortcuts: (suspended: boolean) => invoke<void>("suspend_shortcuts", { suspended }),
+
+  krunnerStatus: () => invoke<KRunnerStatus>("krunner_status"),
+  settingsPages: () => invoke<SettingsPage[]>("settings_pages"),
+  /** A primeira palavra é um executável do `PATH`? */
+  isCommand: (line: string) => invoke<boolean>("is_command", { line }),
+  runCommand: (line: string) => invoke<void>("run_command", { line }),
 
   setDockLayout: (layout: { reserved: number; windowSize: number; hoverHeadroom: number; tourRoom: number }) =>
     invoke<void>("set_dock_layout", { layout }),

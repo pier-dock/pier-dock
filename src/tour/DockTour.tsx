@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { ipc, type TourView } from "../lib/ipc";
-import { keys } from "../lib/platform";
 import { useT } from "../i18n";
 import { useConfig } from "../store/config";
 import { Bubble, Spotlight, useTargetRect, useTourGuard, type Rect } from "./layer";
@@ -96,7 +95,7 @@ export function DockTour({ view }: { view: TourView }) {
   const barEl = document.querySelector('[data-guide="dock-bar"]');
   if (barEl) radius.current = parseFloat(getComputedStyle(barEl).borderTopLeftRadius) || 0;
 
-  const { title, text } = tourText(t, stop.id as Exclude<typeof stop.id, "intro">, { platform: null, panel: "ok", shortcut: keys.appShortcut, missingExtension: false });
+  const { title, text } = tourText(t, stop.id as Exclude<typeof stop.id, "intro">, { platform: null, panel: "ok", launcherInDock: config.showLauncher, missingExtension: false });
   return (
     <>
       <Spotlight rect={rect} clip={bar ? null : barRect} radius={radius.current} pointer={rect ? stop.pointer : undefined} stopKey={key} />

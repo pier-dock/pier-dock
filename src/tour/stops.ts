@@ -26,7 +26,7 @@ export interface TourContext {
 }
 
 /** O que, além de "Avançar", conclui o passo: um gesto na dock ou uma mudança na config. */
-export type Completion = "click" | "context" | "pin" | "widget" | "position" | "bar" | "launcher";
+export type Completion = "click" | "context" | "pin" | "widget" | "position" | "bar" | "shortcut" | "launcher";
 
 export interface Stop {
   id: StopId;
@@ -47,6 +47,8 @@ export interface Stop {
 export const needsExtension = (p: PlatformInfo | null) =>
   p?.windowList === "needs-extension" || (p?.desktop === "gnome" && p.windowList === "ok" && !p.hideNative);
 
+export const offersKRunner = (p: PlatformInfo | null) => p?.desktop === "kde" && p.shortcuts !== false;
+
 const systemTarget = ({ platform }: TourContext) =>
   platform?.desktop === "gnome" && needsExtension(platform) ? "install-extension" : platform?.hideNative ? "replace-bar" : "system-status";
 
@@ -61,12 +63,21 @@ export const STOPS: Stop[] = [
   { id: "position", window: "settings", tab: "appearance", target: "dock-position", completes: "position", pointer: "click" },
   { id: "system", window: "settings", tab: "general", target: systemTarget, completes: "bar" },
   { id: "permissions", window: "settings", tab: "general", target: "permissions", when: ({ platform }) => platform?.os === "macos" },
-  { id: "shortcuts", window: "settings", tab: "apps", target: "shortcut-column", all: true },
+  {
+    id: "shortcuts",
+    window: "settings",
+    tab: "apps",
+    // Sem atalhos neste ambiente, só a coluna.
+    target: ({ platform }) => (platform?.shortcuts === false ? "shortcut-column" : "shortcut-cell"),
+    completes: "shortcut",
+    pointer: "click",
+  },
   {
     id: "launcher",
-    window: ({ config }) => (config.showLauncher ? "dock" : "settings"),
+    // No KDE o passo fica nas configurações, onde está a opção do KRunner.
+    window: (c) => (c.config.showLauncher && !offersKRunner(c.platform) ? "dock" : "settings"),
     tab: "apps",
-    target: ({ config }) => (config.showLauncher ? "dock-launcher" : "launcher-add"),
+    target: (c) => (offersKRunner(c.platform) ? "launcher-row" : c.config.showLauncher ? "dock-launcher" : "launcher-add"),
     completes: "launcher",
     pointer: "click",
   },
@@ -112,6 +123,8 @@ export function completedBy(completion: Completion | undefined, before: Config, 
       return after.dockPosition !== before.dockPosition ? { item: null } : null;
     case "bar":
       return after.hideTaskbar !== before.hideTaskbar ? { item: null } : null;
+    case "shortcut":
+      return JSON.stringify(after.appShortcuts) !== JSON.stringify(before.appShortcuts) ? { item: null } : null;
     case "launcher":
       return after.showLauncher && !before.showLauncher ? { item: null } : null;
     default:

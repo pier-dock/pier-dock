@@ -324,7 +324,7 @@ test("the arrows drive the dock stops from the keyboard", async ({ page }) => {
 
 test("while the installed list loads, a pinned app counts, and is dropped if it isn't there", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.assign(window, { __PIER_TEST_RESPONSES__: { list_installed_apps: new Promise((done) => setTimeout(() => done([]), 3000)) } });
+    Object.assign(window, { __PIER_TEST_RESPONSES__: { list_installed_apps: new Promise((done) => Object.assign(window, { __LISTED__: () => done([]) })) } });
   });
   await page.addInitScript(() => {
     Object.assign((window as unknown as { __PIER_TEST_RESPONSES__: Record<string, unknown> }).__PIER_TEST_RESPONSES__, {
@@ -336,6 +336,51 @@ test("while the installed list loads, a pinned app counts, and is dropped if it 
   await page.goto("/?view=dock");
   await expect(page.locator(".tour-ring")).toBeVisible();
   expect((await calls(page, "tour_action")).length).toBe(0);
+  // A lista chega sem o app: o passo é pulado.
+  await page.evaluate(() => (window as unknown as { __LISTED__: () => void }).__LISTED__());
   await expectCall(page, "tour_action", { action: "missing" });
   await expect(page.locator(".tour-ring")).toHaveCount(0);
+});
+
+test("the shortcuts stop: the recorder owns the keys, and recording one moves on", async ({ page }) => {
+  await openSettings(page);
+  await advanceTo(page, "Shortcuts");
+  const cell = page.locator('[data-guide="shortcut-cell"]').getByRole("button");
+  await expect(page.locator(".tour-ring")).toBeVisible();
+  await cell.click();
+  await expect(cell).toHaveAttribute("aria-pressed", "true");
+  // Esc cancela a gravação, não o tour.
+  await page.keyboard.press("Escape");
+  await expect(cell).toHaveAttribute("aria-pressed", "false");
+  await expect(title(page)).toHaveText("Shortcuts");
+  await cell.click();
+  await page.keyboard.press("ArrowRight");
+  await expect(title(page)).toHaveText("Shortcuts");
+  await expect(cell).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Control+Alt+KeyK");
+  await expect(title(page)).toHaveText("App launcher");
+});
+
+test("Tab leaves the recorder while it records", async ({ page }) => {
+  await openSettings(page);
+  await advanceTo(page, "Shortcuts");
+  const cell = page.locator('[data-guide="shortcut-cell"]').getByRole("button");
+  await cell.click();
+  await page.keyboard.press("Tab");
+  await expect(cell).toHaveAttribute("aria-pressed", "false");
+  await expect(title(page)).toHaveText("Shortcuts");
+});
+
+test("on KDE the launcher stop points at its shortcut and the KRunner switch, left off", async ({ page }) => {
+  await openSettings(page, {
+    platform_info: platform({ desktop: "kde" }),
+    krunner_status: { available: true, keys: [], failed: false },
+    panel_status: "ok",
+  });
+  await advanceTo(page, "App launcher");
+  await expect(bubble(page)).toContainText("use it in place of KRunner");
+  const row = page.locator('[data-guide="launcher-row"]');
+  await expect(row.getByRole("switch")).not.toBeChecked();
+  await expect(row.locator(".shortcut-cell")).toBeVisible();
+  await expect(page.locator(".tour-pointer")).toHaveCount(0);
 });

@@ -1,19 +1,22 @@
 import type { PlatformInfo } from "../lib/ipc";
 import type { Dict } from "../i18n";
-import type { StopId } from "./stops";
+import { offersKRunner, type StopId } from "./stops";
 
 interface TextContext {
   platform: PlatformInfo | null;
   panel: string;
-  shortcut: string;
+  /** O lançador já está na dock. */
+  launcherInDock: boolean;
   missingExtension: boolean;
 }
 
 /** O título e as frases de um passo. Só o do sistema muda com o ambiente e tem até duas. */
-export function tourText(t: Dict["tour"], id: Exclude<StopId, "intro">, { platform, panel, shortcut, missingExtension }: TextContext) {
+export function tourText(t: Dict["tour"], id: Exclude<StopId, "intro">, { platform, panel, launcherInDock, missingExtension }: TextContext) {
   const stop = t.stops[id];
   const title = stop.title;
-  if (id === "shortcuts") return { title, text: [platform?.shortcuts === false ? t.system.noShortcuts : t.shortcuts(shortcut)] };
+  if (id === "shortcuts" && platform?.shortcuts === false) return { title, text: [t.system.noShortcuts] };
+  if (id === "launcher" && offersKRunner(platform)) return { title, text: launcherInDock ? [t.launcherKrunner] : [t.launcherKrunner, t.launcherTick] };
+  if (id === "launcher" && launcherInDock) return { title, text: [t.stops.launcherAdded.text] };
   if (id !== "system") return { title, text: [t.stops[id].text] };
   const s = t.system;
   let text: string[];

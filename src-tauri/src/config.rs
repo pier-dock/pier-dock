@@ -195,6 +195,13 @@ pub struct Config {
     pub show_start_button: bool,
     /// Botão do lançador de apps do próprio Pier (a lista de todos os instalados).
     pub show_launcher: bool,
+    /// Atalhos personalizados, pelo id do app (ver `shortcuts/accel.rs`); vazio = sem atalho. Valem
+    /// para todos os perfis.
+    pub app_shortcuts: BTreeMap<String, String>,
+    /// Atalho que abre o lançador no meio do monitor; vazio = nenhum.
+    pub launcher_shortcut: String,
+    /// KDE: o lançador assume as teclas globais do KRunner (ver `platform/linux/krunner.rs`).
+    pub replace_krunner: bool,
     /// Apps fixados no topo do lançador, em galeria. Independe dos fixados na dock.
     pub launcher_pinned: Vec<AppEntry>,
     pub weather_location: Option<WeatherLocation>,
@@ -351,6 +358,9 @@ impl Default for Config {
             app_folders: Vec::new(),
             show_start_button: true,
             show_launcher: false,
+            app_shortcuts: BTreeMap::new(),
+            launcher_shortcut: String::new(),
+            replace_krunner: false,
             launcher_pinned: Vec::new(),
             weather_location: None,
             market_tickers: FREE_MARKET_TICKERS.iter().map(|t| t.to_string()).collect(),
@@ -555,7 +565,32 @@ fn normalize(mut config: Config) -> Config {
     config.dev_repo_pinned = config.dev_repo_pinned.filter(|pinned| repos.contains(pinned));
     config.dev_repos = repos;
 
-    normalize_profiles(config)
+    let mut config = normalize_profiles(config);
+    config.app_shortcuts = normalize_shortcuts(&config.pinned_apps, std::mem::take(&mut config.app_shortcuts));
+    config.launcher_shortcut =
+        config.launcher_shortcut.parse::<crate::shortcuts::accel::Accel>().map(|accel| accel.to_string()).unwrap_or_default();
+    config
+}
+
+/// Atalhos ilegíveis somem e os demais ficam na escrita canônica. Uma combinação repetida fica com
+/// o primeiro app fixado que a usa.
+fn normalize_shortcuts(pinned: &[AppEntry], mut shortcuts: BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut ids: Vec<String> = pinned.iter().map(|app| app.id.clone()).filter(|id| shortcuts.contains_key(id)).collect();
+    ids.extend(shortcuts.keys().filter(|id| !pinned.iter().any(|app| app.id == **id)).cloned());
+    let mut taken = Vec::new();
+    let mut kept = BTreeMap::new();
+    for id in ids {
+        let Some(text) = shortcuts.remove(&id) else { continue };
+        if text.is_empty() {
+            kept.insert(id, text);
+        } else if let Ok(accel) = text.parse::<crate::shortcuts::accel::Accel>() {
+            if !taken.contains(&accel) {
+                taken.push(accel);
+                kept.insert(id, accel.to_string());
+            }
+        }
+    }
+    kept
 }
 
 /// Grupos: ids vazios ou repetidos somem; cada widget fica em um grupo só e membros que não existem
@@ -813,13 +848,18 @@ pub fn apply(app: &AppHandle, state: &ConfigState, config: Config) -> Result<(),
     crate::dock_window::set_monitor(app, &config.dock_monitor);
     crate::backdrop::set_blur(app, config.blur());
     crate::pomodoro::config_changed(app);
+    crate::shortcuts::sync();
     if old_hide != config.hide_taskbar {
         if config.hide_taskbar {
             crate::taskbar::hide();
         } else {
             crate::taskbar::restore();
             #[cfg(target_os = "linux")]
-            crate::platform::linux::kwin::resume();
+            {
+                // O `restore` solta o que só vale com o Pier aberto, e ele continua aberto.
+                crate::platform::linux::kwin::resume();
+                crate::shortcuts::reapply();
+            }
         }
     }
     app.emit("config-changed", &config).err_str()
@@ -1269,6 +1309,35 @@ mod tests {
         assert!(parse(r#"{"name":"package","version":"1.0.0"}"#).is_err());
         assert!(parse("[1, 2]").is_err());
         assert!(parse("not json").is_err());
+    }
+
+    #[test]
+    fn old_configs_load_without_custom_shortcuts() {
+        let config = parse(r#"{"pinnedApps":[{"id":"a","name":"A","target":"a"}]}"#).unwrap();
+        assert!(config.app_shortcuts.is_empty());
+        assert!(Config::default().app_shortcuts.is_empty());
+    }
+
+    #[test]
+    fn the_launcher_shortcut_is_opt_in_and_canonical() {
+        let config = Config::default();
+        assert!(config.launcher_shortcut.is_empty() && !config.replace_krunner);
+        assert_eq!(parse(r#"{"pinnedApps":[],"launcherShortcut":"Alt+Ctrl+Space","replaceKrunner":true}"#).unwrap().launcher_shortcut, "Ctrl+Alt+Space");
+        assert!(parse(r#"{"pinnedApps":[],"launcherShortcut":"KeyA"}"#).unwrap().launcher_shortcut.is_empty());
+    }
+
+    #[test]
+    fn shortcuts_are_canonical_unique_and_survive_export() {
+        let config = parse(
+            r#"{
+                "pinnedApps": [{ "id": "b" }, { "id": "a" }],
+                "appShortcuts": { "a": "Alt+Ctrl+KeyT", "b": "Ctrl+Alt+KeyT", "c": "", "d": "Shift+KeyD", "gone": "Super+KeyG" }
+            }"#,
+        )
+        .unwrap();
+        let expected = BTreeMap::from([("b".to_string(), "Ctrl+Alt+KeyT".to_string()), ("c".into(), String::new()), ("gone".into(), "Super+KeyG".into())]);
+        assert_eq!(config.app_shortcuts, expected);
+        assert_eq!(parse(&serde_json::to_string(&config).unwrap()).unwrap().app_shortcuts, expected);
     }
 
     #[test]

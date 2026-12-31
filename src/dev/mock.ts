@@ -107,6 +107,9 @@ const config: Config = {
   appFolders: params.has("folders") ? [{ id: "demo", name: "", members: apps.slice(0, 3).map((a) => a.id) }] : [],
   showStartButton: true,
   showLauncher: false,
+  appShortcuts: {},
+  launcherShortcut: "",
+  replaceKrunner: false,
   launcherPinned: [...apps.slice(1, 3), installed[2]].map(({ id, name, target }) => ({ id, name, target })),
   weatherLocation: { name: "Campinas", admin: "São Paulo, Brasil", latitude: -22.9, longitude: -47.06 },
   marketTickers: ["PETR4", "VALE3", "MGLU3", "ITUB4"],
@@ -689,6 +692,13 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     agentIntegrations = agentIntegrations.map((i) => (i.id === args.provider ? { ...i, installed: false } : i));
   },
   system_language: () => ["pt", "tr"].find((code) => navigator.language.toLowerCase().startsWith(code)) ?? "en",
+  // O navegador não registra atalhos globais: nada para contar.
+  shortcut_status: () => ({}),
+  suspend_shortcuts: () => null,
+  krunner_status: () => ({ available: false, keys: [], failed: false }),
+  settings_pages: () => ["bluetooth", "sound", "network"].map((kind) => ({ name: "", target: "", kind })),
+  is_command: () => false,
+  run_command: () => null,
   platform_info: () => ({ os: "macos", windowList: "needs-accessibility", hideNative: true, desktop: "other", shortcuts: true, glass: true, glassNeedsExtension: false, liquidGlass: true, followCursor: true, anchorMenus: false, reserveAnyMonitor: true, fullscreenPerMonitor: true }),
   panel_status: () => "ok",
   "plugin:autostart|is_enabled": () => true,

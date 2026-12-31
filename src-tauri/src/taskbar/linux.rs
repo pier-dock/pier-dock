@@ -2,7 +2,7 @@
 //! o Pier some do session bus, então não há estado em disco nem watchdog. No KDE os painéis passam a
 //! ocultar automaticamente (`plasma_panel`).
 
-use crate::platform::linux::{gnome_shell, hyprland, plasma_panel};
+use crate::platform::linux::{gnome_shell, plasma_panel};
 
 pub fn hide() {
     gnome_shell::set_hide_native(true);
@@ -12,7 +12,7 @@ pub fn hide() {
 pub fn restore() {
     gnome_shell::set_hide_native(false);
     plasma_panel::restore();
-    hyprland::release_shortcuts();
+    crate::shortcuts::release();
     crate::platform::linux::kwin::unload_scripts();
 }
 

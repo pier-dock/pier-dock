@@ -2,7 +2,7 @@
 //!
 //! O `zwlr_foreign_toplevel_manager_v1` genérico não diz em que monitor ou área de trabalho cada
 //! janela está, e o Hyprland não tem minimizar. Pelo IPC o Pier sabe as duas coisas, lê o cursor
-//! global, registra os atalhos `Ctrl+Alt+1..9` e minimiza como o Omarchy: a janela espera na área
+//! global, registra os atalhos do Pier e minimiza como o Omarchy: a janela espera na área
 //! especial `special:minimized`.
 //!
 //! O `dispatch` tem duas sintaxes: Lua (configuração em `hyprland.lua`) e a antiga
@@ -18,14 +18,12 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 
 use crate::dock_window::Band;
+use crate::shortcuts::accel::{Accel, Key};
+use crate::shortcuts::registry::{Binding, Status};
 
 const MINIMIZED: &str = "special:minimized";
-/// Evento que os atalhos do Pier emitem no socket do Hyprland, seguido da posição do app (1 a 9).
-const SHORTCUT_EVENT: &str = "pier-app:";
-/// `CTRL` + `ALT` na máscara de modificadores do `binds`.
-const CTRL_ALT: u32 = 4 | 8;
-/// Código da tecla 1; as outras vêm em seguida. Pelo código o atalho vale em qualquer layout.
-const KEYCODE_1: u32 = 10;
+/// Evento que os atalhos do Pier emitem no socket do Hyprland, seguido da combinação.
+const SHORTCUT_EVENT: &str = "pier-shortcut:";
 
 #[derive(Clone, Debug, Default, Deserialize)]
 struct WorkspaceRef {
@@ -377,24 +375,43 @@ struct Bind {
     arg: String,
 }
 
-/// Prefixo da descrição dos atalhos do Pier.
-const SHORTCUT_LABEL: &str = "Pier: app ";
+/// Começo da descrição dos atalhos do Pier.
+const SHORTCUT_LABEL: &str = "Pier: ";
 
 impl Bind {
-    /// Posição do app, se este for um atalho do próprio Pier (o de uma instância que caiu fica).
-    fn own(&self) -> Option<u32> {
-        self.description.strip_prefix(SHORTCUT_LABEL).or_else(|| self.arg.strip_prefix(SHORTCUT_EVENT))?.parse().ok()
+    /// Um atalho do próprio Pier (o de uma instância que caiu fica), inclusive os das versões
+    /// anteriores (`Pier: app N`, `pier-app:N`).
+    fn own(&self) -> bool {
+        self.description.starts_with(SHORTCUT_LABEL) || self.arg.starts_with(SHORTCUT_EVENT) || self.arg.starts_with("pier-app:")
+    }
+
+    /// A tecla como o `hl.unbind` a escreve.
+    fn key_name(&self) -> String {
+        if self.keycode > 0 { format!("code:{}", self.keycode) } else { self.key.clone() }
+    }
+
+    fn mod_names(&self) -> impl Iterator<Item = &'static str> + '_ {
+        [(4, "CTRL"), (8, "ALT"), (1, "SHIFT"), (64, "SUPER")].into_iter().filter(|(bit, _)| self.modmask & bit != 0).map(|(_, name)| name)
+    }
+
+    /// Usa a mesma combinação, pelo código ou pelo nome da tecla (o do layout dos EUA ou o atual).
+    fn uses(&self, accel: Accel, localized: &Key) -> bool {
+        let aliases: &[&str] = match accel.key.sym {
+            "prior" => &["page_up"],
+            "next" => &["page_down"],
+            "return" => &["enter"],
+            _ => &[],
+        };
+        let named = [accel.key.sym, localized.sym].iter().chain(aliases).any(|name| self.key.eq_ignore_ascii_case(name));
+        self.modmask == accel.hyprland_mask() && self.submap.is_empty() && (self.keycode == accel.key.xkb || named || self.key == accel.hyprland_key())
     }
 }
 
-/// As posições (1 a 9) cujo `Ctrl+Alt+N` ainda não é de outro atalho do usuário.
-fn free_shortcuts(binds: &[Bind]) -> Vec<u32> {
-    (1..=9)
-        .filter(|n| {
-            let code = KEYCODE_1 + n - 1;
-            !binds.iter().any(|b| b.modmask == CTRL_ALT && b.submap.is_empty() && (b.keycode == code || b.key == n.to_string() || b.key == format!("code:{code}")))
-        })
-        .collect()
+/// A combinação já é de um atalho do usuário?
+fn taken(binds: &[Bind], accel: Accel) -> bool {
+    // O nome da tecla no layout atual, lido uma vez só.
+    let localized = crate::shortcuts::layout::localize(accel).key;
+    binds.iter().any(|b| !b.own() && b.uses(accel, localized))
 }
 
 /// As configurações e as novidades abrem flutuando: lado a lado com outras janelas elas ficariam
@@ -406,35 +423,75 @@ fn float_own_windows() {
     }
 }
 
-static BOUND: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+static BOUND: Mutex<Vec<Accel>> = Mutex::new(Vec::new());
 
-fn bind_shortcuts() {
-    let binds = query::<Vec<Bind>>("binds").unwrap_or_default();
-    let free = free_shortcuts(&binds);
-    for n in &free {
-        let code = KEYCODE_1 + n - 1;
-        let lua = format!("/eval hl.bind(\"CTRL + ALT + code:{code}\", hl.dsp.event(\"{SHORTCUT_EVENT}{n}\"), {{ description = \"{SHORTCUT_LABEL}{n}\" }})");
-        if !accepted(request(&lua)) {
-            request(&format!("/keyword bind CTRL ALT,code:{code},event,{SHORTCUT_EVENT}{n}"));
-        }
-    }
-    *BOUND.lock().unwrap() = free.into_iter().chain(binds.iter().filter_map(Bind::own)).collect();
+fn bind(accel: Accel) -> bool {
+    let (combo, event) = (accel.hyprland_combo(), format!("{SHORTCUT_EVENT}{accel}"));
+    let lua = format!("/eval hl.bind(\"{combo}\", hl.dsp.event(\"{event}\"), {{ description = \"{SHORTCUT_LABEL}{accel}\" }})");
+    accepted(request(&lua)) || accepted(request(&format!("/keyword bind {},{},event,{event}", accel.hyprland_mods(), accel.hyprland_key())))
 }
 
-/// Devolve os `Ctrl+Alt+N` ao fechar: sem o Pier eles não fariam nada, mas ninguém mais os receberia.
+fn unbind(combo: &str, mods: &str, key: &str) {
+    if !accepted(request(&format!("/eval hl.unbind(\"{combo}\")"))) {
+        request(&format!("/keyword unbind {mods},{key}"));
+    }
+}
+
+/// O `unbind` tira todos os atalhos da combinação: só se nenhum deles for do usuário.
+fn unbind_own(binds: &[Bind], accel: Accel) {
+    if !taken(binds, accel) {
+        unbind(&accel.hyprland_combo(), &accel.hyprland_mods(), &accel.hyprland_key());
+    }
+}
+
+/// Os atalhos que uma instância anterior deixou.
+fn remove_leftovers(binds: &[Bind]) {
+    for b in binds.iter().filter(|b| b.own()) {
+        let shared = binds.iter().any(|o| !o.own() && o.modmask == b.modmask && o.submap == b.submap && o.key_name() == b.key_name());
+        if !shared {
+            let mods: Vec<&str> = b.mod_names().collect();
+            let combo = mods.iter().copied().chain([b.key_name().as_str()]).collect::<Vec<_>>().join(" + ");
+            unbind(&combo, &mods.join(" "), &b.key_name());
+        }
+    }
+}
+
+/// Registra `added` sem nunca passar por cima de um atalho do usuário.
+pub fn apply_shortcuts(removed: &[Binding], added: &[Binding]) -> Vec<Status> {
+    let Some(binds) = query::<Vec<Bind>>("binds") else { return vec![Status::Unknown; added.len()] };
+    let mut bound = BOUND.lock().unwrap();
+    static CLEANED: std::sync::Once = std::sync::Once::new();
+    CLEANED.call_once(|| remove_leftovers(&binds));
+    for binding in removed {
+        unbind_own(&binds, binding.accel);
+        bound.retain(|a| *a != binding.accel);
+    }
+    added
+        .iter()
+        .map(|binding| {
+            if taken(&binds, binding.accel) || !bind(binding.accel) {
+                return Status::Refused;
+            }
+            // Depois de um `hyprctl reload` a combinação já pode estar anotada.
+            bound.retain(|a| *a != binding.accel);
+            bound.push(binding.accel);
+            Status::Active
+        })
+        .collect()
+}
+
+/// Devolve as combinações ao fechar: sem o Pier elas não fariam nada, mas ninguém mais as receberia.
 pub fn release_shortcuts() {
-    for n in std::mem::take(&mut *BOUND.lock().unwrap()) {
-        let code = KEYCODE_1 + n - 1;
-        if !accepted(request(&format!("/eval hl.unbind(\"CTRL + ALT + code:{code}\")"))) {
-            request(&format!("/keyword unbind CTRL ALT,code:{code}"));
-        }
+    let bound = std::mem::take(&mut *BOUND.lock().unwrap());
+    if !bound.is_empty() {
+        let binds = query::<Vec<Bind>>("binds").unwrap_or_default();
+        bound.into_iter().for_each(|accel| unbind_own(&binds, accel));
     }
 }
 
-/// Posição (a partir de 0) do app pedido por um atalho do Pier.
-fn shortcut_index(event: &str) -> Option<usize> {
-    let n: usize = event.strip_prefix("custom>>")?.strip_prefix(SHORTCUT_EVENT)?.trim().parse().ok()?;
-    (1..=9).contains(&n).then(|| n - 1)
+/// A combinação apertada, se o evento for de um atalho do Pier.
+fn shortcut_of(event: &str) -> Option<Accel> {
+    event.strip_prefix("custom>>")?.strip_prefix(SHORTCUT_EVENT)?.trim().parse().ok()
 }
 
 /// Eventos que não mudam nada do que o Pier lê.
@@ -444,13 +501,12 @@ fn irrelevant(event: &str) -> bool {
 
 /// Acompanha os eventos do Hyprland. Eventos chegam em rajadas: o estado é lido de novo quando a
 /// rajada acaba, ou a cada `MAX_WAIT` se ela não acabar.
-pub fn start(on_change: impl Fn() + Send + 'static, on_shortcut: impl Fn(usize) + Send + 'static) {
+pub fn start(on_change: impl Fn() + Send + 'static, on_shortcut: impl Fn(Accel) + Send + 'static, on_reload: impl Fn() + Send + 'static) {
     const QUIET: Duration = Duration::from_millis(40);
     const MAX_WAIT: Duration = Duration::from_millis(160);
     let Some(mut stream) = socket(".socket2.sock").and_then(|path| UnixStream::connect(path).ok()) else { return };
     float_own_windows();
     std::thread::spawn(move || {
-        bind_shortcuts();
         refresh();
         on_change();
         let mut buffer = Vec::new();
@@ -471,12 +527,12 @@ pub fn start(on_change: impl Fn() + Send + 'static, on_shortcut: impl Fn(usize) 
             while let Some(end) = buffer.iter().position(|b| *b == b'\n') {
                 let line: Vec<u8> = buffer.drain(..=end).collect();
                 let event = String::from_utf8_lossy(&line);
-                if let Some(index) = shortcut_index(&event) {
-                    on_shortcut(index);
+                if let Some(accel) = shortcut_of(&event) {
+                    on_shortcut(accel);
                 } else if event.starts_with("configreloaded>>") {
                     // Recarregar a configuração apaga o que foi registrado em tempo de execução.
                     float_own_windows();
-                    bind_shortcuts();
+                    on_reload();
                 }
                 if !irrelevant(&event) {
                     pending.get_or_insert_with(Instant::now);
@@ -574,35 +630,52 @@ mod tests {
         assert_eq!(parse_address("0x0"), None);
     }
 
+    fn binds(json: serde_json::Value) -> Vec<Bind> {
+        serde_json::from_value(json).unwrap()
+    }
+
+    fn accel(text: &str) -> Accel {
+        text.parse().unwrap()
+    }
+
     #[test]
     fn shortcuts_leave_the_users_binds_alone() {
-        let binds: Vec<Bind> = serde_json::from_value(serde_json::json!([
+        let binds = binds(serde_json::json!([
             { "modmask": 12, "key": "1", "keycode": 0, "submap": "" },
             { "modmask": 12, "key": "", "keycode": 12, "submap": "" },
             { "modmask": 64, "key": "2", "keycode": 0, "submap": "" },
-            { "modmask": 12, "key": "4", "keycode": 0, "submap": "resize" }
-        ]))
-        .unwrap();
-        assert_eq!(free_shortcuts(&binds), [2, 4, 5, 6, 7, 8, 9]);
+            { "modmask": 12, "key": "4", "keycode": 0, "submap": "resize" },
+            { "modmask": 64, "key": "T", "keycode": 0, "submap": "" },
+            { "modmask": 64, "key": "code:24", "keycode": 0, "submap": "" },
+            { "modmask": 12, "key": "Return", "keycode": 0, "submap": "" }
+        ]));
+        let free: Vec<usize> = (1..=9).filter(|n| !taken(&binds, Accel::position(*n))).collect();
+        assert_eq!(free, [2, 4, 5, 6, 7, 8, 9]);
+        assert!(taken(&binds, accel("Super+KeyT")) && taken(&binds, accel("Super+KeyQ")) && taken(&binds, accel("Ctrl+Alt+Enter")));
+        assert!(!taken(&binds, accel("Ctrl+Alt+KeyT")) && !taken(&binds, accel("Super+Shift+KeyT")));
     }
 
     #[test]
     fn recognizes_shortcuts_left_by_an_instance_that_crashed() {
-        let binds: Vec<Bind> = serde_json::from_value(serde_json::json!([
+        let binds = binds(serde_json::json!([
             { "modmask": 12, "keycode": 11, "description": "Pier: app 2", "arg": "28" },
             { "modmask": 12, "keycode": 12, "arg": "pier-app:3" },
+            { "modmask": 65, "keycode": 28, "description": "Pier: Shift+Super+KeyT", "arg": "29" },
             { "modmask": 12, "keycode": 13, "description": "Terminal" },
-        ]))
-        .unwrap();
-        assert_eq!(binds.iter().filter_map(Bind::own).collect::<Vec<_>>(), [2, 3]);
+        ]));
+        assert_eq!(binds.iter().filter(|b| b.own()).count(), 3);
+        assert_eq!(binds[2].mod_names().collect::<Vec<_>>(), ["SHIFT", "SUPER"]);
+        assert_eq!(binds[2].key_name(), "code:28");
+        // Os do próprio Pier não impedem registrar de novo.
+        assert!(!taken(&binds, Accel::position(2)));
     }
 
     #[test]
     fn reads_only_its_own_shortcut_events() {
-        assert_eq!(shortcut_index("custom>>pier-app:1\n"), Some(0));
-        assert_eq!(shortcut_index("custom>>pier-app:9"), Some(8));
-        assert_eq!(shortcut_index("custom>>pier-app:0"), None);
-        assert_eq!(shortcut_index("custom>>other:1"), None);
-        assert_eq!(shortcut_index("workspace>>1"), None);
+        assert_eq!(shortcut_of("custom>>pier-shortcut:Ctrl+Alt+Digit1\n"), Some(Accel::position(1)));
+        assert_eq!(shortcut_of("custom>>pier-shortcut:F13"), Some(accel("F13")));
+        assert_eq!(shortcut_of("custom>>pier-shortcut:Shift+KeyA"), None);
+        assert_eq!(shortcut_of("custom>>other:1"), None);
+        assert_eq!(shortcut_of("workspace>>1"), None);
     }
 }

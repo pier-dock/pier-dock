@@ -2,13 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ipc, type PlatformInfo } from "../lib/ipc";
-import { keys } from "../lib/platform";
 import { useT } from "../i18n";
 import { useConfig } from "../store/config";
 import { Logo } from "../ui/Logo";
 import { Bubble, Spotlight, useTargetRect, useTourGuard } from "./layer";
 import { TourCard, type TourAction } from "./TourCard";
-import { completedBy, needsExtension, neighbour, progress, resolveStop, STOPS, type StopTab, type TourContext } from "./stops";
+import { completedBy, needsExtension, offersKRunner, neighbour, progress, resolveStop, STOPS, type StopTab, type TourContext } from "./stops";
 import { tourText } from "./text";
 
 interface At {
@@ -164,12 +163,14 @@ export function SettingsTour({ platform, refresh, setTab, done }: { platform: Pl
   const { title, text } = tourText(t, stop.id, {
     platform,
     panel,
-    shortcut: `${keys.appShortcut} 1…9`,
+    launcherInDock: config.showLauncher,
     missingExtension: needsExtension(platform),
   });
+  // O ponteiro só onde há uma coisa a clicar.
+  const nothingToClick = (stop.id === "shortcuts" && platform?.shortcuts === false) || (stop.id === "launcher" && offersKRunner(platform));
   return (
     <>
-      <Spotlight rect={rect} pointer={rect ? stop.pointer : undefined} stopKey={stop.id} />
+      <Spotlight rect={rect} pointer={rect && !nothingToClick ? stop.pointer : undefined} stopKey={stop.id} />
       <Bubble target={rect} stopKey={`${stop.id}${inDock ? "-dock" : ""}`} labelledBy="tour-title" quiet={inDock} className={inDock ? "tour-elsewhere" : ""}>
         {inDock ? (
           <>

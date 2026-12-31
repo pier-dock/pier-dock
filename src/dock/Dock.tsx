@@ -11,6 +11,8 @@ import { menuPoint } from "../lib/menuPoint";
 import { setActiveInterval, setDockActive } from "../lib/dockActivity";
 import { ipc, type AppEntry, type Config, type UpdateInfo, type WidgetConfig } from "../lib/ipc";
 import { labels, os, widgetSupported } from "../lib/platform";
+import { appForAction, formatShortcut, shortcutBindings } from "../lib/shortcuts";
+import { isInactive, useShortcutStatus } from "../hooks/useShortcutStatus";
 import { dict } from "../i18n";
 import { useConfig } from "../store/config";
 import { useWindows } from "../hooks/useWindows";
@@ -163,7 +165,7 @@ function Divider({ id, onRemove }: { id: string; onRemove: () => void }) {
  * ainda em movimento virava um arraste curto e o clique se perdia. */
 const DRAG_DISTANCE = 16;
 
-/** Clique num app da dock (também usado pelos atalhos Ctrl+Alt+N, ⌃⌥N no macOS). */
+/** Clique num app da dock (também usado pelos atalhos globais). */
 function clickApp(app: DockApp) {
   if (app.windows.length) ipc.toggleAppWindows(app.windows.map((w) => w.id));
   else ipc.launchApp(app.launchTarget).catch(console.error);
@@ -180,6 +182,10 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   // Estável entre trocas de perfil: o que assina eventos nativos com ele não precisa assinar de novo.
   const update = useCallback<typeof storeUpdate>((patch) => scopedUpdate(storeUpdate, profileRef.current)(patch), [storeUpdate]);
   const snapshot = useWindows();
+  const activeProfile = useConfig((s) => s.config!.activeProfile);
+  const activePinned = useConfig((s) => s.config!.pinnedApps);
+  const shortcuts = useMemo(() => shortcutBindings(activePinned, config.appShortcuts, [config.launcherShortcut]), [activePinned, config.appShortcuts, config.launcherShortcut]);
+  const shortcutStatus = useShortcutStatus();
   const pendingUpdate = usePendingUpdate();
   const setupNeeded = useSetupNeeded();
   const attention = attentionItems(setupNeeded, pendingUpdate);
@@ -402,8 +408,8 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
         resetDockHover();
         setPreview(null);
       }),
-      getCurrentWebviewWindow().listen<number>("shortcut-app", (e) => {
-        const app = appsRef.current[e.payload];
+      getCurrentWebviewWindow().listen<string>("shortcut-action", (e) => {
+        const app = appForAction(appsRef.current, e.payload);
         if (app) clickApp(app);
       }),
       // Arrastar um .exe/.lnk/.desktop/.app/pasta do gerenciador de arquivos para a dock fixa o item
@@ -576,9 +582,11 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   // A faixa fica logo depois da barra, para dentro da tela; o tamanho da janela (`windowSize`) já
   // reserva o espaço.
   const previewOffset = (full ? 0 : metrics.margin) + metrics.barThickness + PREVIEW_GAP;
+  // Os atalhos são os do perfil ativo, o da dock principal; noutro perfil só valem para os apps dele.
   const shortcutFor = (app: DockApp) => {
-    const n = apps.indexOf(app) + 1;
-    return n >= 1 && n <= 9 ? n : undefined;
+    const action = app.pinned ? app.key : profileId === activeProfile ? `position:${apps.indexOf(app) + 1}` : "";
+    const accel = shortcuts.get(action);
+    return accel && !isInactive(shortcutStatus, action) ? formatShortcut(accel, os) : undefined;
   };
 
   // Um ponto só: no lançador do Pier, ou no botão Iniciar se o lançador estiver oculto. Sem

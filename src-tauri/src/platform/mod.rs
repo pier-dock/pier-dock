@@ -19,7 +19,7 @@ pub struct PlatformInfo {
     pub hide_native: bool,
     /// No Linux, "gnome", "kde", "hyprland" ou "other"; nos outros sistemas, "other".
     pub desktop: &'static str,
-    /// Os atalhos Ctrl+Alt+1..9 funcionam?
+    /// Os atalhos globais funcionam?
     pub shortcuts: bool,
     /// O sistema desenha o vidro (blur atrás da janela)? Sem ele o material é sempre sólido.
     pub glass: bool,

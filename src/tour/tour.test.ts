@@ -68,3 +68,15 @@ test("a bubble fits only inside the window and off the bar", () => {
   assert.equal(fits({ x: 150, y: 300, width: 270, height: 130 }, bar, view), false);
   assert.equal(fits({ x: 8, y: 662, width: 270, height: 130 }, bar, view), false);
 });
+
+test("on KDE the launcher stop stays in Settings, by the KRunner switch", () => {
+  const stop = STOPS[at("launcher")];
+  const kde = context({ desktop: "kde", shortcuts: true }, { showLauncher: true });
+  assert.deepEqual(resolveStop(stop, kde), { window: "settings", target: "launcher-row" });
+});
+
+test("changing an app shortcut completes the shortcuts stop", () => {
+  const before = context().config;
+  assert.deepEqual(completedBy("shortcut", before, { ...before, appShortcuts: { a: "Ctrl+Alt+KeyK" } }), { item: null });
+  assert.equal(completedBy("shortcut", before, before), null);
+});

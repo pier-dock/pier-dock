@@ -85,13 +85,13 @@ test("a section collapses from its title", async ({ page }) => {
 test("an app row expands to move the app and its checkbox unpins it", async ({ page }) => {
   await openSettings(page);
   const pinned = page.getByRole("region", { name: "Pinned to the dock" });
-  await pinned.getByRole("button", { name: "Spotify" }).click();
+  await pinned.getByRole("button", { name: "Spotify", exact: true }).click();
   await pinned.getByRole("button", { name: "Move up" }).click();
   await expectCall(page, "save_config");
   await pinned.getByRole("checkbox", { name: "In the dock: Spotify" }).click();
   await expect(pinned.getByRole("button", { name: "Spotify" })).toHaveCount(0);
   await page.getByRole("region", { name: "Installed" }).getByRole("checkbox", { name: "In the dock: Books" }).click();
-  await expect(pinned.getByRole("button", { name: "Books" })).toBeVisible();
+  await expect(pinned.getByRole("button", { name: "Books", exact: true })).toBeVisible();
 });
 
 test("restore defaults brings the appearance back", async ({ page }) => {

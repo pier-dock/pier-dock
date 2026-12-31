@@ -13,6 +13,8 @@ use serde::Deserialize;
 use zbus::proxy::CacheProperties;
 
 use super::dbus;
+use crate::shortcuts::accel::Accel;
+use crate::shortcuts::registry::{Binding, Status};
 
 const UUID: &str = "pier@pier.dev";
 const METADATA_JSON: &str = include_str!("../../../../gnome-extension/pier@pier.dev/metadata.json");
@@ -33,6 +35,10 @@ const FULLSCREEN_MONITORS_VERSION: u32 = 5;
 
 /// Versão da extensão em que o Shell desenha o vidro atrás das janelas do Pier (`SetGlass`).
 const GLASS_VERSION: u32 = 6;
+
+/// Versão da extensão em que os atalhos vêm numa lista (`SetShortcuts`); antes, só os nove
+/// `Ctrl+Alt+N` (`SetShortcutsEnabled`).
+const SHORTCUTS_VERSION: u32 = 7;
 
 #[zbus::proxy(
     interface = "dev.pier.Shell",
@@ -59,6 +65,8 @@ pub trait Shell {
     /// Extensões da versão 4 em diante: o cursor em coordenadas do Shell.
     fn pointer(&self) -> zbus::Result<(i32, i32)>;
     fn set_shortcuts_enabled(&self, enabled: bool) -> zbus::Result<()>;
+    /// Extensões da versão 7 em diante: `(ação, acelerador)`; devolve as ações recusadas.
+    fn set_shortcuts(&self, list: &[(&str, &str)]) -> zbus::Result<Vec<String>>;
     /// Extensões da versão 6 em diante: o Shell consegue desenhar o vidro atrás das janelas.
     fn supports_glass(&self) -> zbus::Result<bool>;
     fn set_glass(&self, json: &str) -> zbus::Result<()>;
@@ -67,6 +75,8 @@ pub trait Shell {
     fn windows_changed(&self) -> zbus::Result<()>;
     #[zbus(signal)]
     fn shortcut_activated(&self, index: u32) -> zbus::Result<()>;
+    #[zbus(signal)]
+    fn shortcut_pressed(&self, action: &str) -> zbus::Result<()>;
 
     #[zbus(property)]
     fn version(&self) -> zbus::Result<u32>;
@@ -119,11 +129,10 @@ struct Desired {
     reserved_height: u32,
     /// Um ponto dentro do monitor da dock.
     reserved_at: Option<(i32, i32)>,
-    shortcuts: bool,
 }
 
 static DESIRED: Mutex<Desired> =
-    Mutex::new(Desired { hide_native: false, reserved_edge: "bottom", reserved_height: 0, reserved_at: None, shortcuts: false });
+    Mutex::new(Desired { hide_native: false, reserved_edge: "bottom", reserved_height: 0, reserved_at: None });
 
 /// Proxy da extensão, se ela estiver carregada e respondendo.
 pub fn shell() -> Option<ShellProxy<'static>> {
@@ -153,7 +162,6 @@ fn apply(desired: Desired) {
         } else {
             let _ = shell.set_reserved_height(desired.reserved_height);
         }
-        let _ = shell.set_shortcuts_enabled(desired.shortcuts);
     }
 }
 
@@ -205,8 +213,28 @@ pub fn pointer() -> Option<(i32, i32)> {
     shell.pointer().ok()
 }
 
-pub fn set_shortcuts_enabled(enabled: bool) {
-    update(|d| d.shortcuts = enabled);
+/// O que uma extensão antiga, que só tem os `Ctrl+Alt+N`, faz de cada atalho.
+fn old_extension_status(accel: Accel) -> Status {
+    if (1..=9).any(|n| Accel::position(n) == accel) { Status::Unknown } else { Status::NeedsExtension }
+}
+
+/// Entrega a lista inteira à extensão e devolve o resultado de cada um de `added`.
+pub fn apply_shortcuts(added: &[Binding], all: &[Binding]) -> Vec<Status> {
+    let unknown = vec![Status::Unknown; added.len()];
+    let Some(shell) = shell() else { return unknown };
+    if shell.version().unwrap_or(1) < SHORTCUTS_VERSION {
+        let _ = shell.set_shortcuts_enabled(all.iter().any(|b| old_extension_status(b.accel) == Status::Unknown));
+        return added.iter().map(|b| old_extension_status(b.accel)).collect();
+    }
+    let accels: Vec<String> = all.iter().map(|b| b.accel.gnome()).collect();
+    let list: Vec<(&str, &str)> = all.iter().zip(&accels).map(|(b, a)| (b.action.as_str(), a.as_str())).collect();
+    match shell.set_shortcuts(&list) {
+        Ok(refused) => added.iter().map(|b| if refused.contains(&b.action) { Status::Refused } else { Status::Active }).collect(),
+        Err(e) => {
+            log::warn!("a extensão não registrou os atalhos: {e}");
+            unknown
+        }
+    }
 }
 
 /// A extensão carregada desenha o vidro atrás das janelas do Pier?
@@ -228,7 +256,12 @@ pub fn set_glass(json: &str) {
 
 /// Acompanha a extensão: a cada (re)aparição reaplica o estado e chama `on_available`; enquanto
 /// ela está lá, repassa os sinais de janelas e de atalhos.
-pub fn watch(on_available: impl Fn() + Send + 'static, on_windows_changed: fn(), on_shortcut: impl Fn(u32) + Send + 'static) {
+pub fn watch(
+    on_available: impl Fn() + Send + 'static,
+    on_windows_changed: fn(),
+    on_position: impl Fn(u32) + Send + 'static,
+    on_action: impl Fn(&str) + Send + 'static,
+) {
     std::thread::spawn(move || {
         let mut was_available = false;
         loop {
@@ -255,7 +288,17 @@ pub fn watch(on_available: impl Fn() + Send + 'static, on_windows_changed: fn(),
         if let Some(Ok(signals)) = shell().map(|s| s.receive_shortcut_activated()) {
             for signal in signals {
                 if let Ok(args) = signal.args() {
-                    on_shortcut(args.index);
+                    on_position(args.index);
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_secs(3));
+    });
+    std::thread::spawn(move || loop {
+        if let Some(Ok(signals)) = shell().map(|s| s.receive_shortcut_pressed()) {
+            for signal in signals {
+                if let Ok(args) = signal.args() {
+                    on_action(args.action);
                 }
             }
         }
@@ -342,6 +385,12 @@ mod tests {
         let full: ShellSnapshot =
             serde_json::from_str(r#"{"windows":[],"focus":null,"overview":false,"fullscreenMonitors":[{"x":0,"y":0,"width":1920,"height":1080}]}"#).unwrap();
         assert_eq!(full.fullscreen_monitors, Some(vec![ShellRect { x: 0, y: 0, width: 1920, height: 1080 }]));
+    }
+
+    #[test]
+    fn an_old_extension_only_has_the_position_shortcuts() {
+        assert_eq!(old_extension_status(Accel::position(3)), Status::Unknown);
+        assert_eq!(old_extension_status("Ctrl+Alt+KeyT".parse().unwrap()), Status::NeedsExtension);
     }
 
     #[test]

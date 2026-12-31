@@ -13,6 +13,8 @@ pub mod focus_grab;
 pub mod foreign_toplevel;
 pub mod gnome_shell;
 pub mod hyprland;
+pub mod kglobalaccel;
+pub mod krunner;
 pub mod kwin;
 pub mod layer_shell;
 pub mod plasma_panel;
@@ -33,7 +35,7 @@ fn desktop_is(desktop: &str, name: &str) -> bool {
     desktop.split(':').any(|part| part.eq_ignore_ascii_case(name))
 }
 
-fn current_desktop_is(name: &str) -> bool {
+pub fn current_desktop_is(name: &str) -> bool {
     std::env::var("XDG_CURRENT_DESKTOP").map(|d| desktop_is(&d, name)).unwrap_or(false)
 }
 

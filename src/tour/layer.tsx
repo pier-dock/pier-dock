@@ -150,6 +150,8 @@ export function useTourGuard(target: string | undefined, onSkip: () => void, all
     };
     const keys = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return;
+      // Gravando um atalho, o teclado é todo do gravador.
+      if (document.querySelector('.shortcut-cell[aria-pressed="true"]')) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();
