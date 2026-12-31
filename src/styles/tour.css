@@ -122,9 +122,10 @@
   max-width: calc(100vw - 16px);
   padding: 14px 16px;
   border-radius: var(--radius-dock);
-  border: 1px solid var(--glass-border);
+  /* A mesma superfície da dica da dock: opaca, porque na janela dela não há desfoque atrás. */
+  border: 1px solid var(--border);
   background: var(--surface-raised);
-  box-shadow: var(--popover-shadow);
+  box-shadow: var(--shadow-tooltip);
   color: var(--text);
   outline: none;
   --from-x: 0px;
@@ -189,7 +190,7 @@
 .tour-bubble h2 {
   margin: 0 0 4px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .tour-bubble p {
