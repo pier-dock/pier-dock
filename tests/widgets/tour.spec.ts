@@ -418,3 +418,14 @@ for (const hold of [false, true]) {
     await expect(bubble(page)).toHaveCount(hold ? 1 : 0);
   });
 }
+
+// Numa tela baixa a dock embaixo cobre o rodapé da janela: os botões do balão ficam acima dela.
+test("on a short screen the last bubble stays clear of the dock", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 790 });
+  await openSettings(page);
+  await advanceTo(page, "End of the tour");
+  await expect.poll(async () => {
+    const box = (await bubble(page).boundingBox())!;
+    return box.y + box.height;
+  }).toBeLessThanOrEqual(790 - 120);
+});
