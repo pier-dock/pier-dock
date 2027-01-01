@@ -30,7 +30,7 @@ fn cache_path(key: &str, ext: &str) -> std::path::PathBuf {
 
 /// Versão da busca de ícones no Linux: aumente quando o mesmo app passar a achar outro arquivo.
 #[cfg(target_os = "linux")]
-const LOOKUP_VERSION: u32 = 1;
+const LOOKUP_VERSION: u32 = 2;
 
 /// O nome é um que o `cache_path` gera?
 #[cfg(target_os = "linux")]

@@ -6,6 +6,7 @@
  * O Vite injeta este script só no `vite dev`, antes do `main.tsx`, porque o store de config já
  * chama `listen` ao ser carregado. Dentro do Tauri ele não faz nada.
  */
+import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { AgentIntegration, AgentSession, AiUsage, AppEntry, BluetoothState, CalendarData, CenterState, Config, DoNotDisturbState, GithubData, KeyboardLayouts, MarketData, MediaState, Note, PomodoroState, SystemUsage, WeatherData, WindowsSnapshot } from "../lib/ipc";
 import { PANEL_INSET, panelSize } from "../popovers/sizes";
@@ -92,7 +93,7 @@ const config: Config = {
   iconSize: 40,
   magnification: params.has("magnify") ? 1.6 : 1,
   showRunningUnpinned: true,
-  hideTaskbar: true,
+  hideTaskbar: !params.has("first"),
   autoHide: "smart",
   dockWidth: "fit",
   dockPosition: "bottom",
@@ -105,7 +106,7 @@ const config: Config = {
   widgetGroups: params.has("groups") ? [{ id: "demo", members: ["volume", "clock", "network"] }] : [],
   appFolders: params.has("folders") ? [{ id: "demo", name: "", members: apps.slice(0, 3).map((a) => a.id) }] : [],
   showStartButton: true,
-  showLauncher: false,
+  showLauncher: params.has("launcher"),
   appShortcuts: {},
   launcherShortcut: "",
   replaceKrunner: false,
@@ -490,9 +491,31 @@ const notifications: CenterState = {
   ],
 };
 
+let tourView: unknown = null;
+const bridge = new BroadcastChannel("pier-mock");
+const share = (event: string, payload: unknown) => {
+  void emit(event, payload);
+  bridge.postMessage({ event, payload });
+};
+bridge.onmessage = ({ data }: MessageEvent<{ event: string; payload: unknown }>) => {
+  if (insideTauri) return;
+  if (data.event === "config-changed") Object.assign(config, data.payload);
+  if (data.event === "tour") tourView = data.payload;
+  void emit(data.event, data.payload);
+};
+
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
-  get_config: () => config,
-  save_config: (args) => Object.assign(config, args.config),
+  first_run: () => params.has("first"),
+  tour_set: (args) => share("tour", (tourView = args.view)),
+  tour_get: () => tourView,
+  tour_action: (args) => share("tour-action", args.action),
+  set_tour_rect: () => null,
+  get_config: () => ({ ...config }),
+  "plugin:menu|new": () => [1, "menu"],
+  save_config: (args) => {
+    Object.assign(config, args.config);
+    share("config-changed", { ...config });
+  },
   export_config: () => true,
   import_config: () => true,
   reset_config: () => undefined,
@@ -676,7 +699,8 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   settings_pages: () => ["bluetooth", "sound", "network"].map((kind) => ({ name: "", target: "", kind })),
   is_command: () => false,
   run_command: () => null,
-  platform_info: () => ({ os: "macos", windowList: "needs-accessibility", hideNative: true, shortcuts: true, glass: true, glassNeedsExtension: false, liquidGlass: true, followCursor: true, anchorMenus: false, reserveAnyMonitor: true, fullscreenPerMonitor: true }),
+  platform_info: () => ({ os: "macos", windowList: "needs-accessibility", hideNative: true, desktop: "other", shortcuts: true, glass: true, glassNeedsExtension: false, liquidGlass: true, followCursor: true, anchorMenus: false, reserveAnyMonitor: true, fullscreenPerMonitor: true }),
+  panel_status: () => "ok",
   "plugin:autostart|is_enabled": () => true,
   "plugin:app|version": () => "0.1.0",
   check_update: () => ({ version: "0.2.0", notes: null }),

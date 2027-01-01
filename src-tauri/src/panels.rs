@@ -287,7 +287,7 @@ pub fn toggle_launcher(app: &AppHandle) -> Result<(), String> {
         .iter()
         .map(|m| {
             let (pos, size) = (m.position(), m.size());
-            (Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32), m.scale_factor())
+            (Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32), m.scale_factor() * crate::dock_window::ui_zoom())
         })
         .collect();
     let dock = app.get_webview_window(DOCK_LABEL).and_then(|dock| reserved_rect(&dock)).map(|r| (r.monitor, r.scale));
@@ -313,6 +313,8 @@ pub fn toggle_launcher(app: &AppHandle) -> Result<(), String> {
 
 fn build_panel(app: &AppHandle, kind: String, owner: String, place: Placement) -> Result<(), String> {
     let Placement { x, y, width, height, scale, anchor, .. } = place;
+    // O Tauri converte pela escala do monitor, que não conta o zoom da página.
+    let zoom = crate::dock_window::ui_zoom();
     let label = format!("panel-{}", PANEL_COUNTER.fetch_add(1, Ordering::SeqCst));
     // A extensão do GNOME identifica a janela pelo título para posicionar o vidro atrás dela;
     // painéis são skipTaskbar, então o sufixo não aparece para o usuário.
@@ -326,8 +328,8 @@ fn build_panel(app: &AppHandle, kind: String, owner: String, place: Placement) -
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
-        .inner_size(width, height)
-        .position(x / scale, y / scale)
+        .inner_size(width * zoom, height * zoom)
+        .position(x * zoom / scale, y * zoom / scale)
         .focused(true);
     // No Linux a janela aparece preta até o WebKitGTK desenhar a primeira vez: só mostra depois
     // que a página carregou.
@@ -503,11 +505,12 @@ fn app_window(app: &AppHandle, label: &str, kind: &str, title: &str, size: (f64,
         let _ = window.set_focus();
         return Ok(window);
     }
+    let zoom = crate::dock_window::ui_zoom();
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .initialization_script(view_script(label, kind, None))
         .title(title)
-        .inner_size(size.0, size.1)
-        .min_inner_size(min_size.0, min_size.1)
+        .inner_size(size.0 * zoom, size.1 * zoom)
+        .min_inner_size(min_size.0 * zoom, min_size.1 * zoom)
         .theme(Some(tauri::Theme::Dark))
         // Numa tela menor que a janela, ela abre do tamanho da área útil.
         .prevent_overflow()

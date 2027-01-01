@@ -57,7 +57,7 @@ O instalador não usa o gerenciador de pacotes da distro, mas o aplicativo não 
 
 ### Primeira abertura
 
-Na primeira vez, o Pier abre as **Configurações** e pergunta se deve substituir a barra de tarefas, o Dash ou o Dock. A barra do sistema continua visível até você escolher. Se ainda faltar configurar algo (a extensão do GNOME ou a Acessibilidade do macOS), aparece um aviso nas **Configurações** e um ponto âmbar no lançador de apps.
+Na primeira vez, o Pier abre as **Configurações** e começa um tour curto pela dock e pelas configurações de verdade: um brilho vermelho vai de um controle ao outro, trocando de aba e rolando a tela por você, com uma frase sobre o que fazer ali. Fazer a ação avança o tour, e **Avançar** também funciona sempre; enquanto ele roda, só o controle que brilha e os botões do tour respondem. O tour passa pelos apps e pelo fundo da dock, por fixar um app, pôr um widget, a posição da dock, o que o seu sistema precisa (inclusive se o Pier substitui a barra de tarefas, o Dash, o painel do Plasma ou o Dock, que continua visível até você escolher), as permissões no macOS, os atalhos (clique no destacado e aperte uma nova combinação para trocar) e o lançador de apps, que pode ter um atalho próprio (no KDE Plasma o tour também aponta **Usar no lugar do KRunner**, que fica desligado até você ligar). O tour nunca muda uma configuração sozinho. **Pular**, **Concluir**, `Esc` ou fechar as **Configurações** o encerra, e dá para revê-lo em **Configurações** > **Geral**. Com menos movimento ou **Reduzir efeitos visuais**, o brilho vira um anel parado. Se ainda faltar configurar algo (a extensão do GNOME ou a Acessibilidade do macOS), aparece um aviso nas **Configurações** e um ponto âmbar no lançador de apps.
 
 Passe o mouse ou foque no indicador para ver o que precisa de atenção e ative-o para abrir as Configurações. O painel de som também mostra os atalhos de rolagem e clique direito da dock.
 
@@ -115,6 +115,8 @@ O macOS tem algumas limitações em relação ao Windows:
 
 O Pier oferece suporte ao GNOME 45 a 51, em Wayland e X11, pela extensão do GNOME Shell. A extensão também desenha o material de vidro desfocado atrás da dock e dos painéis, com cantos arredondados, no GNOME. Em compositors Wayland com `zwlr_layer_shell_v1` e `libgtk-layer-shell` instalados (como KDE Plasma 6, Hyprland e compositors wlroots como Sway), o Pier roda nativamente como layer surface: no KDE Plasma 6 ele lista e controla janelas, reserva espaço na tela, oculta em tela cheia, acompanha o cursor e registra atalhos pelo serviço de atalhos globais do KDE (KGlobalAccel); no Hyprland (inclusive no Omarchy) ele faz o mesmo pelo socket do próprio Hyprland, mostra as prévias das janelas quando o `grim` está instalado e, com uma dock em cada monitor, cada uma se oculta por conta própria; em compositors wlroots com `zwlr_foreign_toplevel_manager_v1` ele lista e controla janelas e reserva espaço na tela. Em sessões X11, lista janelas e reserva espaço via EWMH (e aplica o blur do KWin no KDE). Sem layer-shell no Wayland, ele cai para o XWayland. Apps fixados e widgets funcionam em todos.
 
+No KDE Plasma, **Substituir a barra do sistema** põe todos os painéis em **Auto-ocultar** e devolve os modos anteriores quando você desliga a opção ou encerra o Pier (depois de um travamento, na próxima abertura). A opção fica desligada até você escolhê-la, inclusive depois de uma atualização ou de **Redefinir tudo**. O Pier nunca remove um painel. Em Auto-ocultar o painel ainda aparece quando o mouse encosta na borda; para sumir de vez, clique nele com o botão direito, escolha **Mostrar configuração do painel** e depois **Excluir painel**.
+
 Para usar o material de vidro, deixar a dock em outro monitor ou fazer ela seguir o cursor no GNOME, você precisa da versão 6 da extensão. Se **Configurações** > **Geral** oferecer a atualização, clique em **Atualizar a extensão** e depois encerre a sessão e entre de novo.
 
 Rodando como AppImage, o Pier cadastra a própria entrada de menu e os ícones em `~/.local/share` na primeira execução, então a dock aparece no menu de aplicativos sem nenhum ajuste manual.
@@ -144,7 +146,7 @@ O Pier restaura a barra de tarefas nativa (ou o Dock do macOS) ao sair. No Windo
 /Applications/Pier.app/Contents/MacOS/pier --restore-taskbar   # macOS
 ```
 
-No GNOME, o Dash volta sozinho.
+No GNOME, o Dash volta sozinho. No KDE Plasma, os painéis voltam quando o Pier é encerrado, ou na próxima abertura depois de um travamento; `pier --restore-taskbar` também os devolve.
 
 ## Contribuindo
 

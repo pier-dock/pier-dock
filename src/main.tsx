@@ -12,6 +12,7 @@ import "./styles/dock.css";
 import "./styles/widgets.css";
 import "./styles/popover.css";
 import "./styles/settings.css";
+import "./styles/tour.css";
 
 // O macOS desenha vidro nativo atrás do WebView; o CSS só tinge (ver `html[data-os="macos"]`).
 document.documentElement.dataset.os = os;

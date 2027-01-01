@@ -8,6 +8,8 @@
 mod backend;
 
 pub use backend::{hide, restore};
+#[cfg(target_os = "linux")]
+pub use backend::wait;
 #[cfg(windows)]
 pub use backend::{run_guardian, show_for_tray, start_watchdog};
 

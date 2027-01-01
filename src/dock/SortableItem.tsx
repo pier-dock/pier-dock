@@ -15,6 +15,7 @@ export function SortableItem({ id, className, onContextMenu, children }: Props) 
   return (
     <div
       ref={setNodeRef}
+      data-item={id}
       className={`${className} ${isDragging ? "dragging" : ""}`}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       onContextMenu={onContextMenu}

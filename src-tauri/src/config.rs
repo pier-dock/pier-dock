@@ -167,6 +167,9 @@ pub struct Config {
     pub magnification: f32,
     pub show_running_unpinned: bool,
     pub hide_taskbar: bool,
+    /// No KDE, `hide_taskbar` já é uma escolha do usuário sobre os painéis do Plasma
+    /// (ver `ask_before_hiding_panels`).
+    pub plasma_panel_asked: bool,
     /// "never", "smart" (esconde quando um app está em foco) ou "always".
     pub auto_hide: String,
     /// "fit" (barra do tamanho do conteúdo, centralizada) ou "full" (ponta a ponta, como um painel).
@@ -341,6 +344,7 @@ impl Default for Config {
             magnification: 1.6,
             show_running_unpinned: true,
             hide_taskbar: true,
+            plasma_panel_asked: false,
             auto_hide: "smart".into(),
             dock_width: "fit".into(),
             dock_position: "bottom".into(),
@@ -435,10 +439,43 @@ static FRESH_INSTALL: AtomicBool = AtomicBool::new(false);
 
 /// A config do primeiro uso: a barra do sistema só some depois que o usuário aceita, nas boas-vindas.
 pub fn load_first_run_aware() -> (Config, Option<String>) {
-    let fresh = !config_path().exists();
-    FRESH_INSTALL.store(fresh, Ordering::Relaxed);
-    let (config, issue) = load();
-    (if fresh { Config { hide_taskbar: false, ..config } } else { config }, issue)
+    let path = config_path();
+    FRESH_INSTALL.store(!path.exists(), Ordering::Relaxed);
+    load_at_start(&path, on_kde())
+}
+
+fn load_at_start(path: &Path, kde: bool) -> (Config, Option<String>) {
+    let fresh = !path.exists();
+    let (mut config, mut issue) = load_from(path);
+    if fresh {
+        config.hide_taskbar = false;
+    }
+    let unasked = kde && !config.plasma_panel_asked;
+    let config = ask_before_hiding_panels(config, kde);
+    // Gravado já, para valer uma vez só. Uma instalação nova continua sem arquivo até as boas-vindas.
+    if unasked && path.exists() {
+        if let Err(e) = persist_to(path, &config) {
+            issue = Some(format!("{}could not save the Plasma panel choice: {e}", issue.map(|i| i + "; ").unwrap_or_default()));
+        }
+    }
+    (config, issue)
+}
+
+fn on_kde() -> bool {
+    #[cfg(target_os = "linux")]
+    return crate::platform::linux::is_kde();
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
+/// O `hideTaskbar: true` era o padrão salvo sem perguntar, e não fazia nada no KDE. Até o usuário
+/// escolher, ele não vale para os painéis do Plasma. Fora do KDE nada muda.
+fn ask_before_hiding_panels(mut config: Config, kde: bool) -> Config {
+    if kde && !config.plasma_panel_asked {
+        config.hide_taskbar = false;
+        config.plasma_panel_asked = true;
+    }
+    config
 }
 
 /// As boas-vindas aparecem até a primeira config ser gravada.
@@ -456,10 +493,6 @@ fn sibling(path: &Path, suffix: &str) -> PathBuf {
 
 /// A config salva e, se o arquivo estava ilegível, o que foi feito com ele. O aviso volta para quem
 /// chama porque o log ainda não existe quando a config é lida.
-pub fn load() -> (Config, Option<String>) {
-    load_from(&config_path())
-}
-
 fn load_from(path: &Path) -> (Config, Option<String>) {
     let error = match read_file(path) {
         Ok(Some(config)) => return (config, None),
@@ -661,6 +694,10 @@ pub fn parse(json: &str) -> Result<Config, String> {
     read(value)
 }
 
+fn imported(json: &str, kde: bool) -> Result<Config, String> {
+    parse(json).map(|config| ask_before_hiding_panels(config, kde))
+}
+
 /// Widgets que surgiram depois que a config foi salva entram desligados, no fim da lista; sem
 /// isso eles nunca apareceriam nas configurações.
 fn add_missing_widgets(mut config: Config) -> Config {
@@ -780,7 +817,7 @@ pub async fn import_config(app: AppHandle, window: WebviewWindow) -> Result<bool
     let Some(path) = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_file()).await.err_str()? else {
         return Ok(false);
     };
-    let config = parse(&std::fs::read_to_string(path.into_path().err_str()?).err_str()?)?;
+    let config = imported(&std::fs::read_to_string(path.into_path().err_str()?).err_str()?, on_kde())?;
     apply(&app, &app.state::<ConfigState>(), config)?;
     Ok(true)
 }
@@ -789,7 +826,7 @@ pub async fn import_config(app: AppHandle, window: WebviewWindow) -> Result<bool
 /// chaveiro e continuam.
 #[tauri::command]
 pub fn reset_config(app: AppHandle, state: State<ConfigState>) -> Result<(), String> {
-    apply(&app, &state, Config::default())
+    apply(&app, &state, ask_before_hiding_panels(Config::default(), on_kde()))
 }
 
 /// Grava a config e aplica o que muda fora da página (idioma, dock, material, barra nativa); as
@@ -843,6 +880,71 @@ mod tests {
         let mut names: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         names.sort();
         names
+    }
+
+    /// Uma config de antes do Pier esconder painéis do Plasma, com o `hideTaskbar` dado.
+    fn old_config(hide: bool) -> String {
+        let mut value = serde_json::to_value(Config { hide_taskbar: hide, ..Config::default() }).unwrap();
+        value.as_object_mut().unwrap().remove("plasmaPanelAsked");
+        value.to_string()
+    }
+
+    #[test]
+    fn kde_does_not_hide_panels_for_an_old_saved_choice() {
+        for hide in [true, false] {
+            let dir = temp_dir(&format!("kde-old-{hide}"));
+            let path = dir.join("config.json");
+            std::fs::write(&path, old_config(hide)).unwrap();
+            let (config, issue) = load_at_start(&path, true);
+            assert!(!config.hide_taskbar && config.plasma_panel_asked && issue.is_none());
+            assert_eq!(read_file(&path).unwrap().unwrap(), config);
+        }
+    }
+
+    #[test]
+    fn a_choice_made_on_kde_survives_restarts() {
+        let dir = temp_dir("kde-choice");
+        let path = dir.join("config.json");
+        std::fs::write(&path, old_config(true)).unwrap();
+        let (mut config, _) = load_at_start(&path, true);
+        // O usuário aceita; a config vai e volta pelo frontend como JSON.
+        config.hide_taskbar = true;
+        let sent: Config = serde_json::from_value(serde_json::to_value(&config).unwrap()).unwrap();
+        persist_to(&path, &sent).unwrap();
+        for _ in 0..2 {
+            assert!(load_at_start(&path, true).0.hide_taskbar);
+        }
+    }
+
+    #[test]
+    fn other_systems_keep_the_saved_choice() {
+        let dir = temp_dir("not-kde");
+        let path = dir.join("config.json");
+        std::fs::write(&path, old_config(true)).unwrap();
+        let (config, _) = load_at_start(&path, false);
+        assert!(config.hide_taskbar && !config.plasma_panel_asked);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), old_config(true));
+        assert!(imported(&old_config(true), false).unwrap().hide_taskbar);
+        assert!(ask_before_hiding_panels(Config::default(), false).hide_taskbar);
+    }
+
+    #[test]
+    fn a_fresh_kde_install_stays_unsaved_until_the_guide_ends() {
+        let dir = temp_dir("kde-fresh");
+        let (config, _) = load_at_start(&dir.join("config.json"), true);
+        assert!(!config.hide_taskbar && config.plasma_panel_asked);
+        assert!(leftovers(&dir).is_empty());
+    }
+
+    #[test]
+    fn reset_and_old_imports_do_not_hide_kde_panels() {
+        let reset = ask_before_hiding_panels(Config::default(), true);
+        assert!(!reset.hide_taskbar && reset.plasma_panel_asked);
+        let old = imported(&old_config(true), true).unwrap();
+        assert!(!old.hide_taskbar && old.plasma_panel_asked);
+        // Um arquivo exportado depois da escolha traz a escolha junto.
+        let chosen = Config { hide_taskbar: true, plasma_panel_asked: true, ..Config::default() };
+        assert!(imported(&serde_json::to_string(&chosen).unwrap(), true).unwrap().hide_taskbar);
     }
 
     #[test]

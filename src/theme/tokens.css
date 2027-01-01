@@ -49,6 +49,11 @@
   --success: var(--green);
   --warning: var(--amber);
   --danger: var(--coral);
+  /* Destaque do tour: sempre o vermelho da marca, não a cor que o usuário escolhe. */
+  --guide: var(--coral);
+  --guide-halo: rgba(255, 99, 99, 0.55);
+  --guide-edge: rgba(11, 11, 12, 0.55);
+  --guide-dim: rgba(5, 5, 7, 0.55);
   --warning-fill: rgba(245, 165, 36, 0.08);
   --warning-border: rgba(245, 165, 36, 0.18);
   --danger-fill: rgba(255, 99, 99, 0.14);

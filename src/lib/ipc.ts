@@ -532,10 +532,21 @@ export interface Permission {
   status: "granted" | "denied" | "not-determined" | "unknown";
 }
 
+/** O passo do tour que a dock acompanha (ver `src/tour`). */
+export interface TourView {
+  stop: string;
+  hold: boolean;
+  step: number;
+  steps: number;
+  item: string | null;
+}
+
 export interface PlatformInfo {
   os: "windows" | "linux" | "macos";
   windowList: "ok" | "needs-extension" | "needs-relogin" | "needs-accessibility" | "x11-only" | "unsupported";
   hideNative: boolean;
+  /** No Linux, o ambiente detectado; nos outros sistemas, "other". */
+  desktop: "gnome" | "kde" | "hyprland" | "other";
   shortcuts: boolean;
   /** O sistema desenha o vidro; sem ele o material é sempre sólido. */
   glass: boolean;
@@ -687,7 +698,7 @@ export const ipc = {
   isCommand: (line: string) => invoke<boolean>("is_command", { line }),
   runCommand: (line: string) => invoke<void>("run_command", { line }),
 
-  setDockLayout: (layout: { reserved: number; windowSize: number; hoverHeadroom: number }) =>
+  setDockLayout: (layout: { reserved: number; windowSize: number; hoverHeadroom: number; tourRoom: number }) =>
     invoke<void>("set_dock_layout", { layout }),
   setHitRect: (rect: { x: number; y: number; width: number; height: number; radius: number }) =>
     invoke<void>("set_hit_rect", { rect }),
@@ -814,6 +825,12 @@ export const ipc = {
 
   platformInfo: () => invoke<PlatformInfo>("platform_info"),
   systemLanguage: () => invoke<Lang>("system_language"),
+  /** Espera o último pedido sobre os painéis do Plasma e diz como ficou. */
+  panelStatus: () => invoke<"ok" | "waiting" | "failed">("panel_status"),
+  tourSet: (view: TourView | null) => invoke<void>("tour_set", { view }),
+  tourGet: () => invoke<TourView | null>("tour_get"),
+  tourAction: (action: string) => invoke<void>("tour_action", { action }),
+  setTourRect: (rect: { x: number; y: number; width: number; height: number; radius: number } | null) => invoke<void>("set_tour_rect", { rect }),
   platformSetup: (action: "install-extension" | "request-accessibility") => invoke<void>("platform_setup", { action }),
   listMonitors: () => invoke<MonitorInfo[]>("list_monitors"),
   extraDockMonitor: () => invoke<string | null>("extra_dock_monitor"),

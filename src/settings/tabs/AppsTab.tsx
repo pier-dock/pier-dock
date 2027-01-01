@@ -231,6 +231,7 @@ export function AppsTab({ config, update, platform }: TabProps) {
     [installed, q, config.pinnedApps],
   );
 
+  const firstApp = visibleItems.find((k) => appsByKey.has(k));
   const move = (key: string, delta: -1 | 1) => {
     const patch = moveAmong(config, key, delta, among);
     if (patch) update(patch);
@@ -275,7 +276,7 @@ export function AppsTab({ config, update, platform }: TabProps) {
         >
           <div className="table-head apps-grid" aria-hidden>
             <span>{t.name}</span>
-            <span>{t.shortcutColumn}</span>
+            <span data-guide="shortcut-column">{t.shortcutColumn}</span>
           </div>
           {visibleItems.map((key) => {
             const app = appsByKey.get(key);
@@ -284,13 +285,13 @@ export function AppsTab({ config, update, platform }: TabProps) {
             const position = items.indexOf(key) + 1;
             const open = key === expanded;
             return (
-              <div key={key} className="table-item" data-open={open || undefined}>
+              <div key={key} className="table-item" data-open={open || undefined} data-guide={key === LAUNCHER_KEY ? "launcher-row" : undefined}>
                 <div className="table-row apps-grid">
                   <button className="table-name" aria-expanded={open} onClick={() => setExpanded(open ? null : key)}>
                     {app ? <AppIconImg entry={app} /> : <span className="row-icon glyph">{glyphOf(key)}</span>}
                     <span className="table-text">{name}</span>
                   </button>
-                  <span>{app ? recorder(app, key) : key === LAUNCHER_KEY && launcherRecorder}</span>
+                  <span data-guide={supported && key === firstApp ? "shortcut-cell" : undefined}>{app ? recorder(app, key) : key === LAUNCHER_KEY && launcherRecorder}</span>
                   <Checkbox checked label={t.inDock(name)} onChange={() => remove(key)} />
                 </div>
                 {open &&
@@ -343,7 +344,7 @@ export function AppsTab({ config, update, platform }: TabProps) {
             );
           })}
           {launcherApart && (
-            <div className="table-item" data-open={expanded === LAUNCHER_KEY || undefined}>
+            <div className="table-item" data-open={expanded === LAUNCHER_KEY || undefined} data-guide="launcher-row">
               <div className="table-row apps-grid">
                 <button className="table-name" aria-expanded={expanded === LAUNCHER_KEY} onClick={() => setExpanded(expanded === LAUNCHER_KEY ? null : LAUNCHER_KEY)}>
                   <span className="row-icon glyph">{glyphOf(LAUNCHER_KEY)}</span>
@@ -381,7 +382,7 @@ export function AppsTab({ config, update, platform }: TabProps) {
               </button>
             )}
             {!config.showLauncher && (
-              <button className="btn" onClick={() => update({ showLauncher: true })}>
+              <button className="btn" data-guide="launcher-add" onClick={() => update({ showLauncher: true })}>
                 {t.showLauncher}
               </button>
             )}
@@ -398,9 +399,9 @@ export function AppsTab({ config, update, platform }: TabProps) {
               <p className="field-hint">{t.loadingApps}</p>
             </div>
           )}
-          {results.map((app) => (
+          {results.map((app, i) => (
             <div key={app.id} className="table-item">
-              <div className="table-row apps-grid">
+              <div className="table-row apps-grid" data-guide={i === 0 ? "apps-pin" : undefined}>
                 <span className="table-name">
                   <AppIconImg entry={app} />
                   <span className="table-text">{app.name}</span>

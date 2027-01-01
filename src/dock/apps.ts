@@ -131,6 +131,19 @@ export function buildDockApps(
   return apps;
 }
 
+/**
+ * Clicar no ícone abre alguma coisa? Uma janela aberta, ou um fixado que está entre os instalados.
+ * O id e o alvo de um fixado nem sempre são os da lista (no Windows o Explorador vem do AppsFolder),
+ * então o AUMID e o exe também valem. `installed` é `null` enquanto a lista não chegou.
+ */
+export function canOpen(app: DockApp, installed: AppEntry[] | null): boolean {
+  if (app.windows.length > 0 || !installed) return true;
+  const pinned = app.pinned;
+  if (!pinned) return false;
+  const same = (a?: string | null, b?: string | null) => !!a && !!b && lower(a) === lower(b);
+  return installed.some((a) => same(a.id, pinned.id) || same(a.target, pinned.target) || same(a.aumid, pinned.aumid) || same(a.exe, pinned.exe));
+}
+
 /** Converte um app aberto (não fixado) em um app fixado. */
 export function toPinned(app: DockApp): AppEntry {
   if (app.installed) return app.installed;

@@ -57,7 +57,7 @@ The installer uses no distro package manager, but the application cannot run on 
 
 ### First launch
 
-On its first launch Pier opens **Settings** and asks whether it should replace your taskbar, Dash, or Dock. The system bar stays visible until you choose. If something still needs setting up (the GNOME extension or macOS Accessibility), a notice appears in **Settings** and an amber dot appears on the app launcher.
+On its first launch Pier opens **Settings** and starts a short tour over the real dock and settings: a red glow moves from one control to the next, switching tabs and scrolling for you, with one sentence on what to do there. Doing the action moves the tour on, and **Next** always works too; while it runs, only the glowing control and the tour's own buttons answer. It visits the apps and the background of the dock, pinning an app, adding a widget, the dock's position, what your system needs (including whether Pier replaces your taskbar, Dash, Plasma panel or Dock, which stays visible until you choose), permissions on macOS, shortcuts (click the highlighted one and press a new combination to change it) and the app launcher, which can have its own shortcut (on KDE Plasma the tour also points at **Use in place of KRunner**, which stays off unless you turn it on). The tour never changes a setting by itself. **Skip**, **Finish**, `Esc` or closing **Settings** ends it, and you can watch it again from **Settings** > **General**. With reduced motion or **Reduce visual effects**, the glow is a still ring. If something still needs setting up (the GNOME extension or macOS Accessibility), a notice appears in **Settings** and an amber dot appears on the app launcher.
 
 Hover or focus that indicator to see what needs attention, then activate it to open Settings. The sound panel also shows the dock's scroll and right-click shortcuts.
 
@@ -115,6 +115,8 @@ macOS has some limitations compared to Windows:
 
 Pier supports GNOME 45 to 51 on Wayland and X11 through its GNOME Shell extension. The extension also draws the blurred glass material behind the dock and its panels, with rounded corners, on GNOME. On Wayland compositors with `zwlr_layer_shell_v1` and `libgtk-layer-shell` installed (such as KDE Plasma 6, Hyprland, and wlroots compositors like Sway), Pier runs natively as a layer surface: on KDE Plasma 6 it lists and controls windows, reserves screen space, handles fullscreen hiding, tracks the cursor, and registers shortcuts through KDE's global shortcut service (KGlobalAccel); on Hyprland (including Omarchy) it does the same through Hyprland's own socket, shows window previews when `grim` is installed, and with a dock on every display each one hides on its own; on wlroots compositors with `zwlr_foreign_toplevel_manager_v1` it lists and controls windows and reserves screen space. On X11 sessions it lists windows and reserves screen space via EWMH (and blurs with KWin on KDE). Without layer-shell on Wayland (such as GNOME without the extension or systems missing `libgtk-layer-shell`), it falls back to XWayland. Pinned apps and widgets work everywhere.
 
+On KDE Plasma, **Replace the system bar** sets every panel to **Auto hide** and puts the previous modes back when you turn it off or quit Pier (after a crash, on the next start). The option stays off until you choose it, also after an update or **Reset everything**. Pier never removes a panel. In auto hide a panel still appears when the mouse touches its edge; to make it vanish, right-click it, select **Show Panel Configuration**, and then **Delete Panel**.
+
 To use the glass material, keep the dock on another monitor, or have it follow the cursor on GNOME, you need version 6 of the extension. If **Settings** > **General** offers to update it, select **Update the extension**, and then log out and log back in.
 
 Running as an AppImage, Pier adds its own menu entry and icons to `~/.local/share` on the first launch, so the dock shows up in the application menu without any manual setup.
@@ -144,7 +146,7 @@ Pier restores the native taskbar (or the macOS Dock) when it quits. On Windows a
 /Applications/Pier.app/Contents/MacOS/pier --restore-taskbar   # macOS
 ```
 
-On GNOME, the Dash comes back automatically.
+On GNOME, the Dash comes back automatically. On KDE Plasma, the panels come back when Pier quits, or on the next start after a crash; `pier --restore-taskbar` restores them too.
 
 ## Contributing
 

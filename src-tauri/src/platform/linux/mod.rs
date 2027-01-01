@@ -17,6 +17,7 @@ pub mod kglobalaccel;
 pub mod krunner;
 pub mod kwin;
 pub mod layer_shell;
+pub mod plasma_panel;
 pub mod x11;
 
 use super::PlatformInfo;
@@ -170,7 +171,16 @@ pub fn info() -> PlatformInfo {
     PlatformInfo {
         os: "linux",
         window_list,
-        hide_native: extension,
+        hide_native: extension || plasma_panel::available(),
+        desktop: if is_gnome() {
+            "gnome"
+        } else if is_kde() {
+            "kde"
+        } else if hyprland {
+            "hyprland"
+        } else {
+            "other"
+        },
         shortcuts: extension || is_x11_session() || kwin || hyprland,
         glass: crate::backdrop::supported(),
         glass_needs_extension: gnome_shell::glass_needs_extension(),

@@ -29,22 +29,6 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   color: var(--text-warning);
 }
 
-.welcome-text {
-  flex: 1;
-}
-
-.welcome-text h2 {
-  margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.welcome-text p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
 .settings {
   --glass-blur: var(--window-blur);
   height: 100%;
@@ -262,36 +246,6 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   flex: 1;
 }
 
-.welcome {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: var(--fill);
-}
-
-.welcome-text {
-  flex: 1;
-}
-
-.welcome-text h2 {
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.welcome-text p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.welcome-actions {
-  display: flex;
-  gap: 8px;
-}
-
 /* Seções */
 .section {
   border-radius: 10px;
@@ -451,7 +405,8 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
 }
 
 /* Dentro das configurações os controles são mais baixos e sem borda. */
-.settings .btn {
+.settings .btn,
+.tour-bubble .btn {
   height: 28px;
   justify-content: center;
   padding: 0 12px;
@@ -461,12 +416,15 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   background: var(--divider);
 }
 
-.settings .btn:is(:hover, [data-hover]):not(:disabled) {
+.settings .btn:is(:hover, [data-hover]):not(:disabled),
+.tour-bubble .btn:is(:hover, [data-hover]):not(:disabled) {
   background: var(--border-window);
 }
 
 .settings .btn-primary,
-.settings .btn-primary:is(:hover, [data-hover]):not(:disabled) {
+.settings .btn-primary:is(:hover, [data-hover]):not(:disabled),
+.tour-bubble .btn-primary,
+.tour-bubble .btn-primary:is(:hover, [data-hover]):not(:disabled) {
   background: var(--text);
   color: var(--ink);
 }

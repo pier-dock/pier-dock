@@ -43,6 +43,14 @@ pub struct KwinSnapshot {
     pub app_focused: bool,
 }
 
+/// Um monitor como o KWin o vê, em pixels lógicos `[x, y, largura, altura]`: ele inteiro e o que
+/// os painéis deixam livre.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+pub struct KwinScreen {
+    pub geometry: [f64; 4],
+    pub area: [f64; 4],
+}
+
 /// Scripts de uso único à espera da confirmação do KWin, pelo nome.
 static PENDING: LazyLock<Mutex<HashMap<String, mpsc::Sender<()>>>> = LazyLock::new(Default::default);
 const SCRIPT_TIMEOUT: Duration = Duration::from_secs(2);
@@ -61,6 +69,8 @@ struct RawState {
     active_uuid: Option<String>,
     cursor: Option<RawCursor>,
     windows: Vec<KwinWindow>,
+    #[serde(default)]
+    screens: Vec<KwinScreen>,
 }
 
 #[derive(Deserialize)]
@@ -72,6 +82,7 @@ struct RawCursor {
 struct BridgeState {
     snapshot: Option<KwinSnapshot>,
     cursor: Option<(i32, i32)>,
+    screens: Vec<KwinScreen>,
     uuid_to_id: HashMap<String, i64>,
     id_to_uuid: HashMap<i64, String>,
     next_id: i64,
@@ -81,6 +92,7 @@ static STATE: LazyLock<Mutex<BridgeState>> = LazyLock::new(|| {
     Mutex::new(BridgeState {
         snapshot: None,
         cursor: None,
+        screens: Vec::new(),
         uuid_to_id: HashMap::new(),
         id_to_uuid: HashMap::new(),
         next_id: 1,
@@ -119,6 +131,7 @@ impl KwinReceiver {
         }
         let active_id = raw.active_uuid.as_deref().and_then(|u| seen.get(u).copied().or_else(|| state.uuid_to_id.get(u).copied()));
         state.snapshot = Some(KwinSnapshot { windows, active_id, app_focused: raw.focused });
+        state.screens = raw.screens;
         drop(state);
         if let Some(cb) = ON_CHANGE.get() {
             cb();
@@ -161,6 +174,17 @@ function pierList() {
 // "aberto", e o clique nele só tentaria focar uma janela que não existe.
 var pierGone = {};
 
+function pierScreens() {
+    var rect = function(r) { return [r.x, r.y, r.width, r.height]; };
+    var out = [];
+    var screens = workspace.screens || [];
+    for (var i = 0; i < screens.length; i++) {
+        var area = workspace.clientArea(KWin.MaximizeArea, screens[i], workspace.currentDesktop);
+        out.push({geometry: rect(screens[i].geometry), area: rect(area)});
+    }
+    return out;
+}
+
 function pierReportState() {
     var active = workspace.activeWindow;
     var focused = !!active && !pierIsOwn(active) && !active.desktopWindow && !active.dock;
@@ -191,13 +215,16 @@ function pierReportState() {
         focused: focused,
         activeUuid: activeUuid,
         cursor: cursor,
-        windows: windows
+        windows: windows,
+        screens: pierScreens()
     }));
 }
 
 function pierWatchWindow(w) {
     if (!w) return;
     if (w.pid === PIER_PID) return;
+    // Um painel que muda de tamanho muda a área livre sem abrir nem fechar janela.
+    if (w.dock && w.frameGeometryChanged) w.frameGeometryChanged.connect(pierReportState);
     var signals = ["captionChanged", "minimizedChanged", "fullScreenChanged", "desktopFileNameChanged", "skipTaskbarChanged"];
     for (var i = 0; i < signals.length; i++) {
         var sig = w[signals[i]];
@@ -420,6 +447,11 @@ pub fn list_windows() -> Option<KwinSnapshot> {
         return None;
     }
     STATE.lock().unwrap().snapshot.clone()
+}
+
+/// Vazio até o primeiro aviso do KWin.
+pub fn screens() -> Vec<KwinScreen> {
+    STATE.lock().unwrap().screens.clone()
 }
 
 /// O corpo seguido do aviso de que rodou.

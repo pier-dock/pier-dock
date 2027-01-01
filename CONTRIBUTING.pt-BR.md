@@ -24,7 +24,7 @@ Para reportar um bug ou sugerir um recurso, [abra uma issue](https://github.com/
 - Ferramentas de cada plataforma:
   - **Windows:** Visual Studio Build Tools com a carga de trabalho de C++ e o Windows SDK. Use o toolchain `stable-x86_64-pc-windows-msvc` do Rust.
   - **macOS:** Xcode Command Line Tools (`xcode-select --install`).
-  - **Linux:** `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` e `patchelf`.
+  - **Linux:** `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` e `libgtk-layer-shell0` (carregada em tempo de execução; o AppImage publicado a leva junto por `src-tauri/tauri.appimage.conf.json`, com o caminho do Ubuntu).
 
 ### Rodar e compilar
 

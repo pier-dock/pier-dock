@@ -35,6 +35,7 @@ mod report;
 mod shortcuts;
 mod system;
 mod taskbar;
+mod tour;
 mod updater;
 mod usage;
 mod util;
@@ -152,6 +153,8 @@ fn main() {
     platform::linux::desktop_integration::install_if_needed();
     if std::env::args().any(|a| a == "--restore-taskbar") {
         taskbar::restore();
+        #[cfg(target_os = "linux")]
+        taskbar::wait();
         return;
     }
     #[cfg(windows)]
@@ -201,6 +204,10 @@ fn main() {
             config::import_config,
             config::reset_config,
             config::first_run,
+            tour::tour_set,
+            tour::tour_get,
+            tour::tour_action,
+            dock_window::set_tour_rect,
             dock_window::set_dock_layout,
             dock_window::set_hit_rect,
             dock_window::set_pet_rect,
@@ -306,6 +313,7 @@ fn main() {
             platform::platform_info,
             i18n::system_language,
             platform::platform_setup,
+            platform::panel_status,
             permissions::permissions,
             permissions::permission_action,
             updater::check_update,
@@ -334,6 +342,11 @@ fn main() {
             backdrop::init_blur(blur);
             if hide_taskbar {
                 taskbar::hide();
+            }
+            // Painéis do Plasma que um crash deixou escondidos, com a opção já desligada.
+            #[cfg(target_os = "linux")]
+            if !hide_taskbar {
+                platform::linux::plasma_panel::restore();
             }
             #[cfg(windows)]
             {
@@ -387,6 +400,7 @@ fn main() {
         .expect("erro ao iniciar o Pier");
 
     app.run(|app, event| match event {
+        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == panels::SETTINGS_LABEL => tour::end(app),
         // Fechar a janela de configurações ou um painel não deve encerrar a dock.
         RunEvent::ExitRequested { code: None, api, .. } if app.get_webview_window(dock_window::DOCK_LABEL).is_some() => {
             api.prevent_exit();
@@ -394,6 +408,8 @@ fn main() {
         RunEvent::Exit => {
             shortcuts::release();
             taskbar::restore();
+            #[cfg(target_os = "linux")]
+            taskbar::wait();
             updater::finish_restart(app);
         }
         _ => {}

@@ -55,7 +55,7 @@ function permissionSummary(permissions: Permission[], t: Dict["permissions"]) {
   return parts.join(" · ");
 }
 
-export function GeneralTab({ config, update, platform }: TabProps) {
+export function GeneralTab({ config, update, platform, openGuide }: TabProps) {
   const [autostart, setAutostart] = useState<boolean | null>(null);
   const [version, setVersion] = useState("");
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ kind: "checking" });
@@ -66,8 +66,8 @@ export function GeneralTab({ config, update, platform }: TabProps) {
   const [reviewing, setReviewing] = useState(false);
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [extensionUpdated, setExtensionUpdated] = useState(false);
-  const { general: t, report: reportT, permissions: permissionsT } = useT();
-  const platformLabels = labels();
+  const { general: t, report: reportT, permissions: permissionsT, tour: tourT } = useT();
+  const platformLabels = labels(platform?.desktop);
 
   const checkUpdate = () => {
     setUpdateStatus({ kind: "checking" });
@@ -164,7 +164,7 @@ export function GeneralTab({ config, update, platform }: TabProps) {
           </Row>
         )}
         {platform?.hideNative && (
-          <Row label={t.replaceBar} description={platformLabels.nativeBar}>
+          <Row label={t.replaceBar} description={platformLabels.nativeBar} guide="replace-bar">
             <Checkbox checked={config.hideTaskbar} label={t.replaceBar} onChange={(hideTaskbar) => update({ hideTaskbar })} />
           </Row>
         )}
@@ -179,9 +179,9 @@ export function GeneralTab({ config, update, platform }: TabProps) {
             options={[{ value: "system", label: t.languageSystem, icon: <Globe size={16} aria-hidden /> }, ...LANGUAGES]}
           />
         </Row>
-        {platform && os === "linux" && <Row label={t.openWindows} description={t.permission[platform.windowList]} />}
+        {platform && os === "linux" && <Row label={t.openWindows} description={t.permission[platform.windowList]} guide="system-status" />}
         {permissions.length > 0 && (
-          <Row label={permissionsT.row} description={permissionSummary(permissions, permissionsT)}>
+          <Row label={permissionsT.row} description={permissionSummary(permissions, permissionsT)} guide="permissions">
             <button className="btn" onClick={() => setReviewing(true)}>
               {permissionsT.review}
             </button>
@@ -215,6 +215,11 @@ export function GeneralTab({ config, update, platform }: TabProps) {
             </button>
           )}
         </Row>
+        <Row label={tourT.reopen} guide="guide-reopen">
+          <button className="btn" onClick={openGuide}>
+            {tourT.reopenButton}
+          </button>
+        </Row>
         <Row label={t.feedback}>
           <button className="btn" onClick={() => setReport("feature")}>
             {reportT.suggestFeature}
@@ -228,7 +233,7 @@ export function GeneralTab({ config, update, platform }: TabProps) {
             {t.resetAll}
           </button>
         </Row>
-        <Row label={platformLabels.quit} description={t.restoreHint[os]}>
+        <Row label={platformLabels.quit} description={platform?.desktop === "kde" ? t.restoreHintKde : t.restoreHint[os]}>
           <button className="btn" onClick={() => ipc.quit()}>
             {t.quit}
           </button>

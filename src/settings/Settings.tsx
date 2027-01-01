@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { User } from "lucide-react";
 import { ipc, type PlatformInfo } from "../lib/ipc";
@@ -9,7 +9,7 @@ import { useConfig } from "../store/config";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { Logo } from "../ui/Logo";
 import { PlatformNotice } from "./PlatformNotice";
-import { Welcome } from "./Welcome";
+import { SettingsTour } from "../tour/SettingsTour";
 import type { TabProps } from "./shared";
 import { AppsTab } from "./tabs/AppsTab";
 import { WidgetCount, WidgetsTab } from "./tabs/WidgetsTab";
@@ -59,12 +59,21 @@ export function Settings() {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const refreshPlatform = () => void ipc.platformInfo().then(setPlatform).catch(() => {});
   useEffect(refreshPlatform, []);
-  const [firstRun, setFirstRun] = useState(false);
+  // No primeiro uso o tour abre sozinho; depois, só pela aba Geral.
+  const [touring, setTouring] = useState(false);
   useEffect(() => {
-    ipc.firstRun().then(setFirstRun).catch(() => {});
+    // Um reload no meio do tour não pode deixar a dock presa nele.
+    void ipc.tourSet(null).catch(() => {});
+    ipc.firstRun().then((first) => first && setTouring(true)).catch(() => {});
+  }, []);
+  const closeTour = useCallback(() => {
+    setTouring(false);
+    document.querySelector<HTMLElement>('.settings-nav [aria-selected="true"]')?.focus();
   }, []);
 
   useEffect(() => {
+    // No tour a aba é a do passo: trocada pelo menu da dock, ela tiraria o alvo da tela.
+    if (touring) return;
     const unlisten = listen<string>("settings-tab", (e) => {
       const id = tabId(e.payload);
       if (id) setTab(id);
@@ -72,7 +81,7 @@ export function Settings() {
     return () => {
       unlisten.then((f) => f());
     };
-  }, []);
+  }, [touring]);
 
   // Setas e Home/End andam entre as abas, como num tablist nativo.
   const onTabKey = (e: React.KeyboardEvent) => {
@@ -95,7 +104,7 @@ export function Settings() {
   };
   const props: TabProps = scoped
     ? { config: profileView(config, editingId), update: (p) => void scopedUpdate(update, editingId)(p), platform }
-    : { config, update: (p) => void update(p), platform, editProfile };
+    : { config, update: (p) => void update(p), platform, editProfile, openGuide: () => setTouring(true) };
   const { Content } = TABS.find((t) => t.id === tab)!;
   const contentKey = scoped ? `${tab}:${editingId}` : tab;
 
@@ -143,14 +152,14 @@ export function Settings() {
             {scoped && <ProfileScope config={config} editingId={editingId} onChange={setEditing} />}
             {tab === "appearance" && <RestoreAppearance config={config} update={props.update} />}
           </div>
-          <PlatformNotice platform={platform} refresh={refreshPlatform} />
-          {firstRun && <Welcome platform={platform} update={props.update} done={() => setFirstRun(false)} />}
+          <PlatformNotice platform={platform} refresh={refreshPlatform} offerExtension={touring} />
           {scoped && editingId !== config.activeProfile && <p className="field-hint profile-scope-hint">{t.profiles.notActive}</p>}
           <ErrorBoundary key={contentKey}>
             <Content {...props} />
           </ErrorBoundary>
         </main>
       </div>
+      {touring && <SettingsTour platform={platform} refresh={refreshPlatform} setTab={setTab} done={closeTour} />}
     </div>
   );
 }

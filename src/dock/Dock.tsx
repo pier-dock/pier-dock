@@ -19,7 +19,7 @@ import { useWindows } from "../hooks/useWindows";
 import { usePendingUpdate } from "../hooks/usePendingUpdate";
 import { useSetupNeeded } from "../hooks/useSetupNeeded";
 import { reuseDockApps } from "./appIdentity";
-import { buildDockApps, type DockApp } from "./apps";
+import { buildDockApps, canOpen, type DockApp } from "./apps";
 import { stableOpenApps } from "./runningOrder";
 import { PREVIEW_GAP, barRect, dockMetrics, isVertical, previewSpace } from "./layout";
 import { useFitIcon } from "./useFitIcon";
@@ -43,6 +43,8 @@ import { activeFolders, appKey, activeGroups, addDivider, applyOrder, folderIdOf
 import { DockWidget, DockWidgetsProvider } from "../widgets/DockWidgets";
 import { togglePanel } from "../widgets/Tile";
 import { Tooltip } from "../ui/Tooltip";
+import { DOCK_MENU_CLOSED, DockTour, TOUR_ROOM, useDockTour } from "../tour/DockTour";
+import { dockShows } from "../tour/stops";
 
 /** Espera antes de fechar a faixa quando o cursor sai da dock (ver o efeito do `mouseleave`). */
 const PREVIEW_CLOSE_DELAY = 200;
@@ -126,6 +128,7 @@ function LauncherButton({ onRemove, attention }: { onRemove: () => void; attenti
     <SortableItem id={LAUNCHER_KEY} className={attention.length ? "widget-slot has-attention" : "widget-slot"} onContextMenu={onContextMenu}>
       <button
         ref={ref}
+        data-guide="dock-launcher"
         className="launcher-button"
         aria-label={dict().dock.launcher}
         title={dict().dock.launcher}
@@ -212,8 +215,17 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   });
 
   const [installed, setInstalled] = useState<AppEntry[]>([]);
+  // Até a primeira lista chegar não dá para saber se um fixado está instalado.
+  const [listed, setListed] = useState(false);
   useEffect(() => {
-    const refresh = () => ipc.listInstalledApps().then(setInstalled).catch(() => {});
+    const refresh = () =>
+      ipc
+        .listInstalledApps()
+        .then((list) => {
+          setInstalled(list);
+          setListed(true);
+        })
+        .catch(() => {});
     refresh();
     return setActiveInterval(refresh, 10 * 60_000);
   }, []);
@@ -255,14 +267,20 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     setPreview((p) => (p && apps.some((a) => a.key === p.key && a.windows.length > 1) ? p : null));
   }, [apps]);
 
+  // Num passo do tour na dock, a janela cresce para o balão caber.
+  const tour = useDockTour();
+  const onTour = tour && dockShows(tour, config) ? tour : null;
+  const tourRoom = onTour ? TOUR_ROOM[vertical ? "vertical" : "horizontal"] : 0;
+
   // Reserva de tela + tamanho da janela no Rust.
   useEffect(() => {
     ipc.setDockLayout({
       reserved: metrics.reserved,
       windowSize: metrics.windowSize,
       hoverHeadroom: metrics.hoverHeadroom,
+      tourRoom,
     });
-  }, [metrics.reserved, metrics.windowSize, metrics.hoverHeadroom]);
+  }, [metrics.reserved, metrics.windowSize, tourRoom, metrics.hoverHeadroom]);
 
   // Área clicável: fora dela a janela vira click-through.
   useEffect(() => {
@@ -546,7 +564,12 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
         { id: "quit", text: labels().quit, action: () => ipc.quit() },
       ],
     });
-    await menu.popup(at);
+    try {
+      // Só volta quando o menu fecha.
+      await menu.popup(at);
+    } finally {
+      window.dispatchEvent(new Event(DOCK_MENU_CLOSED));
+    }
   };
 
   // Numa barra em pé os widgets usam o formato compacto: os largos são horizontais. O mapa de
@@ -610,6 +633,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
           app={app}
           active={key === activeKey}
           sortable
+          openable={canOpen(app, listed ? installed : null)}
           shortcut={shortcutFor(app)}
           onPreview={showPreview}
           onHoverChange={onIconHover}
@@ -712,6 +736,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
     <div
       className="dock-root"
       data-pos={position}
+      data-tour-finale={tour?.stop === "finish" || undefined}
       style={{
         ["--icon" as string]: `${fit.icon}px`,
         ["--preview-offset" as string]: `${previewOffset}px`,
@@ -721,6 +746,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
         ref={barRef}
         className={`dock-bar ${full ? "dock-full" : ""} ${dockColumns > 1 ? "dock-wrapped" : ""} ${visible ? "" : "dock-hidden"}`}
         data-glass
+        data-guide="dock-bar"
         style={barStyle}
         onMouseMove={(e) => mouse.set(vertical ? e.clientY : e.clientX)}
         onMouseLeave={() => mouse.set(Infinity)}
@@ -739,6 +765,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
               app={app}
               active={app.key === activeKey}
               sortable={false}
+              openable
               shortcut={shortcutFor(app)}
               onPreview={showPreview}
               onHoverChange={onIconHover}
@@ -777,6 +804,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
       {previewApp && preview && (
         <WindowPreview app={previewApp} anchor={preview} position={position} onClose={() => setPreview(null)} onHoverChange={onPreviewHover} />
       )}
+      {onTour && <DockTour view={onTour} />}
     </div>
     </MagnifyGeometry>
     </DockUpdateProvider>

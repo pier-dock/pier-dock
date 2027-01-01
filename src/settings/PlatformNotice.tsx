@@ -3,11 +3,13 @@ import { ipc, type PlatformInfo } from "../lib/ipc";
 import { useT } from "../i18n";
 
 /** Faixa âmbar quando falta algo do sistema para a dock enxergar as janelas. */
-export function PlatformNotice({ platform, refresh }: { platform: PlatformInfo | null; refresh: () => void }) {
+export function PlatformNotice({ platform, refresh, offerExtension }: { platform: PlatformInfo | null; refresh: () => void; offerExtension?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [installed, setInstalled] = useState(false);
   const t = useT().notice;
-  if (!platform || platform.windowList === "ok") return null;
+  // No X11 as janelas aparecem sem a extensão, mas o Dash só some com ela: o tour a oferece.
+  const offered = !!offerExtension && platform?.desktop === "gnome" && platform.windowList === "ok" && !platform.hideNative;
+  if (!platform || (platform.windowList === "ok" && !offered)) return null;
   const run = async (action: "install-extension" | "request-accessibility") => {
     setError(null);
     try {
@@ -20,7 +22,8 @@ export function PlatformNotice({ platform, refresh }: { platform: PlatformInfo |
   };
   let text: string;
   let action: { label: string; run: () => void } | null = null;
-  switch (platform.windowList) {
+  const state = offered ? "needs-extension" : platform.windowList;
+  switch (state) {
     case "needs-extension":
       text = installed ? t.extensionInstalled : t.needsExtension;
       if (!installed) action = { label: t.installExtension, run: () => run("install-extension") };
@@ -49,7 +52,7 @@ export function PlatformNotice({ platform, refresh }: { platform: PlatformInfo |
         {t.checkAgain}
       </button>
       {action && (
-        <button className="btn" onClick={action.run}>
+        <button className="btn" data-guide={state === "needs-extension" ? "install-extension" : undefined} onClick={action.run}>
           {action.label}
         </button>
       )}

@@ -38,6 +38,29 @@ pub const RIGHT: u8 = 3;
 
 static POSITION: AtomicU8 = AtomicU8::new(BOTTOM);
 
+/// Um passo do tour na dock: ela fica à mostra.
+static TOUR_HOLD: AtomicBool = AtomicBool::new(false);
+/// O balão do tour na dock principal, clicável como a barra.
+static TOUR: Mutex<Option<HitRect>> = Mutex::new(None);
+
+pub fn set_tour_hold(app: &AppHandle, hold: bool) {
+    TOUR_HOLD.store(hold, Ordering::SeqCst);
+    if !hold {
+        *TOUR.lock().unwrap() = None;
+        backend::hit_rect_changed(app);
+    }
+}
+
+#[tauri::command]
+pub fn set_tour_rect(app: AppHandle, rect: Option<HitRect>) {
+    *TOUR.lock().unwrap() = rect;
+    backend::hit_rect_changed(&app);
+}
+
+fn tour_rect_for(label: &str) -> Option<HitRect> {
+    (label == DOCK_LABEL).then(|| *TOUR.lock().unwrap()).flatten()
+}
+
 /// A dock está à mostra (ou escondida pelo "ocultar automaticamente"). Começa escondida: ela entra
 /// na tela quando a página já desenhou a barra (`start_monitor_watch`).
 static VISIBLE: AtomicBool = AtomicBool::new(false);
@@ -217,7 +240,7 @@ pub fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
         .into_iter()
         .zip(&monitors)
         .map(|(id, m)| {
-            let size = m.size().to_logical::<u32>(m.scale_factor());
+            let size = m.size().to_logical::<u32>(m.scale_factor() * ui_zoom());
             MonitorInfo {
                 id,
                 name: m.name().cloned().unwrap_or_else(|| "Monitor".into()),
@@ -242,7 +265,7 @@ pub fn cursor_is_logical() -> bool {
 /// O ponto (no espaço do `backend::cursor`) está no monitor? No macOS e no KWin cada monitor vem em
 /// pixels da própria escala e o cursor em pontos lógicos: a comparação é nos lógicos.
 fn contains(monitor: &Monitor, x: f64, y: f64) -> bool {
-    let scale = if backend::cursor_is_logical() { monitor.scale_factor() } else { 1.0 };
+    let scale = if backend::cursor_is_logical() { monitor.scale_factor() * ui_zoom() } else { 1.0 };
     let (pos, size) = (monitor.position(), monitor.size());
     rect_contains((pos.x, pos.y), (size.width, size.height), scale, (x, y))
 }
@@ -337,6 +360,9 @@ pub struct Layout {
     pub window_size: f64,
     /// Quanto a área clicável cresce para dentro da tela enquanto o mouse está na dock.
     pub hover_headroom: f64,
+    /// Espaço a mais para o balão do tour. Só vale o da dock principal.
+    #[serde(default)]
+    pub tour_room: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
@@ -383,7 +409,9 @@ pub struct Reserved {
     pub scale: f64,
 }
 
-static LAYOUT: Mutex<Layout> = Mutex::new(Layout { reserved: 72.0, window_size: 170.0, hover_headroom: 80.0 });
+static LAYOUT: Mutex<Layout> = Mutex::new(Layout { reserved: 72.0, window_size: 170.0, hover_headroom: 80.0, tour_room: 0.0 });
+/// Quanto a janela da dock principal cresce num passo do tour.
+static TOUR_ROOM: Mutex<f64> = Mutex::new(0.0);
 /// Geometria da barra medida pelo frontend, por janela (rótulo): cada dock (principal e extras)
 /// mede a própria barra, e o tamanho/centro dependem do monitor em que ela está.
 static HITS: Mutex<Option<HashMap<String, HitRect>>> = Mutex::new(None);
@@ -395,6 +423,14 @@ static PLACEMENTS: Mutex<Option<HashMap<String, (i32, i32)>>> = Mutex::new(None)
 /// Visibilidade das janelas extras que não são a da principal: pelo hover do próprio monitor
 /// (macOS) ou pela tela cheia dele (Linux). As que não estão aqui seguem `VISIBLE`.
 static EXTRA_VISIBLE: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
+
+fn window_thickness(label: &str, window_size: f64) -> f64 {
+    if label == DOCK_LABEL {
+        window_size + *TOUR_ROOM.lock().unwrap()
+    } else {
+        window_size
+    }
+}
 
 fn layout() -> Layout {
     *LAYOUT.lock().unwrap()
@@ -423,6 +459,9 @@ fn want_visible(hovering: bool, app_focused: impl FnOnce() -> bool) -> bool {
 /// `want_visible` sem considerar a tela cheia.
 #[allow(dead_code)]
 fn want_visible_base(hovering: bool, app_focused: impl FnOnce() -> bool) -> bool {
+    if TOUR_HOLD.load(Ordering::SeqCst) {
+        return true;
+    }
     if MOVING.load(Ordering::SeqCst) {
         return false;
     }
@@ -558,6 +597,10 @@ pub fn window_visible(window: WebviewWindow) -> bool {
 #[tauri::command]
 pub fn set_dock_layout(window: WebviewWindow, layout: Layout) {
     *LAYOUT.lock().unwrap() = layout;
+    // As extras medem o mesmo layout, mas não sabem do tour: o delas não apaga o da principal.
+    if window.label() == DOCK_LABEL {
+        *TOUR_ROOM.lock().unwrap() = layout.tour_room;
+    }
     if let Some(dock) = window.app_handle().get_webview_window(DOCK_LABEL) {
         backend::apply_layout(&dock);
     }
@@ -632,7 +675,10 @@ fn pet_rect_for(label: &str) -> Option<HitRect> {
 /// O ponto (em pixels lógicos da janela `label`) está sobre o Clawd dela?
 #[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn over_pet_for(label: &str, x: f64, y: f64) -> bool {
-    pet_rect_for(label).is_some_and(|r| x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)
+    [pet_rect_for(label), tour_rect_for(label)]
+        .into_iter()
+        .flatten()
+        .any(|r| x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)
 }
 
 /// Como `over_pet_for`, na dock principal.
@@ -678,7 +724,7 @@ pub fn reserved_rect(window: &WebviewWindow) -> Option<Reserved> {
         Some(id) => monitor_by_id(window, &id)?,
         None => target_monitor(window)?,
     };
-    let scale = monitor.scale_factor();
+    let scale = monitor.scale_factor() * ui_zoom();
     let pos = monitor.position();
     let size = monitor.size();
     let bounds = Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32);
@@ -779,6 +825,14 @@ fn window_rect(edge: u8, bounds: Band, thickness: i32, inset: i32) -> (i32, i32,
     }
 }
 
+/// Pixels de janela por pixel da página, fora a escala do monitor (só no XWayland do KDE).
+pub(crate) fn ui_zoom() -> f64 {
+    #[cfg(target_os = "linux")]
+    return backend::ui_zoom();
+    #[cfg(not(target_os = "linux"))]
+    1.0
+}
+
 /// Onde a dock se apoia: no X11 do Plasma, o monitor sem os painéis; nos outros, o monitor.
 fn dock_area(bounds: Band) -> Band {
     #[cfg(target_os = "linux")]
@@ -792,10 +846,10 @@ pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Opt
     #[cfg(not(target_os = "macos"))]
     use tauri::{PhysicalPosition, PhysicalSize};
     let layout = layout();
-    let scale = monitor.scale_factor();
+    let scale = monitor.scale_factor() * ui_zoom();
     let pos = monitor.position();
     let size = monitor.size();
-    let thickness = (layout.window_size * scale).round().max(1.0) as i32;
+    let thickness = (window_thickness(window.label(), layout.window_size) * scale).round().max(1.0) as i32;
     let reserved = (layout.reserved * scale).round().max(0.0) as i32;
     let bounds = Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32);
     let area = dock_area(bounds);
@@ -953,7 +1007,7 @@ mod tests {
     #[test]
     fn without_a_measured_bar_the_whole_reserved_band_is_clickable() {
         let previous = layout();
-        *LAYOUT.lock().unwrap() = Layout { reserved: 72.0, window_size: 170.0, hover_headroom: 80.0 };
+        *LAYOUT.lock().unwrap() = Layout { reserved: 72.0, window_size: 170.0, hover_headroom: 80.0, tour_room: 0.0 };
         let no_bar = HitRect::default();
         let window = (1920.0, 1080.0);
         assert_eq!(with_position("right", || clickable_area_with(no_bar, window, 0.0)), (1848.0, 0.0, 1920.0, 1080.0));
@@ -992,6 +1046,14 @@ mod tests {
         ]);
         // Da esquerda para a direita: o de x 1440 é o primeiro DELL, o de x 3200 o segundo.
         assert_eq!(ids, vec!["Built-in Retina Display", "DELL U2720Q 2", "DELL U2720Q"]);
+    }
+
+    #[test]
+    fn only_the_main_dock_grows_for_the_tour() {
+        *TOUR_ROOM.lock().unwrap() = 70.0;
+        assert_eq!(window_thickness(DOCK_LABEL, 210.0), 280.0);
+        assert_eq!(window_thickness("dock-extra-a", 210.0), 210.0);
+        *TOUR_ROOM.lock().unwrap() = 0.0;
     }
 
     #[test]

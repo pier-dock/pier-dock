@@ -45,9 +45,11 @@ interface Props {
   onHoverChange?: (app: DockApp, inside: boolean) => void;
   /** Outro app está sendo arrastado sobre este para criar uma pasta. */
   merge?: "pending" | "ready";
+  /** Clicar abre alguma coisa: o tour só aponta para um assim. */
+  openable?: boolean;
 }
 
-export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, onPreview, onHoverChange, merge }: Props) {
+export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, onPreview, onHoverChange, merge, openable }: Props) {
   const src = useAppIcon(app, app.iconKey);
   const bounce = useAnimationControls();
   const { mouse, position } = useContext(MagnifyCtx)!;
@@ -152,12 +154,14 @@ export const AppIcon = memo(function AppIcon({ app, active, sortable, shortcut, 
     <div
       ref={setNodeRef}
       className={`dock-item ${isDragging ? "dragging" : ""} ${merge ? `merge-${merge}` : ""}`}
+      data-guide-app={app.pinned?.id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
       {hover && !isDragging && <Tooltip label={app.name} keys={shortcut} />}
       <button
+        data-guide={openable ? "dock-app" : undefined}
         className={`app-button ${hover && !isDragging ? "hovered" : ""}`}
         aria-label={state ? `${app.name} (${state})` : app.name}
         onClick={onClick}

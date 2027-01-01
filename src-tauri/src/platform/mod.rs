@@ -17,6 +17,8 @@ pub struct PlatformInfo {
     pub window_list: &'static str,
     /// Dá para esconder a barra nativa (taskbar, Dash do GNOME, Dock do macOS)?
     pub hide_native: bool,
+    /// No Linux, "gnome", "kde", "hyprland" ou "other"; nos outros sistemas, "other".
+    pub desktop: &'static str,
     /// Os atalhos globais funcionam?
     pub shortcuts: bool,
     /// O sistema desenha o vidro (blur atrás da janela)? Sem ele o material é sempre sólido.
@@ -49,7 +51,7 @@ pub async fn platform_info(window: tauri::WebviewWindow) -> Result<PlatformInfo,
 
 #[cfg(windows)]
 fn info() -> PlatformInfo {
-    PlatformInfo { os: "windows", window_list: "ok", hide_native: true, shortcuts: true, glass: crate::backdrop::supported(), glass_needs_extension: false, liquid_glass: false, follow_cursor: true, anchor_menus: false, reserve_any_monitor: true, fullscreen_per_monitor: true }
+    PlatformInfo { os: "windows", window_list: "ok", hide_native: true, desktop: "other", shortcuts: true, glass: crate::backdrop::supported(), glass_needs_extension: false, liquid_glass: false, follow_cursor: true, anchor_menus: false, reserve_any_monitor: true, fullscreen_per_monitor: true }
 }
 
 #[cfg(target_os = "linux")]
@@ -60,6 +62,16 @@ fn info() -> PlatformInfo {
 #[cfg(target_os = "macos")]
 fn info() -> PlatformInfo {
     macos::info()
+}
+
+/// Como ficou o último pedido para esconder ou devolver os painéis do Plasma: "ok", "waiting" (o
+/// plasmashell ainda não respondeu) ou "failed".
+#[tauri::command]
+pub async fn panel_status() -> Result<&'static str, String> {
+    #[cfg(target_os = "linux")]
+    return tauri::async_runtime::spawn_blocking(linux::plasma_panel::status).await.map_err(|e| e.to_string());
+    #[cfg(not(target_os = "linux"))]
+    Ok("ok")
 }
 
 /// Ações de configuração do sistema pedidas pela tela de configurações: instalar a extensão do
