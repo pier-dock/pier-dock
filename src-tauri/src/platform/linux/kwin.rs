@@ -2,14 +2,18 @@
 //!
 //! Quando a extensão do GNOME e o EWMH do X11 não estão disponíveis, este módulo carrega um
 //! script no KWin que:
-//! 1. Mantém a geometria da dock (o KWin recentraliza superfícies layer-shell após o mapa);
-//! 2. Envia o estado das janelas, o foco e a tela cheia para `dev.pier.App` via D-Bus;
-//! 3. Registra os atalhos globais `Ctrl+Alt+1..9`;
-//! 4. Executa ativação, minimização, fechamento e leitura da posição do cursor sob demanda.
+//! 1. Envia o estado das janelas, o foco e a tela cheia para `dev.pier.App` via D-Bus;
+//! 2. Avisa quando o cursor muda de monitor;
+//! 3. Registra os atalhos globais `Ctrl+Alt+1..9`.
+//!
+//! Ativar, minimizar e fechar são scripts de uso único. A posição da dock não passa por aqui: o
+//! KWin respeita as âncoras e margens do layer-shell.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{mpsc, LazyLock, Mutex, OnceLock};
+use std::time::Duration;
 
 use serde::Deserialize;
 
@@ -39,6 +43,17 @@ pub struct KwinSnapshot {
     pub active_id: Option<i64>,
     pub app_focused: bool,
 }
+
+/// Scripts de uso único à espera da confirmação do KWin, pelo nome.
+static PENDING: LazyLock<Mutex<HashMap<String, mpsc::Sender<()>>>> = LazyLock::new(Default::default);
+const SCRIPT_TIMEOUT: Duration = Duration::from_secs(2);
+/// Quanto a saída espera o KWin descarregar os scripts.
+const EXIT_TIMEOUT: Duration = Duration::from_millis(500);
+/// Uma carga por vez, e nenhuma no meio da descarga de saída.
+static LOADING: Mutex<()> = Mutex::new(());
+/// Esta execução carregou a ponte (e não é só um `--restore-taskbar`).
+static STARTED: AtomicBool = AtomicBool::new(false);
+const SCRIPT_PREFIX: &str = "pier-kwin-";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -79,10 +94,6 @@ type ShortcutCallback = Box<dyn Fn(usize) + Send + Sync>;
 static ON_CHANGE: OnceLock<ChangeCallback> = OnceLock::new();
 static ON_SHORTCUT: OnceLock<ShortcutCallback> = OnceLock::new();
 
-/// Retângulo atual da janela da dock principal, para o script do KWin reposicionar (`pierPlace`).
-static PLACE_RECT: Mutex<Option<(i32, i32, u32, u32)>> = Mutex::new(None);
-static SHORTCUTS_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
 struct KwinReceiver;
 
 #[zbus::interface(name = "dev.pier.App")]
@@ -117,21 +128,31 @@ impl KwinReceiver {
         }
     }
 
-    fn set_cursor(&self, x: i32, y: i32) {
-        STATE.lock().unwrap().cursor = Some((x, y));
+    // Texto, porque o `Math.round` do KWin pode chegar como inteiro ou como double.
+    fn set_cursor(&self, point: &str) {
+        if let Some(cursor) = parse_point(point) {
+            STATE.lock().unwrap().cursor = Some(cursor);
+        }
     }
 
-    fn shortcut_app(&self, index: u32) {
-        if let Some(cb) = ON_SHORTCUT.get() {
-            cb(index as usize);
+    fn script_done(&self, name: &str) {
+        if let Some(done) = PENDING.lock().unwrap().remove(name) {
+            let _ = done.send(());
+        }
+    }
+
+    // `i32`: o `callDBus` do KWin manda os inteiros do JavaScript assim, e o zbus recusa a
+    // chamada se a assinatura não for a mesma.
+    fn shortcut_app(&self, index: i32) {
+        if let (Some(cb), Ok(index)) = (ON_SHORTCUT.get(), usize::try_from(index)) {
+            cb(index);
         }
     }
 }
 
 const KWIN_SCRIPT: &str = r#"
 var PIER_PID = __PIER_PID__;
-var PIER_RECT = __PIER_RECT__;
-var PIER_SHORTCUTS = __PIER_SHORTCUTS__;
+var PIER_SHORTCUTS = true;
 
 function pierDesktopFile(w) {
     return String(w.desktopFileName || w.desktopFile || "");
@@ -148,15 +169,19 @@ function pierList() {
     return workspace.windows || [];
 }
 
+// O KWin ainda lista a janela enquanto avisa que ela saiu: sem isto o app fechado continuaria
+// "aberto", e o clique nele só tentaria focar uma janela que não existe.
+var pierGone = {};
+
 function pierReportState() {
     var active = workspace.activeWindow;
-    var focused = !!active && !pierIsOwn(active);
+    var focused = !!active && !pierIsOwn(active) && !active.desktopWindow && !active.dock;
     var activeUuid = focused && active.internalId ? String(active.internalId) : null;
     var order = workspace.stackingOrder || pierList();
     var windows = [];
     for (var i = order.length - 1; i >= 0; i--) {
         var w = order[i];
-        if (!w || pierIsOwn(w) || !w.normalWindow || w.skipTaskbar) continue;
+        if (!w || pierIsOwn(w) || !w.normalWindow || w.skipTaskbar || pierGone[String(w.internalId)]) continue;
         var g = w.frameGeometry || {x: 0, y: 0, width: 0, height: 0};
         windows.push({
             uuid: String(w.internalId || ""),
@@ -182,24 +207,9 @@ function pierReportState() {
     }));
 }
 
-// O KWin recentraliza a layer surface da dock (âncoras ignoradas após o mapa); reposicionar
-// apenas as janelas da barra (título "Pier"), nunca os painéis ("Pier Panel").
-function pierPlace(w) {
-    if (!PIER_RECT || !w || w.pid !== PIER_PID || w.caption !== "Pier") return;
-    var g = w.frameGeometry;
-    if (g.x !== PIER_RECT.x || g.y !== PIER_RECT.y || g.width !== PIER_RECT.w || g.height !== PIER_RECT.h) {
-        w.frameGeometry = {x: PIER_RECT.x, y: PIER_RECT.y, width: PIER_RECT.w, height: PIER_RECT.h};
-    }
-}
-
 function pierWatchWindow(w) {
     if (!w) return;
-    if (w.pid === PIER_PID) {
-        if (w.frameGeometryChanged) {
-            w.frameGeometryChanged.connect(function() { pierPlace(w); });
-        }
-        return;
-    }
+    if (w.pid === PIER_PID) return;
     var signals = ["captionChanged", "minimizedChanged", "fullScreenChanged", "desktopFileNameChanged", "skipTaskbarChanged"];
     for (var i = 0; i < signals.length; i++) {
         var sig = w[signals[i]];
@@ -209,17 +219,16 @@ function pierWatchWindow(w) {
     }
 }
 
-workspace.windowActivated.connect(function(w) {
-    pierPlace(w);
-    pierReportState();
-});
+workspace.windowActivated.connect(pierReportState);
 workspace.windowAdded.connect(function(w) {
-    pierPlace(w);
     pierWatchWindow(w);
     pierReportState();
 });
 if (workspace.windowRemoved) {
-    workspace.windowRemoved.connect(pierReportState);
+    workspace.windowRemoved.connect(function(w) {
+        if (w) pierGone[String(w.internalId)] = true;
+        pierReportState();
+    });
 }
 
 if (PIER_SHORTCUTS && typeof registerShortcut === "function") {
@@ -238,11 +247,43 @@ if (PIER_SHORTCUTS && typeof registerShortcut === "function") {
     }
 }
 
-pierList().forEach(function(w) {
-    pierPlace(w);
-    pierWatchWindow(w);
-});
+// O Pier só precisa saber em que monitor o cursor está: avisar a cada movimento inundaria o
+// D-Bus. Sem `workspace.screens` (Plasma 5), avisa a cada quadrado de 200 px.
+var pierZone = null;
+
+function pierZoneAt(p) {
+    var screens = workspace.screens || [];
+    for (var i = 0; i < screens.length; i++) {
+        var g = screens[i].geometry;
+        if (p.x >= g.x && p.x < g.x + g.width && p.y >= g.y && p.y < g.y + g.height) {
+            return String(screens[i].name);
+        }
+    }
+    return Math.floor(p.x / 200) + ":" + Math.floor(p.y / 200);
+}
+
+function pierReportCursor() {
+    var p = workspace.cursorPos;
+    if (!p) return;
+    var zone = pierZoneAt(p);
+    if (zone === pierZone) return;
+    pierZone = zone;
+    callDBus("dev.pier.App", "/dev/pier/App", "dev.pier.App", "SetCursor", Math.round(p.x) + "," + Math.round(p.y));
+}
+
+if (workspace.cursorPosChanged) {
+    workspace.cursorPosChanged.connect(pierReportCursor);
+}
+if (workspace.screensChanged) {
+    workspace.screensChanged.connect(function() {
+        pierZone = null;
+        pierReportCursor();
+    });
+}
+
+pierList().forEach(pierWatchWindow);
 pierReportState();
+pierReportCursor();
 "#;
 
 fn serve_receiver() {
@@ -270,70 +311,136 @@ pub fn available() -> bool {
     })
 }
 
-fn write_main_script() -> Option<PathBuf> {
-    let rect = *PLACE_RECT.lock().unwrap();
-    let rect_js = match rect {
-        Some((x, y, w, h)) => format!("{{x:{x},y:{y},width:{w},height:{h}}}"),
-        None => "null".to_string(),
-    };
-    let shortcuts = if SHORTCUTS_ENABLED.load(std::sync::atomic::Ordering::SeqCst) { "true" } else { "false" };
-    let script = KWIN_SCRIPT
-        .replace("__PIER_PID__", &std::process::id().to_string())
-        .replace("__PIER_RECT__", &rect_js)
-        .replace("__PIER_SHORTCUTS__", shortcuts);
-    let path = crate::util::data_dir().join("kwin-focus.js");
-    std::fs::write(&path, script).ok()?;
+fn parse_point(point: &str) -> Option<(i32, i32)> {
+    let (x, y) = point.split_once(',')?;
+    Some((x.parse().ok()?, y.parse().ok()?))
+}
+
+fn script_dir() -> PathBuf {
+    crate::util::data_dir().join("kwin")
+}
+
+/// Nome único por carga: o KWin recusa um nome que ainda está sendo removido, e duas ações
+/// seguidas não podem dividir o arquivo. O pid separa os desta execução dos que sobraram.
+fn script_name(kind: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    format!("{SCRIPT_PREFIX}{}-{}-{kind}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+fn is_stale(name: &str, pid: u32) -> bool {
+    name.starts_with(SCRIPT_PREFIX) && !name.starts_with(&format!("{SCRIPT_PREFIX}{pid}-"))
+}
+
+fn unload_script(conn: &zbus::blocking::Connection, name: &str) {
+    if let Some(proxy) = scripting_proxy(conn) {
+        let _ = proxy.call_method("unloadScript", &(name,));
+    }
+}
+
+fn load_script(conn: &zbus::blocking::Connection, name: &str, source: &str) -> Option<PathBuf> {
+    let dir = script_dir();
+    std::fs::create_dir_all(&dir).ok()?;
+    let path = dir.join(format!("{name}.js"));
+    let _loading = LOADING.lock().unwrap_or_else(|e| e.into_inner());
+    std::fs::write(&path, source).ok()?;
+    let proxy = scripting_proxy(conn)?;
+    let id: i32 = proxy.call("loadScript", &(path.to_string_lossy().into_owned(), name)).ok()?;
+    if id < 0 {
+        let _ = std::fs::remove_file(&path);
+        return None;
+    }
+    let _ = proxy.call_method("start", &());
     Some(path)
 }
 
-fn run_script(conn: &zbus::blocking::Connection, name: &str, path: &Path) {
-    let Some(proxy) = scripting_proxy(conn) else { return };
-    let loaded = proxy
-        .call_method("isScriptLoaded", &(name,))
-        .ok()
-        .and_then(|r| r.body().deserialize::<bool>().ok())
-        .unwrap_or(false);
-    if loaded {
-        let _ = proxy.call_method("unloadScript", &(name,));
+/// Descarrega o que um Pier que caiu deixou ativo no KWin, inclusive os nomes fixos antigos.
+fn unload_stale(conn: &zbus::blocking::Connection) {
+    for name in ["pier-focus", "pier-action", "pier-cursor"] {
+        unload_script(conn, name);
     }
-    let _ = proxy.call_method("loadScript", &(path.to_string_lossy().into_owned(), name));
-    let _ = proxy.call_method("start", &());
+    for file in ["kwin-focus.js", "kwin-action.js", "kwin-cursor.js"] {
+        let _ = std::fs::remove_file(crate::util::data_dir().join(file));
+    }
+    let mut files = script_files(&script_dir());
+    files.retain(|(name, _)| is_stale(name, std::process::id()));
+    remove_scripts(files, |name| unload_script(conn, name));
 }
 
-fn reload_main_script() {
-    serve_receiver();
-    let Some(conn) = dbus::session() else { return };
-    if let Some(path) = write_main_script() {
-        run_script(conn, "pier-focus", &path);
+fn script_files(dir: &Path) -> Vec<(String, PathBuf)> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            let name = path.file_name()?.to_str()?.strip_suffix(".js")?.to_string();
+            name.starts_with(SCRIPT_PREFIX).then_some((name, path))
+        })
+        .collect()
+}
+
+fn remove_scripts(files: Vec<(String, PathBuf)>, mut unload: impl FnMut(&str)) {
+    for (name, path) in files {
+        unload(&name);
+        let _ = std::fs::remove_file(path);
     }
+}
+
+/// Roda `work` sem esperar mais que `timeout` por ele.
+fn within(timeout: Duration, work: impl FnOnce() + Send + 'static) -> bool {
+    let (done, finished) = mpsc::channel();
+    std::thread::spawn(move || {
+        work();
+        let _ = done.send(());
+    });
+    finished.recv_timeout(timeout).is_ok()
+}
+
+/// Na saída, tira do KWin o script principal e as ações pendentes, de qualquer execução: no
+/// `--restore-taskbar` eles são de outro processo. Sem isso os `Ctrl+Alt+N` seguiriam presos.
+pub fn unload_scripts() {
+    if !super::is_kde() || script_files(&script_dir()).is_empty() {
+        return;
+    }
+    within(EXIT_TIMEOUT, || {
+        let _loading = LOADING.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(conn) = dbus::session() {
+            remove_scripts(script_files(&script_dir()), |name| unload_script(conn, name));
+        }
+    });
+}
+
+/// Recarrega o script principal quando a barra nativa volta sem o Pier fechar.
+pub fn resume() {
+    if STARTED.load(Ordering::SeqCst) {
+        // Fora da thread principal: são chamadas D-Bus bloqueantes e escrita em disco.
+        std::thread::spawn(|| {
+            if let Some(conn) = dbus::session() {
+                load_script(conn, &script_name("main"), &main_script());
+            }
+        });
+    }
+}
+
+fn main_script() -> String {
+    KWIN_SCRIPT.replace("__PIER_PID__", &std::process::id().to_string())
 }
 
 pub fn start(on_change: impl Fn() + Send + Sync + 'static, on_shortcut: impl Fn(usize) + Send + Sync + 'static) {
     let _ = ON_CHANGE.set(Box::new(on_change));
     let _ = ON_SHORTCUT.set(Box::new(on_shortcut));
-    SHORTCUTS_ENABLED.store(true, std::sync::atomic::Ordering::SeqCst);
     static ONCE: OnceLock<()> = OnceLock::new();
     ONCE.get_or_init(|| {
-        if available() {
-            reload_main_script();
-        }
-    });
-}
-
-/// Atualiza o retângulo da dock no script do KWin (chamado a cada layout no Wayland nativo).
-pub fn place_update(x: i32, y: i32, width: u32, height: u32) {
-    if !available() {
-        return;
-    }
-    // Sem atalho por retângulo igual: cada layout reaplica as âncoras (o que recentraliza no
-    // KWin), então o script precisa rodar de novo para repor a geometria, sempre.
-    *PLACE_RECT.lock().unwrap() = Some((x, y, width, height));
-    reload_main_script();
-    // O KWin recentraliza a superfície durante o configure, depois que o script já rodou;
-    // recarregar uma vez assentado repõe a geometria.
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(250));
-        reload_main_script();
+        // Fora da thread principal: são chamadas D-Bus bloqueantes e escrita em disco.
+        std::thread::spawn(|| {
+            if !available() {
+                return;
+            }
+            serve_receiver();
+            let Some(conn) = dbus::session() else { return };
+            unload_stale(conn);
+            load_script(conn, &script_name("main"), &main_script());
+            STARTED.store(true, Ordering::SeqCst);
+        });
     });
 }
 
@@ -344,16 +451,27 @@ pub fn list_windows() -> Option<KwinSnapshot> {
     STATE.lock().unwrap().snapshot.clone()
 }
 
-fn run_oneshot(name: &str, filename: &str, body: &str) {
-    let Some(conn) = dbus::session() else { return };
-    let path = crate::util::data_dir().join(filename);
-    if std::fs::write(&path, body).is_err() {
-        return;
-    }
-    run_script(conn, name, &path);
-    if let Some(proxy) = scripting_proxy(conn) {
-        let _ = proxy.call_method("unloadScript", &(name,));
-    }
+/// O corpo seguido do aviso de que rodou.
+fn oneshot_source(name: &str, body: &str) -> String {
+    format!("{body}\ncallDBus(\"dev.pier.App\", \"/dev/pier/App\", \"dev.pier.App\", \"ScriptDone\", \"{name}\");\n")
+}
+
+/// O KWin lê o arquivo depois que `start` volta, e descarregar antes disso mata o script: só
+/// descarrega depois da confirmação (ou do tempo esgotado). Não segura quem chamou.
+fn run_oneshot(body: String) {
+    std::thread::spawn(move || {
+        serve_receiver();
+        let Some(conn) = dbus::session() else { return };
+        let name = script_name("action");
+        let (done, confirmed) = mpsc::channel();
+        PENDING.lock().unwrap().insert(name.clone(), done);
+        if let Some(path) = load_script(conn, &name, &oneshot_source(&name, &body)) {
+            let _ = confirmed.recv_timeout(SCRIPT_TIMEOUT);
+            unload_script(conn, &name);
+            let _ = std::fs::remove_file(path);
+        }
+        PENDING.lock().unwrap().remove(&name);
+    });
 }
 
 fn uuid_for(id: i64) -> Option<String> {
@@ -380,34 +498,26 @@ for (var i = 0; i < list.length; i++) {{
 pub fn activate(id: i64) {
     let Some(uuid) = uuid_for(id) else { return };
     let script = js_window_lookup(&uuid, "if (w.minimized) w.minimized = false; workspace.activeWindow = w;");
-    run_oneshot("pier-action", "kwin-action.js", &script);
+    run_oneshot(script);
 }
 
 pub fn minimize(id: i64) {
     let Some(uuid) = uuid_for(id) else { return };
     let script = js_window_lookup(&uuid, "w.minimized = true;");
-    run_oneshot("pier-action", "kwin-action.js", &script);
+    run_oneshot(script);
 }
 
 pub fn close(id: i64) {
     let Some(uuid) = uuid_for(id) else { return };
     let script = js_window_lookup(&uuid, "w.closeWindow();");
-    run_oneshot("pier-action", "kwin-action.js", &script);
+    run_oneshot(script);
 }
 
+/// Última posição avisada pelo script, em pixels lógicos; só muda quando o cursor troca de monitor.
 pub fn pointer() -> Option<(i32, i32)> {
     if !available() {
         return None;
     }
-    serve_receiver();
-    run_oneshot(
-        "pier-cursor",
-        "kwin-cursor.js",
-        r#"
-var c = workspace.cursorPos;
-if (c) callDBus("dev.pier.App", "/dev/pier/App", "dev.pier.App", "SetCursor", Math.round(c.x), Math.round(c.y));
-"#,
-    );
     STATE.lock().unwrap().cursor
 }
 
@@ -449,5 +559,79 @@ mod tests {
         receiver.set_state(json);
         let state = STATE.lock().unwrap();
         assert_eq!(state.snapshot.as_ref().unwrap().windows[0].id, assigned_id);
+    }
+
+    #[test]
+    fn each_script_gets_its_own_name() {
+        let (a, b) = (script_name("action"), script_name("action"));
+        assert_ne!(a, b);
+        let pid = std::process::id();
+        assert!(!is_stale(&a, pid));
+        assert!(is_stale(&a, pid + 1));
+        assert!(!is_stale("kwin-focus", pid));
+    }
+
+    #[test]
+    fn oneshot_confirms_after_the_action() {
+        let source = oneshot_source("pier-kwin-1-2-action", "w.minimized = true;");
+        let action = source.find("w.minimized").unwrap();
+        assert!(action < source.find(r#""ScriptDone", "pier-kwin-1-2-action""#).unwrap());
+
+        let (done, confirmed) = mpsc::channel();
+        PENDING.lock().unwrap().insert("pier-kwin-test".into(), done);
+        KwinReceiver.script_done("pier-kwin-test");
+        assert!(confirmed.try_recv().is_ok());
+    }
+
+    #[test]
+    fn main_script_leaves_the_dock_to_layer_shell() {
+        let script = main_script();
+        assert!(!script.contains("__PIER_"));
+        assert!(!script.contains("frameGeometry ="));
+        assert!(script.contains("cursorPosChanged.connect"));
+    }
+
+    #[test]
+    fn a_removed_window_leaves_the_list_at_once() {
+        let script = main_script();
+        assert!(script.contains("pierGone[String(w.internalId)] = true;"));
+        assert!(script.contains("|| pierGone[String(w.internalId)]) continue;"));
+    }
+
+    #[test]
+    fn parses_the_cursor_point() {
+        assert_eq!(parse_point("-1920,35"), Some((-1920, 35)));
+        assert_eq!(parse_point("1.5,2"), None);
+    }
+
+    #[test]
+    fn exit_unloads_and_removes_every_pier_script() {
+        let dir = std::env::temp_dir().join(format!("pier-kwin-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for file in ["pier-kwin-1-1-main.js", "pier-kwin-2-3-action.js", "other.js"] {
+            std::fs::write(dir.join(file), "").unwrap();
+        }
+        let mut unloaded = Vec::new();
+        remove_scripts(script_files(&dir), |name| unloaded.push(name.to_string()));
+        unloaded.sort();
+        assert_eq!(unloaded, ["pier-kwin-1-1-main", "pier-kwin-2-3-action"]);
+        assert!(script_files(&dir).is_empty() && dir.join("other.js").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_silent_kwin_does_not_hold_the_exit() {
+        let (release, blocked) = mpsc::channel::<()>();
+        assert!(!within(Duration::from_millis(20), move || _ = blocked.recv()));
+        drop(release);
+        assert!(within(Duration::from_secs(5), || {}));
+    }
+
+    #[test]
+    fn shortcut_index_has_the_type_kwin_sends() {
+        let mut xml = String::new();
+        zbus::object_server::Interface::introspect_to_writer(&KwinReceiver, &mut xml, 0);
+        let method = xml.split(r#"<method name="ShortcutApp">"#).nth(1).unwrap();
+        assert!(method.split("</method>").next().unwrap().contains(r#"type="i""#));
     }
 }

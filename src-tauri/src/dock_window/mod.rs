@@ -229,13 +229,17 @@ pub fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
         .collect()
 }
 
-/// O ponto (no espaço do `backend::cursor`) está no monitor? No macOS cada monitor vem em pixels
-/// da própria escala e o cursor em pontos: a comparação é em pontos.
+/// O ponto (no espaço do `backend::cursor`) está no monitor? No macOS e no KWin cada monitor vem em
+/// pixels da própria escala e o cursor em pontos lógicos: a comparação é nos lógicos.
 fn contains(monitor: &Monitor, x: f64, y: f64) -> bool {
-    let scale = if cfg!(target_os = "macos") { monitor.scale_factor() } else { 1.0 };
+    let scale = if backend::cursor_is_logical() { monitor.scale_factor() } else { 1.0 };
     let (pos, size) = (monitor.position(), monitor.size());
-    let (left, top) = (pos.x as f64 / scale, pos.y as f64 / scale);
-    let (width, height) = (size.width as f64 / scale, size.height as f64 / scale);
+    rect_contains((pos.x, pos.y), (size.width, size.height), scale, (x, y))
+}
+
+fn rect_contains(pos: (i32, i32), size: (u32, u32), scale: f64, (x, y): (f64, f64)) -> bool {
+    let (left, top) = (pos.0 as f64 / scale, pos.1 as f64 / scale);
+    let (width, height) = (size.0 as f64 / scale, size.1 as f64 / scale);
     x >= left && x < left + width && y >= top && y < top + height
 }
 
@@ -512,6 +516,12 @@ pub fn set_auto_hide(app: &AppHandle, mode: &str) {
     }
 }
 
+/// Sem ocultar, a dock reserva a faixa dela e as janelas não a cobrem.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn reserves_space() -> bool {
+    AUTO_HIDE.load(Ordering::SeqCst) == AUTO_HIDE_NEVER
+}
+
 pub fn init_auto_hide(mode: &str) {
     AUTO_HIDE.store(parse_auto_hide(mode), Ordering::SeqCst);
 }
@@ -663,7 +673,7 @@ pub fn reserved_rect(window: &WebviewWindow) -> Option<Reserved> {
     let size = monitor.size();
     let bounds = Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32);
     let reserved = (layout().reserved * scale).round().max(0.0) as i32;
-    Some(Reserved { band: reserved_band(bounds, reserved), monitor: bounds, scale })
+    Some(Reserved { band: reserved_band(dock_area(bounds), reserved), monitor: bounds, scale })
 }
 
 /// Área clicável da dock, em pixels da janela: a barra mais a folga para dentro da tela, como
@@ -742,6 +752,8 @@ pub(crate) struct Placement {
     /// Limites do monitor onde a janela ficou.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(crate) monitor: Band,
+    /// Escala do monitor onde a janela ficou.
+    scale: f64,
 }
 
 /// Retângulo `(x, y, largura, altura)` da janela na borda dada. `inset` é o que não pertence às
@@ -757,6 +769,14 @@ fn window_rect(edge: u8, bounds: Band, thickness: i32, inset: i32) -> (i32, i32,
     }
 }
 
+/// Onde a dock se apoia: no X11 do Plasma, o monitor sem os painéis; nos outros, o monitor.
+fn dock_area(bounds: Band) -> Band {
+    #[cfg(target_os = "linux")]
+    return backend::dock_area(bounds);
+    #[cfg(not(target_os = "linux"))]
+    bounds
+}
+
 /// Posiciona a janela no monitor dado, encostada na borda escolhida. Não grava em `PLACED`.
 pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Option<Placement> {
     #[cfg(not(target_os = "macos"))]
@@ -768,7 +788,8 @@ pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Opt
     let thickness = (layout.window_size * scale).round().max(1.0) as i32;
     let reserved = (layout.reserved * scale).round().max(0.0) as i32;
     let bounds = Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32);
-    let (x, y, width, height) = window_rect(position(), bounds, thickness, backend::top_inset(bounds));
+    let area = dock_area(bounds);
+    let (x, y, width, height) = window_rect(position(), area, thickness, backend::top_inset(bounds));
     // No macOS o tao converte pixels físicos em pontos pela escala da tela onde a janela está
     // agora, não da tela de destino: indo de um Retina para um monitor 1x, a janela cairia no lugar
     // e no tamanho errados. Em pontos (pela escala do destino) ela chega certa.
@@ -784,7 +805,7 @@ pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Opt
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }
     PLACEMENTS.lock().unwrap().get_or_insert_with(HashMap::new).insert(window.label().to_string(), (x, y));
-    Some(Placement { x, y, width, height, band: reserved_band(bounds, reserved), monitor: bounds })
+    Some(Placement { x, y, width, height, band: reserved_band(area, reserved), monitor: bounds, scale })
 }
 
 /// Posiciona a janela na borda escolhida do monitor da dock, encostada na tela.
@@ -866,6 +887,16 @@ mod tests {
         assert!(!is_dock_bar("dock-extra-0#previews"));
         assert!(!is_dock_bar("dock#previews"));
         assert!(!is_dock_bar("panel-calendar"));
+    }
+
+    #[test]
+    fn a_logical_cursor_finds_its_scaled_monitor() {
+        // Monitor lógico 1707x960 em x=1920, que o GTK anuncia com escala 2 (150% no KWin).
+        let (pos, size) = ((3840, 0), (3414, 1920));
+        assert!(rect_contains(pos, size, 2.0, (1920.0, 0.0)));
+        assert!(rect_contains(pos, size, 2.0, (3626.0, 959.0)));
+        assert!(!rect_contains(pos, size, 2.0, (1919.0, 500.0)));
+        assert!(!rect_contains(pos, size, 2.0, (3627.0, 500.0)));
     }
 
     #[test]

@@ -244,31 +244,49 @@ fn disabled(kind: &str, size: &str) -> WidgetConfig {
 }
 
 /// O gerenciador de arquivos do sistema, fixado na primeira execução.
-fn file_manager() -> AppEntry {
+fn file_manager() -> Option<AppEntry> {
     #[cfg(windows)]
-    return AppEntry {
+    return Some(AppEntry {
         id: "explorer".into(),
         name: crate::i18n::system().t("Explorador de Arquivos", "File Explorer", "Dosya Gezgini").into(),
         target: r"C:\Windows\explorer.exe".into(),
         exe: Some(r"C:\Windows\explorer.exe".into()),
         aumid: Some("Microsoft.Windows.Explorer".into()),
-    };
+    });
     #[cfg(target_os = "linux")]
-    return AppEntry {
-        id: "files".into(),
-        name: crate::i18n::system().t("Arquivos", "Files", "Dosyalar").into(),
-        target: "/usr/share/applications/org.gnome.Nautilus.desktop".into(),
-        exe: Some("/usr/bin/nautilus".into()),
-        aumid: Some("org.gnome.Nautilus.desktop".into()),
-    };
+    {
+        use crate::platform::linux::{desktop_entry, is_kde};
+        linux_file_manager(&desktop_entry::default_ids("inode/directory"), is_kde(), &desktop_entry::all())
+    }
     #[cfg(target_os = "macos")]
-    return AppEntry {
+    return Some(AppEntry {
         id: "finder".into(),
         name: "Finder".into(),
         target: "/System/Library/CoreServices/Finder.app".into(),
         exe: Some("/System/Library/CoreServices/Finder.app".into()),
         aumid: Some("com.apple.finder".into()),
+    });
+}
+
+/// O app padrão de pastas; sem ele, o Dolphin (no KDE), o Nautilus ou qualquer um que abra pastas.
+/// Sem nenhum instalado, nada é fixado: um ícone que não abre nada é pior que nenhum.
+#[cfg(target_os = "linux")]
+fn linux_file_manager(defaults: &[String], kde: bool, apps: &[crate::platform::linux::desktop_entry::DesktopEntry]) -> Option<AppEntry> {
+    let installed = |id: &str| apps.iter().find(|a| a.id == id);
+    let entry = defaults
+        .iter()
+        .find_map(|id| installed(id))
+        .or_else(|| kde.then(|| installed("org.kde.dolphin.desktop")).flatten())
+        .or_else(|| installed("org.gnome.Nautilus.desktop"))
+        // Gerenciadores primeiro, depois pelo id: a ordem da varredura do disco não é estável.
+        .or_else(|| apps.iter().filter(|a| a.opens_folders && !a.hidden).min_by_key(|a| (!a.file_manager, &a.id)))?;
+    let (id, name) = if entry.file_manager {
+        ("files".to_string(), crate::i18n::system().t("Arquivos", "Files", "Dosyalar").to_string())
+    } else {
+        (entry.id.clone(), entry.name.clone())
     };
+    let target = entry.path.to_string_lossy().into_owned();
+    Some(AppEntry { id, name, target, exe: entry.executable(), aumid: Some(entry.id.clone()) })
 }
 
 const DEFAULT_PROFILE_ID: &str = "default";
@@ -277,7 +295,7 @@ const DEFAULT_PROFILE_ICON: &str = "layers";
 impl Default for Config {
     fn default() -> Self {
         let mut config = Self {
-            pinned_apps: vec![file_manager()],
+            pinned_apps: file_manager().into_iter().collect(),
             widgets: vec![
                 widget("media", "wide"),
                 widget("github-mine", "small"),
@@ -763,6 +781,8 @@ pub fn apply(app: &AppHandle, state: &ConfigState, config: Config) -> Result<(),
             crate::taskbar::hide();
         } else {
             crate::taskbar::restore();
+            #[cfg(target_os = "linux")]
+            crate::platform::linux::kwin::resume();
         }
     }
     app.emit("config-changed", &config).err_str()
@@ -1195,5 +1215,38 @@ mod tests {
         assert_eq!(config.ai_provider, "auto");
         assert_eq!(config.widgets.iter().map(|w| w.kind.as_str()).collect::<Vec<_>>(), vec!["ai-usage", "clock"]);
         assert_eq!(config.dock_order, vec!["widget:ai-usage", "divider:sistema", "widget:clock"]);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn new_configs_pin_an_installed_folder_app() {
+        use crate::platform::linux::desktop_entry::DesktopEntry;
+        let app = |id: &str, file_manager: bool| DesktopEntry {
+            id: id.into(),
+            name: id.trim_end_matches(".desktop").into(),
+            path: format!("/opt/apps/{id}").into(),
+            exec: Some("/usr/bin/app %u".into()),
+            opens_folders: true,
+            file_manager,
+            ..Default::default()
+        };
+        let pinned = |defaults: &[&str], kde, apps: &[DesktopEntry]| {
+            let defaults: Vec<String> = defaults.iter().map(|d| d.to_string()).collect();
+            linux_file_manager(&defaults, kde, apps).and_then(|e| e.aumid)
+        };
+        let apps = [app("code.desktop", false), app("folio.desktop", true), app("org.gnome.Nautilus.desktop", true), app("org.kde.dolphin.desktop", true)];
+        // O padrão do sistema ganha, se estiver instalado.
+        assert_eq!(pinned(&["gone.desktop", "folio.desktop"], true, &apps).as_deref(), Some("folio.desktop"));
+        assert_eq!(pinned(&["gone.desktop"], true, &apps).as_deref(), Some("org.kde.dolphin.desktop"));
+        assert_eq!(pinned(&[], false, &apps).as_deref(), Some("org.gnome.Nautilus.desktop"));
+        assert_eq!(pinned(&[], false, &apps[..2]).as_deref(), Some("folio.desktop"));
+        assert_eq!(pinned(&[], false, &[]), None);
+
+        let files = linux_file_manager(&[], true, &apps).unwrap();
+        assert_eq!((files.id.as_str(), files.exe.as_deref()), ("files", Some("/usr/bin/app")));
+        assert_eq!(files.target, "/opt/apps/org.kde.dolphin.desktop");
+        // Quem não é gerenciador de arquivos mantém o próprio nome e ícone.
+        let other = linux_file_manager(&[], false, &apps[..1]).unwrap();
+        assert_eq!((other.id.as_str(), other.name.as_str()), ("code.desktop", "code"));
     }
 }

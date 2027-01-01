@@ -143,3 +143,8 @@ export function toPinned(app: DockApp): AppEntry {
     aumid: w?.aumid ?? null,
   };
 }
+
+/** Os instalados que ainda não estão na dock. O `target` pega o gerenciador de arquivos da
+ *  primeira execução, fixado com o id `files` em vez do id do app. */
+export const notPinned = (installed: AppEntry[], pinned: AppEntry[]) =>
+  installed.filter((app) => !pinned.some((p) => p.id === app.id || p.target === app.target));

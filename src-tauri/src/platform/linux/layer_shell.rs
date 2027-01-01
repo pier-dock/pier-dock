@@ -15,6 +15,7 @@ use crate::dock_window::{Band, Placement, BOTTOM, LEFT, TOP};
 pub const LAYER_TOP: c_int = 2;
 pub const LAYER_OVERLAY: c_int = 3;
 pub const KEYBOARD_ON_DEMAND: c_int = 2;
+const KEYBOARD_NONE: c_int = 0;
 
 const EDGE_LEFT: c_int = 0;
 const EDGE_RIGHT: c_int = 1;
@@ -123,6 +124,17 @@ pub fn gdk_monitor_at(band: &Band) -> Option<gtk::gdk::Monitor> {
     None
 }
 
+/// O KWin dá o teclado a toda layer surface que aceita foco quando ela é mapeada: a dock o tiraria
+/// do app ao abrir, ao voltar da tela cheia e a cada troca de monitor. Nos wlroots ela precisa
+/// aceitar foco para as animações do webview rodarem.
+fn dock_keyboard_mode(kde: bool) -> c_int {
+    if kde {
+        KEYBOARD_NONE
+    } else {
+        KEYBOARD_ON_DEMAND
+    }
+}
+
 /// Prepara uma janela da dock como layer surface antes de ser realizada/mostrada.
 pub fn init_dock(window: &gtk::ApplicationWindow, edge: u8) {
     let Some(api) = api() else { return };
@@ -132,9 +144,26 @@ pub fn init_dock(window: &gtk::ApplicationWindow, edge: u8) {
         (api.init_for_window)(win);
         (api.set_layer)(win, LAYER_TOP);
         (api.set_namespace)(win, c"pier".as_ptr());
-        (api.set_keyboard_mode)(win, KEYBOARD_ON_DEMAND);
+        (api.set_keyboard_mode)(win, dock_keyboard_mode(super::is_kde()));
         // A âncora precisa existir antes do realize: a superfície nasce dela.
         (api.set_anchor)(win, layer_edge(edge), 1);
+    }
+}
+
+/// O KWin centra a dock lateral no que sobra dos painéis de cima e de baixo: com a altura do
+/// monitor, ela vazaria da tela. Presa às duas pontas, é ele quem dá a altura. As de cima e de
+/// baixo não: o KWin as arruma antes dos painéis laterais, e elas os encurtariam.
+fn stretches(kde: bool, edge: c_int) -> bool {
+    kde && matches!(edge, EDGE_LEFT | EDGE_RIGHT)
+}
+
+/// Âncoras e margens de um painel. `x` e `y` contam do canto do monitor. No KDE o painel se apoia
+/// na borda da dock: o painel do Plasma empurra a dock para dentro, e só o KWin sabe quanto.
+fn panel_anchors(beside: Option<(u8, i32)>, x: i32, y: i32) -> [(c_int, i32); 2] {
+    match beside.map(|(edge, gap)| (layer_edge(edge), gap)) {
+        None => [(EDGE_LEFT, x), (EDGE_TOP, y)],
+        Some((edge @ (EDGE_LEFT | EDGE_RIGHT), gap)) => [(edge, gap), (EDGE_TOP, y)],
+        Some((edge, gap)) => [(EDGE_LEFT, x), (edge, gap)],
     }
 }
 
@@ -163,6 +192,12 @@ pub(crate) fn apply_dock(label: &str, window: &gtk::ApplicationWindow, edge: u8,
             }
         }
         unsafe { (api.set_anchor)(win, edge, 1) };
+        if stretches(super::is_kde(), edge) {
+            unsafe {
+                (api.set_anchor)(win, EDGE_TOP, 1);
+                (api.set_anchor)(win, EDGE_BOTTOM, 1);
+            }
+        }
     }
     drop(last_edges);
     for (e, margin) in margins.into_iter().enumerate() {
@@ -171,18 +206,24 @@ pub(crate) fn apply_dock(label: &str, window: &gtk::ApplicationWindow, edge: u8,
     unsafe { (api.set_exclusive_zone)(win, logical(zone_px)) };
     let w = (p.width as i32 / scale).max(1);
     let h = (p.height as i32 / scale).max(1);
+    // No eixo preso às duas pontas não se pede mínimo, senão a janela não encolhe.
+    let min_h = if stretches(super::is_kde(), edge) { -1 } else { h };
     window.set_default_size(w, h);
-    window.set_size_request(w, h);
+    window.set_size_request(w, min_h);
     window.resize(w, h);
     if let Some(v) = find_webview(window.upcast_ref()) {
-        v.set_size_request(w, h);
+        v.set_size_request(w, min_h);
     }
     window.activate();
 }
 
 /// Configura e posiciona um painel (popover de widget) como layer surface flutuante nas
 /// coordenadas físicas `(x, y)` relativas ao monitor dado. Deve rodar antes de `show()`.
-pub fn init_panel(window: &gtk::ApplicationWindow, x: i32, y: i32, width: i32, height: i32, monitor: &Band, scale: f64) {
+///
+/// Com `beside` (borda da dock e a folga até ela, em pixels físicos), o compositor é quem afasta o
+/// painel da borda: ver `panel_anchors`.
+#[allow(clippy::too_many_arguments)]
+pub fn init_panel(window: &gtk::ApplicationWindow, x: i32, y: i32, width: i32, height: i32, monitor: &Band, scale: f64, beside: Option<(u8, i32)>) {
     let Some(api) = api() else { return };
     window.set_decorated(false);
     let win = layer_win(window);
@@ -192,15 +233,16 @@ pub fn init_panel(window: &gtk::ApplicationWindow, x: i32, y: i32, width: i32, h
         (api.set_layer)(win, LAYER_OVERLAY);
         (api.set_namespace)(win, c"pier-panel".as_ptr());
         (api.set_keyboard_mode)(win, KEYBOARD_ON_DEMAND);
-        // -1 faz o compositor ignorar a zona exclusiva da dock e contar as margens da borda real do monitor.
-        (api.set_exclusive_zone)(win, -1);
+        // -1 faz o compositor ignorar a zona exclusiva da dock e contar as margens da borda real do
+        // monitor; 0, contar do que sobra das zonas exclusivas.
+        (api.set_exclusive_zone)(win, if beside.is_some() { 0 } else { -1 });
         if let Some(gdk_mon) = gdk_monitor_at(monitor) {
             (api.set_monitor)(win, gdk_mon.as_ptr());
         }
-        (api.set_anchor)(win, EDGE_LEFT, 1);
-        (api.set_anchor)(win, EDGE_TOP, 1);
-        (api.set_margin)(win, EDGE_LEFT, logical(f64::from(x - monitor.left)));
-        (api.set_margin)(win, EDGE_TOP, logical(f64::from(y - monitor.top)));
+        for (edge, margin) in panel_anchors(beside, x - monitor.left, y - monitor.top) {
+            (api.set_anchor)(win, edge, 1);
+            (api.set_margin)(win, edge, logical(f64::from(margin)));
+        }
     }
     window.set_default_size(width, height);
     window.set_size_request(width, height);
@@ -214,5 +256,31 @@ pub fn focus_window(window: &gtk::ApplicationWindow) {
     window.activate();
     if let Some(v) = find_webview(window.upcast_ref()) {
         v.grab_focus();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dock_no_kde_nao_pega_o_teclado() {
+        assert_eq!(dock_keyboard_mode(true), KEYBOARD_NONE);
+        assert_eq!(dock_keyboard_mode(false), KEYBOARD_ON_DEMAND);
+    }
+
+    #[test]
+    fn only_side_docks_on_kde_stretch() {
+        assert!(stretches(true, EDGE_LEFT) && stretches(true, EDGE_RIGHT));
+        assert!(!stretches(true, EDGE_TOP) && !stretches(true, EDGE_BOTTOM));
+        assert!(!stretches(false, EDGE_LEFT));
+    }
+
+    #[test]
+    fn a_kde_panel_rests_on_the_edge_of_the_dock() {
+        use crate::dock_window::{BOTTOM, LEFT};
+        assert_eq!(panel_anchors(None, 10, 20), [(EDGE_LEFT, 10), (EDGE_TOP, 20)]);
+        assert_eq!(panel_anchors(Some((BOTTOM, 0)), 10, 20), [(EDGE_LEFT, 10), (EDGE_BOTTOM, 0)]);
+        assert_eq!(panel_anchors(Some((LEFT, 80)), 10, 20), [(EDGE_LEFT, 80), (EDGE_TOP, 20)]);
     }
 }

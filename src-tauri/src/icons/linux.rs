@@ -3,6 +3,7 @@
 //! tamanho.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use crate::platform::linux::desktop_entry;
 
@@ -10,6 +11,9 @@ const SIZES: [&str; 13] = [
     "scalable", "512x512", "256x256", "192x192", "128x128", "96x96", "64x64", "48x48", "32x32", "24x24", "22x22", "16x16", "symbolic",
 ];
 const CONTEXTS: [&str; 5] = ["apps", "places", "mimetypes", "devices", "categories"];
+/// O Breeze guarda alguns ícones de app só nestes (emojis, relatar erro). Procurados depois de tudo
+/// falhar: a busca vai do maior tamanho ao menor, e juntos trocariam ícones que hoje já são achados.
+const FALLBACK_CONTEXTS: [&str; 4] = ["preferences", "actions", "status", "emblems"];
 const EXTS: [&str; 7] = ["svg", "png", "webp", "jpg", "jpeg", "ico", "bmp"];
 
 fn read_ini_value(path: &Path, section: Option<&str>, key: &str) -> Option<String> {
@@ -36,7 +40,23 @@ fn read_ini_value(path: &Path, section: Option<&str>, key: &str) -> Option<Strin
     None
 }
 
+/// No Plasma quem manda é o `kdeglobals`, do usuário ou do sistema, e sem tema nele é o Breeze. O
+/// `gsettings` pode seguir no padrão do GTK, e os ícones sairiam diferentes dos do painel.
+fn kde_theme(config_dirs: &[PathBuf]) -> String {
+    config_dirs
+        .iter()
+        .find_map(|dir| read_ini_value(&dir.join("kdeglobals"), Some("Icons"), "Theme"))
+        .unwrap_or_else(|| "breeze".into())
+}
+
 fn current_theme() -> Option<String> {
+    if crate::platform::linux::is_kde() {
+        let system = std::env::var("XDG_CONFIG_DIRS").unwrap_or_default();
+        let system = if system.is_empty() { "/etc/xdg".to_string() } else { system };
+        let mut dirs: Vec<PathBuf> = dirs::config_dir().into_iter().collect();
+        dirs.extend(system.split(':').filter(|d| !d.is_empty()).map(PathBuf::from));
+        return Some(kde_theme(&dirs));
+    }
     if let Some(out) = crate::util::run("gsettings", &["get", "org.gnome.desktop.interface", "icon-theme"]) {
         let theme = out.trim().trim_matches('\'').trim().to_string();
         if !theme.is_empty() {
@@ -54,6 +74,13 @@ fn current_theme() -> Option<String> {
         }
     }
     None
+}
+
+/// Lido uma vez: fora do KDE custa um `gsettings`, e o marcador do cache precisa valer para todos os
+/// ícones da execução.
+pub fn theme_name() -> Option<&'static str> {
+    static THEME: OnceLock<Option<String>> = OnceLock::new();
+    THEME.get_or_init(current_theme).as_deref()
 }
 
 fn icon_bases() -> Vec<PathBuf> {
@@ -74,7 +101,7 @@ fn pixmap_dirs() -> Vec<PathBuf> {
 /// O tema atual seguido dos que ele herda (`Inherits=` do index.theme) e do `hicolor`.
 fn theme_chain(bases: &[PathBuf]) -> Vec<String> {
     let mut chain: Vec<String> = Vec::new();
-    let mut queue = vec![current_theme().unwrap_or_else(|| "Adwaita".into())];
+    let mut queue = vec![theme_name().unwrap_or("Adwaita").to_string()];
     while let Some(theme) = queue.pop() {
         if chain.contains(&theme) || chain.len() > 8 {
             continue;
@@ -113,15 +140,22 @@ fn find_in_theme_with(name: &str, bases: &[PathBuf], pixmaps: &[PathBuf]) -> Opt
         .map(str::to_ascii_lowercase)
         .filter(|ext| EXTS.contains(&ext.as_str()))
         .and_then(|_| Path::new(name).file_stem().and_then(|s| s.to_str()));
-    for theme in theme_chain(bases) {
+    let themes = theme_chain(bases);
+    find_in_contexts(name, stem, &themes, bases, &CONTEXTS)
+        .or_else(|| pixmaps.iter().find_map(|dir| candidate_in_dir(dir, name, stem)))
+        .or_else(|| find_in_contexts(name, stem, &themes, bases, &FALLBACK_CONTEXTS))
+}
+
+fn find_in_contexts(name: &str, stem: Option<&str>, themes: &[String], bases: &[PathBuf], contexts: &[&str]) -> Option<PathBuf> {
+    for theme in themes {
         for base in bases {
-            let root = base.join(&theme);
+            let root = base.join(theme);
             if !root.is_dir() {
                 continue;
             }
             for size in SIZES {
                 let short = size.split('x').next().unwrap_or(size);
-                for context in CONTEXTS {
+                for context in contexts {
                     // "48x48/apps" (freedesktop), "apps/48" (Breeze e derivados) e variações @2x.
                     for dir in [
                         root.join(size).join(context),
@@ -138,14 +172,14 @@ fn find_in_theme_with(name: &str, bases: &[PathBuf], pixmaps: &[PathBuf]) -> Opt
                     return Some(found);
                 }
             }
-            for context in CONTEXTS {
+            for context in contexts {
                 if let Some(found) = candidate_in_dir(&root.join(context), name, stem) {
                     return Some(found);
                 }
             }
         }
     }
-    pixmaps.iter().find_map(|dir| candidate_in_dir(dir, name, stem))
+    None
 }
 
 fn find_in_theme(name: &str) -> Option<PathBuf> {
@@ -238,6 +272,17 @@ mod tests {
         let _ = std::fs::write(&themed, b"png");
         let _ = std::fs::write(&pixmap, b"<svg/>");
 
+        // O Breeze põe o de emojis só em `preferences/32`.
+        let preferences = icons.join("hicolor/preferences/32");
+        let _ = std::fs::create_dir_all(&preferences);
+        let emoticons = preferences.join("sample-emoticons.svg");
+        let _ = std::fs::write(&emoticons, b"<svg/>");
+        // Um ícone menor nas pastas de sempre continua valendo mais que um maior nas outras.
+        let actions = icons.join("hicolor/64x64/actions");
+        let _ = std::fs::create_dir_all(&actions);
+        let _ = std::fs::write(actions.join("sample-app.png"), b"png");
+
+        assert_eq!(find_in_theme_with("sample-emoticons", &[icons.clone()], &[pixmaps.clone()]), Some(emoticons));
         assert_eq!(find_in_theme_with("sample-app.png", &[icons.clone()], &[pixmaps.clone()]), Some(themed));
         assert_eq!(find_in_theme_with("pixmap-only", &[icons], &[pixmaps]), Some(pixmap));
         let _ = std::fs::remove_dir_all(&root);
@@ -250,5 +295,15 @@ mod tests {
             println!("{name}: {:?}", super::find_in_theme(name));
         }
         assert!(super::find_in_theme("folder").is_some());
+    }
+
+    #[test]
+    fn plasma_without_an_icon_theme_uses_breeze() {
+        let root = std::env::temp_dir().join(format!("pier-kde-theme-test-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        assert_eq!(kde_theme(std::slice::from_ref(&root)), "breeze");
+        std::fs::write(root.join("kdeglobals"), "[Icons]\nTheme=Papirus\n").unwrap();
+        assert_eq!(kde_theme(std::slice::from_ref(&root)), "Papirus");
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

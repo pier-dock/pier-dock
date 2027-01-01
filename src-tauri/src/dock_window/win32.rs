@@ -551,6 +551,10 @@ fn start_fullscreen_thread(app: AppHandle) {
 
 pub fn hit_rect_changed(_app: &AppHandle) {}
 
+pub fn cursor_is_logical() -> bool {
+    false
+}
+
 pub fn cursor(app: &AppHandle) -> Option<(f64, f64)> {
     app.cursor_position().ok().map(|c| (c.x, c.y))
 }
