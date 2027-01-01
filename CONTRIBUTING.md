@@ -97,6 +97,7 @@ Every stable release reaches every user, so stable versions go out at most once 
 - Ship work in progress as a preview: `scripts/release.sh X.Y.Z-beta.N`. The release workflow publishes it as a GitHub prerelease. The updater only reads the latest stable release, so a preview only reaches people who download it.
 - Promote to `X.Y.Z` after the preview has run for a few days with no new regressions.
 - The tag's release check waits for the CI run of the tagged commit and fails if that run didn't pass.
+- Publishing a stable release opens a pull request in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with the new version (`winget.yml`). The version reaches WinGet after Microsoft validates and merges it.
 
 ## License
 
