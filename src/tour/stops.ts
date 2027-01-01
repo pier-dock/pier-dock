@@ -2,6 +2,7 @@ import type { Config, PlatformInfo } from "../lib/ipc";
 
 export type StopId =
   | "intro"
+  | "system"
   | "dockApp"
   | "dockBack"
   | "pin"
@@ -9,7 +10,6 @@ export type StopId =
   | "widget"
   | "widgetAdded"
   | "position"
-  | "system"
   | "permissions"
   | "shortcuts"
   | "launcher"
@@ -54,6 +54,8 @@ const systemTarget = ({ platform }: TourContext) =>
 
 export const STOPS: Stop[] = [
   { id: "intro", window: "settings" },
+  // Antes dos passos da dock: a barra do sistema na mesma borda a cobriria.
+  { id: "system", window: "settings", tab: "general", target: systemTarget, completes: "bar" },
   { id: "dockApp", window: "dock", target: "dock-app", completes: "click", pointer: "click" },
   { id: "dockBack", window: "dock", target: "dock-bar", completes: "context", pointer: "context" },
   { id: "pin", window: "settings", tab: "apps", target: "apps-pin", completes: "pin", pointer: "click" },
@@ -62,7 +64,6 @@ export const STOPS: Stop[] = [
   // O painel que o clique abre cobre o balão: o passo termina com ele.
   { id: "widgetAdded", window: "dock", target: ({ item }) => `widget:${item}`, completes: "click", follows: true },
   { id: "position", window: "settings", tab: "appearance", target: "dock-position", completes: "position", pointer: "click" },
-  { id: "system", window: "settings", tab: "general", target: systemTarget, completes: "bar" },
   { id: "permissions", window: "settings", tab: "general", target: "permissions", when: ({ platform }) => platform?.os === "macos" },
   {
     id: "shortcuts",

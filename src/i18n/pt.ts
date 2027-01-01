@@ -1067,6 +1067,7 @@ export const pt = {
     launcherTick: "Marque para colocá-lo na dock.",
     system: {
       replace: "Marque para a dock ficar no lugar da barra do sistema.",
+      replaceMac: "O Dock do macOS fica escondido durante o tour. Marque para mantê-lo assim.",
       nothing: "Nada para instalar. Aqui o Pier não esconde a barra do sistema.",
       extension: "Instale a extensão e depois encerre a sessão e entre de novo.",
       relogin: "Extensão instalada. Encerre a sessão e entre de novo.",

@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter};
 #[serde(rename_all = "camelCase")]
 pub struct TourView {
     pub stop: String,
-    /// A dock fica à mostra neste passo, mesmo com "ocultar automaticamente".
+    /// O passo é da dock: ela pode mostrar o balão.
     pub hold: bool,
     pub step: u32,
     pub steps: u32,
@@ -22,7 +22,7 @@ static VIEW: Mutex<Option<TourView>> = Mutex::new(None);
 
 #[tauri::command]
 pub fn tour_set(app: AppHandle, view: Option<TourView>) {
-    crate::dock_window::set_tour_hold(&app, view.as_ref().is_some_and(|v| v.hold));
+    crate::dock_window::set_tour_hold(&app, view.is_some());
     *VIEW.lock().unwrap() = view.clone();
     let _ = app.emit("tour", view);
 }
@@ -38,9 +38,8 @@ pub fn tour_action(app: AppHandle, action: String) {
     let _ = app.emit_to(crate::panels::SETTINGS_LABEL, "tour-action", action);
 }
 
-/// A janela de configurações fechou: o tour acaba junto.
+/// A janela de configurações fechou: o tour acaba junto. Sem passo nenhum ainda, a dock pode estar
+/// à mostra pelo primeiro uso.
 pub fn end(app: &AppHandle) {
-    if VIEW.lock().unwrap().is_some() {
-        tour_set(app.clone(), None);
-    }
+    tour_set(app.clone(), None);
 }

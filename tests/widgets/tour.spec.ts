@@ -68,6 +68,9 @@ test("the whole tour, doing the real actions in both windows", async ({ page }) 
   page.on("pageerror", (e) => errors.push(e.message));
   const { settings, dock } = await openBoth(page);
   await button(settings, "Start").click();
+  await expect(title(settings)).toHaveText("Your system");
+  await expect(bubble(dock)).toHaveCount(0);
+  await settings.locator('[data-guide="replace-bar"]').getByRole("checkbox").click();
 
   await expect(title(dock)).toHaveText("Your apps");
   // Um só conjunto de botões: nas configurações fica o aviso.
@@ -95,8 +98,6 @@ test("the whole tour, doing the real actions in both windows", async ({ page }) 
 
   await expect(title(settings)).toHaveText("Dock position");
   await settings.locator('[data-guide="dock-position"]').getByRole("radio", { name: "Top" }).click();
-  await expect(title(settings)).toHaveText("Your system");
-  await button(settings, "Next").click();
   // O mock se diz macOS, então há o passo das permissões.
   await expect(title(settings)).toHaveText("Permissions");
   await button(settings, "Next").click();
@@ -123,6 +124,7 @@ test("the dock menu stop waits for the menu to close", async ({ page }) => {
     w.__PIER_TEST_RESPONSES__ = { "plugin:menu|popup": new Promise<void>((resolve) => (w.closeMenu = resolve)) };
   });
   await button(settings, "Start").click();
+  await button(settings, "Next").click();
   await dock.locator('[data-guide="dock-app"]').first().click();
   await expect(bubble(dock)).toContainText("Right-click here");
   await dock.locator('[data-guide="dock-bar"]').click({ button: "right", position: { x: 4, y: 30 } });
@@ -136,6 +138,7 @@ test("the dock menu stop waits for the menu to close", async ({ page }) => {
 test("Esc on the dock ends the tour in both windows", async ({ page }) => {
   const { settings, dock } = await openBoth(page);
   await button(settings, "Start").click();
+  await button(settings, "Next").click();
   await expect(title(dock)).toHaveText("Your apps");
   await bubble(dock).press("Escape");
   for (const frame of [settings, dock]) await expect(frame.locator(".tour")).toHaveCount(0);
@@ -144,6 +147,7 @@ test("Esc on the dock ends the tour in both windows", async ({ page }) => {
 test("reloading Settings in the middle starts over and frees the dock", async ({ page }) => {
   const { settings, dock } = await openBoth(page);
   await button(settings, "Start").click();
+  await button(settings, "Next").click();
   await expect(title(dock)).toHaveText("Your apps");
   await settings.evaluate(() => location.reload());
   await expect(title(settings)).toHaveText("Welcome to Pier");
@@ -158,6 +162,16 @@ test("skip saves the config, changes nothing and gives the focus back", async ({
   await expectCall(page, "tour_set", { view: null });
   await expect(page.locator(".tour")).toHaveCount(0);
   await expect(page.getByRole("tab", { selected: true })).toBeFocused();
+});
+
+test("the dock is never let go between the first stop and the end", async ({ page }) => {
+  await openSettings(page);
+  await advanceTo(page, "End of the tour");
+  const views = (await calls(page, "tour_set")).map((c) => c.view);
+  expect(views.length).toBeGreaterThan(5);
+  expect(views).not.toContain(null);
+  await button(page, "Finish").click();
+  await expectCall(page, "tour_set", { view: null });
 });
 
 test("back goes over the result stops, and nothing is saved on the way", async ({ page }) => {
@@ -219,6 +233,7 @@ test("the reduced effects setting stops the tour's motion too", async ({ page })
 });
 
 const systems: [string, Record<string, unknown>, string, string][] = [
+  ["macOS", platform({ os: "macos", desktop: "other" }), "replace-bar", "hidden during the tour"],
   ["Windows", platform({ os: "windows", desktop: "other" }), "replace-bar", "take the system bar's place"],
   ["GNOME", platform(), "replace-bar", "take the system bar's place"],
   ["GNOME without the extension", platform({ windowList: "needs-extension", hideNative: false }), "install-extension", "Install the extension"],
@@ -333,6 +348,7 @@ test("a dock stop never scrolls the dock window", async ({ page }) => {
 test("the arrows drive the dock stops from the keyboard", async ({ page }) => {
   await openSettings(page);
   await button(page, "Start").click();
+  await button(page, "Next").click();
   await expect(bubble(page)).toContainText("Right arrow continues");
   await page.keyboard.press("ArrowRight");
   await expect(bubble(page)).toContainText("Right-click here");

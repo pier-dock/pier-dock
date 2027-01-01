@@ -25,6 +25,6 @@ export function tourText(t: Dict["tour"], id: Exclude<StopId, "intro">, { platfo
   else if (platform?.desktop === "kde") {
     const problem = !platform.hideNative || panel === "waiting" ? s.kdeWaiting : panel === "failed" ? s.kdeFailed : null;
     text = [problem ?? s.kde, s.kdeByHand];
-  } else text = [platform?.hideNative ? s.replace : s.nothing];
+  } else text = [!platform?.hideNative ? s.nothing : platform.os === "macos" ? s.replaceMac : s.replace];
   return { title, text };
 }

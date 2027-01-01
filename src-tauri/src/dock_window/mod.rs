@@ -38,17 +38,34 @@ pub const RIGHT: u8 = 3;
 
 static POSITION: AtomicU8 = AtomicU8::new(BOTTOM);
 
-/// Um passo do tour na dock: ela fica à mostra.
+/// Tour em andamento: a dock fica à mostra, mesmo com "ocultar automaticamente".
 static TOUR_HOLD: AtomicBool = AtomicBool::new(false);
 /// O balão do tour na dock principal, clicável como a barra.
 static TOUR: Mutex<Option<HitRect>> = Mutex::new(None);
 
 pub fn set_tour_hold(app: &AppHandle, hold: bool) {
-    TOUR_HOLD.store(hold, Ordering::SeqCst);
+    let _changed = TOUR_HOLD.swap(hold, Ordering::SeqCst) != hold;
+    #[cfg(target_os = "macos")]
+    if _changed {
+        backend::set_above_native(app, hold);
+        // Só no tour: a escolha de esconder o Dock de vez continua sendo do usuário.
+        if !app.state::<crate::config::ConfigState>().0.lock().unwrap().hide_taskbar {
+            if hold {
+                crate::taskbar::hide();
+            } else {
+                crate::taskbar::restore();
+            }
+        }
+    }
     if !hold {
         *TOUR.lock().unwrap() = None;
         backend::hit_rect_changed(app);
     }
+}
+
+/// O tour já esconde o Dock do macOS; ao terminar, `set_tour_hold` segue a escolha salva.
+pub fn tour_owns_native_bar() -> bool {
+    cfg!(target_os = "macos") && TOUR_HOLD.load(Ordering::SeqCst)
 }
 
 #[tauri::command]
@@ -459,11 +476,11 @@ fn want_visible(hovering: bool, app_focused: impl FnOnce() -> bool) -> bool {
 /// `want_visible` sem considerar a tela cheia.
 #[allow(dead_code)]
 fn want_visible_base(hovering: bool, app_focused: impl FnOnce() -> bool) -> bool {
-    if TOUR_HOLD.load(Ordering::SeqCst) {
-        return true;
-    }
     if MOVING.load(Ordering::SeqCst) {
         return false;
+    }
+    if TOUR_HOLD.load(Ordering::SeqCst) {
+        return true;
     }
     if ARRIVED_UNTIL.lock().unwrap().is_some_and(|until| Instant::now() < until) {
         return true;
@@ -1046,6 +1063,20 @@ mod tests {
         ]);
         // Da esquerda para a direita: o de x 1440 é o primeiro DELL, o de x 3200 o segundo.
         assert_eq!(ids, vec!["Built-in Retina Display", "DELL U2720Q 2", "DELL U2720Q"]);
+    }
+
+    #[test]
+    fn the_tour_keeps_the_dock_in_view_unless_it_is_moving() {
+        let (mode, moving) = (AUTO_HIDE.load(Ordering::SeqCst), MOVING.swap(false, Ordering::SeqCst));
+        init_auto_hide("always");
+        assert!(!want_visible_base(false, || true));
+        TOUR_HOLD.store(true, Ordering::SeqCst);
+        assert!(want_visible_base(false, || true));
+        MOVING.store(true, Ordering::SeqCst);
+        assert!(!want_visible_base(false, || true));
+        TOUR_HOLD.store(false, Ordering::SeqCst);
+        MOVING.store(moving, Ordering::SeqCst);
+        AUTO_HIDE.store(mode, Ordering::SeqCst);
     }
 
     #[test]
