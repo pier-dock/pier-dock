@@ -142,6 +142,21 @@ fn activate_x11(panel: &WebviewWindow) {
     });
 }
 
+/// O `show` só entra na fila do tao: até a janela aparecer de fato, a extensão do GNOME não a
+/// acharia, e o painel ficaria transparente, sem o vidro atrás.
+#[cfg(target_os = "linux")]
+fn refresh_backdrop_when_shown(panel: &WebviewWindow) {
+    use gtk::prelude::WidgetExtManual;
+    let window = panel.clone();
+    let _ = panel.run_on_main_thread(move || {
+        let Ok(gtk_window) = window.gtk_window() else { return };
+        gtk_window.connect_map_event(move |_, _| {
+            crate::backdrop::refresh(&window);
+            gtk::glib::Propagation::Proceed
+        });
+    });
+}
+
 /// Fecha este painel, se ele ainda for o aberto, e avisa a dock dele.
 fn close_panel_window(window: &WebviewWindow) {
     let closed = {
@@ -324,8 +339,8 @@ fn build_panel(app: &AppHandle, kind: String, owner: String, place: Placement) -
             if by_shortcut && !crate::platform::linux::is_native_wayland() {
                 activate_x11(&window);
             }
+            refresh_backdrop_when_shown(&window);
             let _ = window.show();
-            crate::backdrop::refresh(&window);
             let _ = window.set_focus();
             if crate::platform::linux::is_native_wayland() {
                 let w = window.clone();
