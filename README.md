@@ -58,4 +58,4 @@ Pier has no telemetry. The [privacy policy](https://www.pierdock.dev/privacy) li
 
 ## License
 
-Copyright © 2026 Nathan Ferreira and Matheus Basilio. Licensed under the [GNU GPL v3.0 or later](LICENSE).
+Copyright © 2026 [Morf](https://github.com/morfhq). Licensed under the [GNU GPL v3.0 or later](LICENSE).
