@@ -4,7 +4,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { ipc, type TourView } from "../lib/ipc";
 import { useT } from "../i18n";
 import { useConfig } from "../store/config";
-import { Bubble, Spotlight, useTargetRect, useTourGuard, type Rect } from "./layer";
+import { Bubble, guideSelector, Spotlight, useTargetRect, useTourGuard, type Rect } from "./layer";
 import { TourCard, type TourAction } from "./TourCard";
 import { resolveStop, STOPS } from "./stops";
 import { fits } from "./fit";
@@ -12,6 +12,9 @@ import { tourText } from "./text";
 
 /** Espaço a mais na janela da dock para o balão, saindo da barra. */
 export const TOUR_ROOM = { horizontal: 70, vertical: 90 };
+
+/** O menu do fundo da dock fechou. */
+export const DOCK_MENU_CLOSED = "pier:dock-menu-closed";
 
 /** O passo que a dock principal deve mostrar; `null` fora do tour e nas docks extras. */
 export function useDockTour() {
@@ -56,22 +59,22 @@ export function DockTour({ view }: { view: TourView }) {
 
   // O gesto de verdade conclui o passo.
   const { completes } = stop;
+  const { target } = resolved;
   useEffect(() => {
-    if (completes !== "click" && completes !== "context" && completes !== "launcher") return;
-    const clicked = completes === "launcher" ? '[data-guide="dock-launcher"]' : '[data-guide="dock-app"]';
-    const done = (e: Event) => {
-      const el = e.target as Element;
-      const ok = completes === "context" ? e.type === "contextmenu" && !el.closest("button") && el.closest('[data-guide="dock-bar"]') : e.type === "click" && el.closest(clicked);
-      if (ok) action("done");
+    if (completes === "context") {
+      // Com o menu ainda aberto, a janela da dock encolheria e o levaria junto para fora da tela.
+      const closed = () => action("done");
+      window.addEventListener(DOCK_MENU_CLOSED, closed);
+      return () => window.removeEventListener(DOCK_MENU_CLOSED, closed);
+    }
+    if (!target || (completes !== "click" && completes !== "launcher")) return;
+    const clicked = (e: Event) => {
+      if ((e.target as Element).closest(guideSelector(target))) action("done");
     };
     // No bubbling, depois que a dock fez a parte dela.
-    window.addEventListener("click", done);
-    window.addEventListener("contextmenu", done);
-    return () => {
-      window.removeEventListener("click", done);
-      window.removeEventListener("contextmenu", done);
-    };
-  }, [completes, key]);
+    window.addEventListener("click", clicked);
+    return () => window.removeEventListener("click", clicked);
+  }, [completes, target, key]);
 
   // Onde o balão ficou. A janela da dock ainda está crescendo nos primeiros quadros, então só a
   // posição que se mantém decide se ele cabe.

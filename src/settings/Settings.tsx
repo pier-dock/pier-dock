@@ -72,6 +72,8 @@ export function Settings() {
   }, []);
 
   useEffect(() => {
+    // No tour a aba é a do passo: trocada pelo menu da dock, ela tiraria o alvo da tela.
+    if (touring) return;
     const unlisten = listen<string>("settings-tab", (e) => {
       const id = tabId(e.payload);
       if (id) setTab(id);
@@ -79,7 +81,7 @@ export function Settings() {
     return () => {
       unlisten.then((f) => f());
     };
-  }, []);
+  }, [touring]);
 
   // Setas e Home/End andam entre as abas, como num tablist nativo.
   const onTabKey = (e: React.KeyboardEvent) => {

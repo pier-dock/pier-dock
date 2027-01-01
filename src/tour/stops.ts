@@ -59,7 +59,8 @@ export const STOPS: Stop[] = [
   { id: "pin", window: "settings", tab: "apps", target: "apps-pin", completes: "pin", pointer: "click" },
   { id: "pinned", window: "dock", target: ({ item }) => `app:${item}`, follows: true },
   { id: "widget", window: "settings", tab: "widgets", target: "widget-add", completes: "widget", pointer: "click" },
-  { id: "widgetAdded", window: "dock", target: ({ item }) => `widget:${item}`, follows: true },
+  // O painel que o clique abre cobre o balão: o passo termina com ele.
+  { id: "widgetAdded", window: "dock", target: ({ item }) => `widget:${item}`, completes: "click", follows: true },
   { id: "position", window: "settings", tab: "appearance", target: "dock-position", completes: "position", pointer: "click" },
   { id: "system", window: "settings", tab: "general", target: systemTarget, completes: "bar" },
   { id: "permissions", window: "settings", tab: "general", target: "permissions", when: ({ platform }) => platform?.os === "macos" },
@@ -81,7 +82,7 @@ export const STOPS: Stop[] = [
     completes: "launcher",
     pointer: "click",
   },
-  { id: "launcherAdded", window: "dock", target: "dock-launcher", follows: true },
+  { id: "launcherAdded", window: "dock", target: "dock-launcher", completes: "click", follows: true },
   { id: "finish", window: "settings", tab: "general", target: "guide-reopen" },
 ];
 

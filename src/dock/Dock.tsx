@@ -43,7 +43,7 @@ import { activeFolders, appKey, activeGroups, addDivider, applyOrder, folderIdOf
 import { DockWidget, DockWidgetsProvider } from "../widgets/DockWidgets";
 import { togglePanel } from "../widgets/Tile";
 import { Tooltip } from "../ui/Tooltip";
-import { DockTour, TOUR_ROOM, useDockTour } from "../tour/DockTour";
+import { DOCK_MENU_CLOSED, DockTour, TOUR_ROOM, useDockTour } from "../tour/DockTour";
 import { dockShows } from "../tour/stops";
 
 /** Espera antes de fechar a faixa quando o cursor sai da dock (ver o efeito do `mouseleave`). */
@@ -564,7 +564,12 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
         { id: "quit", text: labels().quit, action: () => ipc.quit() },
       ],
     });
-    await menu.popup(at);
+    try {
+      // Só volta quando o menu fecha.
+      await menu.popup(at);
+    } finally {
+      window.dispatchEvent(new Event(DOCK_MENU_CLOSED));
+    }
   };
 
   // Numa barra em pé os widgets usam o formato compacto: os largos são horizontais. O mapa de

@@ -91,16 +91,21 @@ export function SettingsTour({ platform, refresh, setTab, done }: { platform: Pl
     setNoFit(null);
   }, [stop, at.item, dock, dots.step, dots.steps]);
 
-  // Voltando da dock pelos botões, a janela de configurações precisa voltar para a frente.
+  // Voltando da dock pelos botões ou pelo menu dela, a janela de configurações precisa voltar para a
+  // frente.
   useEffect(() => {
+    const focus = () => void getCurrentWindow().setFocus().catch(() => {});
     const subscription = listen<string>("tour-action", (e) => {
       const action = e.payload;
       if (action === "missing") move(state.current.at.direction);
       else if (action === "nofit") setNoFit(STOPS[state.current.at.index].id);
-      else if (action === "done") complete(null);
-      else {
+      else if (action === "done") {
+        const back = STOPS[state.current.at.index].completes === "context";
+        complete(null);
+        if (back) focus();
+      } else {
         act(action as TourAction);
-        void getCurrentWindow().setFocus().catch(() => {});
+        focus();
       }
     });
     return () => {

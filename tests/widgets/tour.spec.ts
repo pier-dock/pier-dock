@@ -85,9 +85,13 @@ test("the whole tour, doing the real actions in both windows", async ({ page }) 
   await button(dock, "Next").click();
 
   await expect(title(settings)).toHaveText("Add a widget");
+  const items = () => dock.locator('[data-item^="widget:"]').evaluateAll((els) => els.map((el) => el.getAttribute("data-item")!));
+  const before = await items();
   await settings.locator('[data-guide="widget-add"]').first().getByRole("checkbox").click();
   await expect(title(dock)).toHaveText("Widget added");
-  await button(dock, "Next").click();
+  // O painel aberto cobriria o balão: o clique no widget já conclui o passo.
+  const added = (await items()).find((item) => !before.includes(item));
+  await dock.locator(`[data-item="${added}"] button`).first().click();
 
   await expect(title(settings)).toHaveText("Dock position");
   await settings.locator('[data-guide="dock-position"]').getByRole("radio", { name: "Top" }).click();
@@ -109,6 +113,24 @@ test("the whole tour, doing the real actions in both windows", async ({ page }) 
   for (const frame of [settings, dock]) await expect(frame.locator(".tour")).toHaveCount(0);
   await expect(dock.locator(".dock-root")).not.toHaveAttribute("data-tour-finale");
   expect(errors).toEqual([]);
+});
+
+// Encolher a janela da dock com o menu aberto o leva para fora da tela (Hyprland).
+test("the dock menu stop waits for the menu to close", async ({ page }) => {
+  const { settings, dock } = await openBoth(page);
+  await dock.evaluate(() => {
+    const w = window as unknown as { __PIER_TEST_RESPONSES__: Record<string, unknown>; closeMenu: () => void };
+    w.__PIER_TEST_RESPONSES__ = { "plugin:menu|popup": new Promise<void>((resolve) => (w.closeMenu = resolve)) };
+  });
+  await button(settings, "Start").click();
+  await dock.locator('[data-guide="dock-app"]').first().click();
+  await expect(bubble(dock)).toContainText("Right-click here");
+  await dock.locator('[data-guide="dock-bar"]').click({ button: "right", position: { x: 4, y: 30 } });
+  await page.waitForTimeout(500);
+  await expect(bubble(dock)).toContainText("Right-click here");
+  await dock.evaluate(() => (window as unknown as { closeMenu: () => void }).closeMenu());
+  await expect(title(settings)).toHaveText("Pin an app");
+  await expect(bubble(dock)).toHaveCount(0);
 });
 
 test("Esc on the dock ends the tour in both windows", async ({ page }) => {
