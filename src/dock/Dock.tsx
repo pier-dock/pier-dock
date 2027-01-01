@@ -44,7 +44,7 @@ import { DockWidget, DockWidgetsProvider } from "../widgets/DockWidgets";
 import { togglePanel } from "../widgets/Tile";
 import { Tooltip } from "../ui/Tooltip";
 import { DockTour, TOUR_ROOM, useDockTour } from "../tour/DockTour";
-import { resolveStop, STOPS } from "../tour/stops";
+import { dockShows } from "../tour/stops";
 
 /** Espera antes de fechar a faixa quando o cursor sai da dock (ver o efeito do `mouseleave`). */
 const PREVIEW_CLOSE_DELAY = 200;
@@ -269,8 +269,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
 
   // Num passo do tour na dock, a janela cresce para o balão caber.
   const tour = useDockTour();
-  const tourStop = tour && STOPS.find((s) => s.id === tour.stop);
-  const onTour = tourStop && resolveStop(tourStop, { config, platform: null, item: tour.item }).window === "dock" ? tour : null;
+  const onTour = tour && dockShows(tour, config) ? tour : null;
   const tourRoom = onTour ? TOUR_ROOM[vertical ? "vertical" : "horizontal"] : 0;
 
   // Reserva de tela + tamanho da janela no Rust.

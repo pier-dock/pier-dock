@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Config, PlatformInfo } from "../lib/ipc";
-import { completedBy, needsExtension, neighbour, progress, resolveStop, STOPS, type TourContext } from "./stops.ts";
+import { completedBy, dockShows, needsExtension, neighbour, progress, resolveStop, STOPS, type TourContext } from "./stops.ts";
 import { fits } from "./fit.ts";
 
 const config = { pinnedApps: [], widgets: [{ kind: "clock", enabled: false }], dockPosition: "bottom", hideTaskbar: false, showLauncher: false } as unknown as Config;
@@ -79,4 +79,14 @@ test("changing an app shortcut completes the shortcuts stop", () => {
   const before = context().config;
   assert.deepEqual(completedBy("shortcut", before, { ...before, appShortcuts: { a: "Ctrl+Alt+KeyK" } }), { item: null });
   assert.equal(completedBy("shortcut", before, before), null);
+});
+
+test("the dock only shows a stop that Settings holds there", () => {
+  const { config } = context({}, { showLauncher: true });
+  const view = (stop: string, hold: boolean) => ({ stop, hold, item: null });
+  assert.equal(dockShows(view("launcher", true), config), true);
+  // No KDE as configurações ficam com o passo e não seguram a dock.
+  assert.equal(dockShows(view("launcher", false), config), false);
+  // O último segura a dock à mostra, sem balão nela.
+  assert.equal(dockShows(view("finish", true), config), false);
 });

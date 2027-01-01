@@ -92,6 +92,15 @@ export function resolveStop(stop: Stop, context: TourContext) {
   };
 }
 
+/**
+ * A dock mostra este passo? Ela não sabe a plataforma, da qual a janela do passo pode depender; `hold`
+ * vem das configurações, que sabem.
+ */
+export function dockShows(view: { stop: string; hold: boolean; item: string | null }, config: Config) {
+  const stop = STOPS.find((s) => s.id === view.stop);
+  return !!stop && view.hold && resolveStop(stop, { config, platform: null, item: view.item }).window === "dock";
+}
+
 /** O próximo passo na direção dada, pulando os que não valem aqui; `null` depois do último. */
 export function neighbour(from: number, direction: 1 | -1, context: TourContext): number | null {
   for (let i = from + direction; i >= 0 && i < STOPS.length; i += direction) {

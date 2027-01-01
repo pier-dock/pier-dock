@@ -106,7 +106,7 @@ const config: Config = {
   widgetGroups: params.has("groups") ? [{ id: "demo", members: ["volume", "clock", "network"] }] : [],
   appFolders: params.has("folders") ? [{ id: "demo", name: "", members: apps.slice(0, 3).map((a) => a.id) }] : [],
   showStartButton: true,
-  showLauncher: false,
+  showLauncher: params.has("launcher"),
   appShortcuts: {},
   launcherShortcut: "",
   replaceKrunner: false,

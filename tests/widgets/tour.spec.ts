@@ -384,3 +384,15 @@ test("on KDE the launcher stop points at its shortcut and the KRunner switch, le
   await expect(row.locator(".shortcut-cell")).toBeVisible();
   await expect(page.locator(".tour-pointer")).toHaveCount(0);
 });
+
+// No KDE o passo do lançador fica nas configurações mesmo com o botão já na dock.
+for (const hold of [false, true]) {
+  test(`the dock ${hold ? "shows" : "leaves to Settings"} the launcher stop, held ${hold}`, async ({ page }) => {
+    await page.addInitScript((hold) => {
+      Object.assign(window, { __PIER_TEST_CALLS__: [], __PIER_TEST_RESPONSES__: { tour_get: { stop: "launcher", hold, step: 7, steps: 9, item: null } } });
+    }, hold);
+    await page.goto("/?view=dock&launcher");
+    await expect(page.locator('[data-guide="dock-launcher"]')).toBeVisible();
+    await expect(bubble(page)).toHaveCount(hold ? 1 : 0);
+  });
+}
