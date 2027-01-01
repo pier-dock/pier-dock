@@ -10,6 +10,9 @@ import { TourCard, type TourAction } from "./TourCard";
 import { completedBy, needsExtension, offersKRunner, neighbour, progress, resolveStop, STOPS, type StopTab, type TourContext } from "./stops";
 import { tourText } from "./text";
 
+// Numa tela baixa (1080p a 125%) a dock embaixo cobre o rodapé das configurações, e os botões junto.
+const DOCK_COVER = 120;
+
 interface At {
   index: number;
   direction: 1 | -1;
@@ -171,7 +174,7 @@ export function SettingsTour({ platform, refresh, setTab, done }: { platform: Pl
   return (
     <>
       <Spotlight rect={rect} pointer={rect && !nothingToClick ? stop.pointer : undefined} stopKey={stop.id} />
-      <Bubble target={rect} stopKey={`${stop.id}${inDock ? "-dock" : ""}`} labelledBy="tour-title" quiet={inDock} className={inDock ? "tour-elsewhere" : ""}>
+      <Bubble target={rect} floor={config.dockPosition === "bottom" ? DOCK_COVER : 0} stopKey={`${stop.id}${inDock ? "-dock" : ""}`} labelledBy="tour-title" quiet={inDock} className={inDock ? "tour-elsewhere" : ""}>
         {inDock ? (
           <>
             <p id="tour-title">{t.lookAtDock}</p>

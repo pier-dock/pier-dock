@@ -245,14 +245,14 @@ export function Spotlight({ rect, clip, radius, pointer, stopKey }: { rect: Rect
 type Side = "bottom" | "top" | "right" | "left" | "center";
 
 /** Ao lado do alvo, no primeiro lado em que cabe, sem sair da janela. */
-export function place(target: Rect | null, size: { width: number; height: number }, view: { width: number; height: number }, sideways = false, gap = 16) {
+export function place(target: Rect | null, size: { width: number; height: number }, view: { width: number; height: number }, sideways = false, floor = 0, gap = 16) {
   const edge = 8;
   const clamp = (v: number, max: number) => Math.min(Math.max(v, edge), Math.max(edge, max - edge));
   if (!target) return { side: "center" as Side, x: (view.width - size.width) / 2, y: (view.height - size.height) / 2 };
   const centerX = clamp(target.x + target.width / 2 - size.width / 2, view.width - size.width);
   const centerY = clamp(target.y + target.height / 2 - size.height / 2, view.height - size.height);
   const options: [Side, boolean, number, number][] = [
-    ["bottom", target.y + target.height + gap + size.height <= view.height - edge, centerX, target.y + target.height + gap],
+    ["bottom", target.y + target.height + gap + size.height <= view.height - edge - floor, centerX, target.y + target.height + gap],
     ["top", target.y - gap - size.height >= edge, centerX, target.y - gap - size.height],
     ["right", target.x + target.width + gap + size.width <= view.width - edge, target.x + target.width + gap, centerY],
     ["left", target.x - gap - size.width >= edge, target.x - gap - size.width, centerY],
@@ -275,6 +275,7 @@ export function Bubble({
   innerRef,
   onPlaced,
   sideways,
+  floor,
   quiet,
 }: {
   target: Rect | null;
@@ -285,6 +286,8 @@ export function Bubble({
   innerRef?: RefObject<HTMLDivElement>;
   onPlaced?: (rect: Rect) => void;
   sideways?: boolean;
+  /** Faixa de baixo da janela que a dock cobre: o balão não desce até ela. */
+  floor?: number;
   /** Só um aviso: os botões estão na outra janela, então não pega o foco. */
   quiet?: boolean;
 }) {
@@ -310,7 +313,7 @@ export function Bubble({
       window.removeEventListener("resize", measure);
     };
   }, [ref, stopKey]);
-  const at = place(target, size, view, sideways);
+  const at = place(target, size, view, sideways, floor);
   useEffect(() => {
     if (size.width) onPlaced?.({ x: at.x, y: at.y, width: size.width, height: size.height });
   }, [onPlaced, at.x, at.y, size.width, size.height]);
