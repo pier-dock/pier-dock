@@ -128,6 +128,8 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
     let dock_pos = dock_position(&dock).ok_or(crate::i18n::tr("posição da dock indisponível", "dock position unavailable", "dock konumu alınamıyor"))?;
 
     let scale = reserved.scale;
+    // O Tauri converte pela escala do monitor, que não conta o zoom da página.
+    let zoom = crate::dock_window::ui_zoom();
     let monitor = reserved.monitor;
     let margin = 10.0 * scale;
     let (w, h) = (width * scale, height * scale);
@@ -160,8 +162,8 @@ pub async fn open_panel(app: AppHandle, window: WebviewWindow, kind: String, anc
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
-        .inner_size(width, height)
-        .position(x / scale, y / scale)
+        .inner_size(width * zoom, height * zoom)
+        .position(x * zoom / scale, y * zoom / scale)
         .focused(true);
     // No Linux a janela aparece preta até o WebKitGTK desenhar a primeira vez: só mostra depois
     // que a página carregou.
@@ -330,11 +332,12 @@ fn app_window(app: &AppHandle, label: &str, kind: &str, title: &str, size: (f64,
         let _ = window.set_focus();
         return Ok(window);
     }
+    let zoom = crate::dock_window::ui_zoom();
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .initialization_script(view_script(label, kind, None))
         .title(title)
-        .inner_size(size.0, size.1)
-        .min_inner_size(min_size.0, min_size.1)
+        .inner_size(size.0 * zoom, size.1 * zoom)
+        .min_inner_size(min_size.0 * zoom, min_size.1 * zoom)
         .theme(Some(tauri::Theme::Dark))
         // Numa tela menor que a janela, ela abre do tamanho da área útil.
         .prevent_overflow()
