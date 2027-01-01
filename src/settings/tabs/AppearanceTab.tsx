@@ -99,6 +99,8 @@ function IconPackPicker({ apps, value, onChange }: { apps: AppEntry[]; value: Ic
     ["original", t.iconPackOriginal],
     ["mono-dark", t.iconPackMonoDark],
     ["mono-white", t.iconPackMonoWhite],
+    ["gruvbox-dark", t.iconPackGruvboxDark],
+    ["gruvbox-light", t.iconPackGruvboxLight],
   ];
   return (
     <span className="pack-picker" role="radiogroup" aria-label={t.iconPack}>

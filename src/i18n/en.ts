@@ -651,6 +651,8 @@ export const en: Dict = {
     iconPackOriginal: "Original",
     iconPackMonoDark: "Black",
     iconPackMonoWhite: "White",
+    iconPackGruvboxDark: "Gruvbox Dark",
+    iconPackGruvboxLight: "Gruvbox Light",
     noGlass: "This system doesn't draw glass behind windows; the dock uses the solid material.",
     opacity: "Glass opacity",
     iconSize: "Icon size",

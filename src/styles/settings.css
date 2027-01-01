@@ -454,12 +454,9 @@ html:is([data-view="settings"], [data-view="whats-new"])[data-material="solid"] 
   background: var(--border-window);
 }
 
-.row:has(> .row-control > .pack-picker) {
-  min-height: 90px;
-}
-
 .pack-picker {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
   gap: 8px;
 }
 

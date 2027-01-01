@@ -106,7 +106,7 @@ export interface Config {
   pinnedApps: AppEntry[];
   widgets: WidgetConfig[];
   material: "glass" | "solid";
-  iconPack: "system" | "original" | "mono-dark" | "mono-white";
+  iconPack: "system" | "original" | "mono-dark" | "mono-white" | "gruvbox-dark" | "gruvbox-light";
   /** Disable native blur and decorative dock/icon shadows without changing the chosen material. */
   reducedEffects: boolean;
   /** Opacidade da tinta sobre o vidro da dock (0 a 1). */

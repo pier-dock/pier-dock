@@ -1,9 +1,14 @@
 /**
  * Desenha o ícone de um app no estilo dos pacotes do Pier: o logo dele, sem o fundo próprio, num
- * bloco escuro (Original), preto (Black) ou branco (White). O cálculo é sobre pixels RGBA puros;
- * só `styleIcon` precisa de canvas.
+ * bloco escuro (Original), preto (Black), branco (White) ou nas cores do Gruvbox. O cálculo é
+ * sobre pixels RGBA puros; só `styleIcon` precisa de canvas.
  */
-export type PackedVariant = "original" | "mono-dark" | "mono-white";
+export type MonoVariant = "mono-dark" | "mono-white";
+export type GruvboxVariant = "gruvbox-dark" | "gruvbox-light";
+export type PackedVariant = "original" | MonoVariant | GruvboxVariant;
+
+export const isMono = (variant: PackedVariant): variant is MonoVariant => variant === "mono-dark" || variant === "mono-white";
+export const isGruvbox = (variant: PackedVariant): variant is GruvboxVariant => variant === "gruvbox-dark" || variant === "gruvbox-light";
 
 export const TILE_RADIUS = 0.23;
 
@@ -11,6 +16,8 @@ export const TILES: Record<PackedVariant, { top: string; bottom: string; rim: st
   original: { top: "#36363A", bottom: "#151517", rim: "rgba(255,255,255,0.16)" },
   "mono-dark": { top: "#111112", bottom: "#000000", rim: "rgba(255,255,255,0.14)" },
   "mono-white": { top: "#FFFFFF", bottom: "#E9E9ED", rim: "rgba(0,0,0,0.10)" },
+  "gruvbox-dark": { top: "#3C3836", bottom: "#282828", rim: "rgba(251,241,199,0.14)" },
+  "gruvbox-light": { top: "#FBF1C7", bottom: "#EBDBB2", rim: "rgba(60,56,54,0.14)" },
 };
 
 /** Tons de cinza do logo nos pacotes de uma cor: do detalhe mais escuro ao mais claro do original. */
@@ -198,12 +205,16 @@ function brighten({ data }: Pixels) {
   }
 }
 
-/** Troca as cores pelos tons do pacote, esticando o contraste do original para o detalhe não sumir. */
-function toTones({ data }: Pixels, variant: "mono-dark" | "mono-white") {
+/**
+ * De uma luminância ao lugar dela entre o tom fraco (0) e o forte (1), esticando o contraste dos
+ * pixels de `include`. `edge` é a parte ignorada em cada ponta, e abaixo de `flat` de contraste o logo é liso.
+ * Com `strong`, a maior parte do logo fica perto do tom forte, e só o detalhe vai para o fraco.
+ */
+function toneCurve({ data }: Pixels, { include = () => true, edge = 0.04, flat = 26, strong = true }: { include?: (offset: number) => boolean; edge?: number; flat?: number; strong?: boolean } = {}): (light: number) => number {
   const histogram = new Float64Array(256);
   let total = 0;
   for (let o = 0; o < data.length; o += 4) {
-    if (data[o + 3] < 128) continue;
+    if (data[o + 3] < 128 || !include(o)) continue;
     histogram[Math.round(luma(data[o], data[o + 1], data[o + 2]))]++;
     total++;
   }
@@ -211,15 +222,132 @@ function toTones({ data }: Pixels, variant: "mono-dark" | "mono-white") {
     let seen = 0;
     return Math.max(0, histogram.findIndex((n) => (seen += n) >= total * p));
   };
-  const [low, high] = [percentile(0.04), percentile(0.96)];
-  const flat = high - low < 26;
-  // A maior parte do logo fica perto do tom forte do pacote; só o detalhe vai para o tom fraco.
+  const [low, high] = [percentile(edge), percentile(1 - edge)];
   const middle = Math.min(0.95, Math.max(0.05, (percentile(0.5) - low) / (high - low || 1)));
-  const gamma = Math.min(1, Math.log(0.72) / Math.log(middle));
+  const gamma = strong ? Math.min(1, Math.log(0.72) / Math.log(middle)) : 1;
+  return (light) => (high - low < flat ? 1 : Math.min(1, Math.max(0, (light - low) / (high - low))) ** gamma);
+}
+
+/** Troca as cores pelos tons do pacote, esticando o contraste do original para o detalhe não sumir. */
+function toTones(logo: Pixels, variant: MonoVariant) {
+  const { data } = logo;
+  const curve = toneCurve(logo);
   const [dark, light] = TONES[variant];
   for (let o = 0; o < data.length; o += 4) {
-    const t = flat ? 1 : Math.min(1, Math.max(0, (luma(data[o], data[o + 1], data[o + 2]) - low) / (high - low)));
-    data.fill(dark + (light - dark) * t ** gamma, o, o + 3);
+    data.fill(dark + (light - dark) * curve(luma(data[o], data[o + 1], data[o + 2])), o, o + 3);
+  }
+}
+
+/** Matiz (em graus) de cada cor do Gruvbox. O azul e o roxo ocupam uma faixa cada, e a volta fecha no vermelho. */
+const HUES = [0, 28, 48, 130, 172, 212, 222, 255, 315, 360];
+
+interface Palette {
+  /** Uma cor para cada matiz de `HUES`. */
+  accents: Rgb[];
+  /** Neutros de um logo sem cor: do tom fraco ao forte. */
+  neutral: [Rgb, Rgb];
+  /** Neutros de um detalhe dentro de um logo colorido: do preto ao branco. */
+  detail: [Rgb, Rgb];
+}
+
+/** `accents`: vermelho, laranja, amarelo, verde, água, azul e roxo. */
+const palette = (accents: string[], neutral: [string, string], detail: [string, string]): Palette => ({
+  accents: [0, 1, 2, 3, 4, 5, 5, 6, 6, 0].map((i) => parseHex(accents[i])),
+  neutral: neutral.map(parseHex) as [Rgb, Rgb],
+  detail: detail.map(parseHex) as [Rgb, Rgb],
+});
+
+const GRUVBOX: Record<GruvboxVariant, Palette> = {
+  "gruvbox-dark": palette(["#FB4934", "#FE8019", "#FABD2F", "#B8BB26", "#8EC07C", "#83A598", "#D3869B"], ["#A89984", "#FBF1C7"], ["#1D2021", "#FBF1C7"]),
+  "gruvbox-light": palette(["#9D0006", "#AF3A03", "#B57614", "#79740E", "#427B58", "#076678", "#8F3F71"], ["#928374", "#3C3836"], ["#3C3836", "#FBF1C7"]),
+};
+
+function hueOf(rgb: Rgb): number {
+  const [r, g, b] = rgb;
+  const max = Math.max(...rgb);
+  const c = chroma(rgb) || 1;
+  const sector = max === r ? (g - b) / c : max === g ? 2 + (b - r) / c : 4 + (r - g) / c;
+  return (sector * 60 + 360) % 360;
+}
+
+/** A cor do Gruvbox para um matiz. Perto de cada cor ela é pura; só no meio do caminho as vizinhas se misturam. */
+function accentFor(hue: number, { accents }: Palette): Rgb {
+  const next = HUES.findIndex((h) => h > hue);
+  const t = (hue - HUES[next - 1]) / (HUES[next] - HUES[next - 1]);
+  return mix(accents[next - 1], accents[next], smoothstep(0.35, 0.65, t));
+}
+
+/** Quanto de cor há num pixel, de 0 (cinza) a 1. Num tom escuro, pouca diferença entre os canais já é cor. */
+const tint = (rgb: Rgb) => smoothstep(30, 80, (chroma(rgb) * 255) / Math.max(80, ...rgb));
+const lightness = (rgb: Rgb) => (Math.max(...rgb) + Math.min(...rgb)) / 510;
+
+/** O degradê de um logo de uma cor só, na cor do Gruvbox mais próxima. */
+export function gruvboxGradient(color: Rgb, variant: GruvboxVariant): [Rgb, Rgb] {
+  const colors = GRUVBOX[variant];
+  const base = tint(color) < 0.5 ? colors.neutral[1] : accentFor(hueOf(color), colors);
+  return [mix(base, colors.detail[1], 0.14), base];
+}
+
+/** O branco de um logo que no bloco claro ficaria solto, sem uma cor em volta. */
+const LOOSE_WHITE = parseHex("#BDAE93");
+
+/** Se boa parte do contorno do logo é branca: no bloco claro ela sumiria. */
+function hasWhiteEdge({ data, width }: Pixels): boolean {
+  let [edge, white] = [0, 0];
+  for (let o = 0; o < data.length; o += 4) {
+    if (data[o + 3] < 128) continue;
+    // Três pixels para dentro, além da borda suavizada.
+    if (![-12, 12, -12 * width, 12 * width].some((d) => !((data[o + d + 3] ?? 0) >= 24))) continue;
+    edge++;
+    const rgb: Rgb = [data[o], data[o + 1], data[o + 2]];
+    if (tint(rgb) < 0.5 && luma(...rgb) > 190) white++;
+  }
+  return white > edge * 0.15;
+}
+
+/** Se o logo é quase todo em tons de cinza. */
+function isColorless({ data }: Pixels): boolean {
+  let [weight, colored] = [0, 0];
+  for (let o = 0; o < data.length; o += 4) {
+    weight += data[o + 3];
+    colored += tint([data[o], data[o + 1], data[o + 2]]) * data[o + 3];
+  }
+  return colored < weight * 0.05;
+}
+
+/** Leva cada cor do logo à do Gruvbox mais próxima, com o claro e escuro do original em volta dela. */
+function toGruvbox(logo: Pixels, variant: GruvboxVariant) {
+  const { data } = logo;
+  const colors = GRUVBOX[variant];
+  const at = (o: number): Rgb => [data[o], data[o + 1], data[o + 2]];
+  let [weight, colored, light] = [0, 0, 0];
+  for (let o = 0; o < data.length; o += 4) {
+    if (!data[o + 3]) continue;
+    const amount = tint(at(o)) * data[o + 3];
+    weight += data[o + 3];
+    colored += amount;
+    light += lightness(at(o)) * amount;
+  }
+  const middle = light / (colored || 1);
+  // Num logo colorido o branco e o preto são detalhes sobre a cor; num logo sem cor eles são o
+  // próprio logo e precisam contrastar com o bloco.
+  const detail = colored > weight * 0.5;
+  const [black, white] = colors.detail;
+  const paper = variant === "gruvbox-light" && detail && hasWhiteEdge(logo) ? LOOSE_WHITE : white;
+  const curve = toneCurve(logo, { include: (o) => tint(at(o)) < 0.5, edge: 0.01, flat: 12, strong: false });
+  for (let o = 0; o < data.length; o += 4) {
+    if (!data[o + 3]) continue;
+    const rgb = at(o);
+    const y = luma(...rgb);
+    const neutral = detail ? mix(black, paper, y / 255) : mix(...colors.neutral, curve(y));
+    const amount = tint(rgb);
+    if (!amount) {
+      data.set(neutral, o);
+      continue;
+    }
+    const shade = lightness(rgb) - middle;
+    const accent = mix(accentFor(hueOf(rgb), colors), shade > 0 ? white : black, Math.min(0.35, Math.abs(shade) * 0.8));
+    data.set(mix(neutral, accent, amount), o);
   }
 }
 
@@ -240,7 +368,8 @@ export function extractLogo(source: Pixels, variant: PackedVariant, keepPlate = 
   const logo = bare ?? { data: new Uint8ClampedArray(data), width, height };
   if (variant === "original") {
     if (!bare) brighten(logo);
-  } else toTones(logo, variant);
+  } else if (isMono(variant)) toTones(logo, variant);
+  else toGruvbox(logo, variant);
   return { ...logo, extracted: !!bare, plate: !!plate };
 }
 
@@ -274,9 +403,10 @@ function drawTile(ctx: CanvasRenderingContext2D, size: number, variant: PackedVa
 /**
  * O ícone do sistema (`src`, uma data URL) no estilo do pacote. Com `drawn` existe um desenho do
  * pacote para o app: ele ganha quando o ícone tem fundo próprio ou é pequeno demais, e a resposta é `null`.
+ * Com `branded` esse desenho traz a cor da marca, e no Gruvbox ganha também de um ícone em tons de cinza.
  * `keepPlate` é para imagens que já são só o logo.
  */
-export async function styleIcon(src: string, variant: PackedVariant, { size, drawn = false, keepPlate = false }: { size: number; drawn?: boolean; keepPlate?: boolean }): Promise<string | null> {
+export async function styleIcon(src: string, variant: PackedVariant, { size, drawn = false, branded = false, keepPlate = false }: { size: number; drawn?: boolean; branded?: boolean; keepPlate?: boolean }): Promise<string | null> {
   const image = new Image();
   image.src = src;
   await image.decode();
@@ -288,7 +418,9 @@ export async function styleIcon(src: string, variant: PackedVariant, { size, dra
   const height = Math.max(1, Math.round((image.naturalHeight || size) * scale));
   const work = canvasOf(width, height);
   work.ctx.drawImage(image, 0, 0, width, height);
-  const logo = extractLogo(work.ctx.getImageData(0, 0, width, height), variant, keepPlate);
+  const source = work.ctx.getImageData(0, 0, width, height);
+  if (branded && isGruvbox(variant) && isColorless(source)) return null;
+  const logo = extractLogo(source, variant, keepPlate);
   if (!logo || (drawn && logo.plate)) return null;
   const box = visibleBox(logo);
   if (!box) return null;

@@ -57,11 +57,15 @@ test("only the solid material is offered when the system has no glass", async ({
 test("the icon pack picker shows the dock's own apps in each style", async ({ page }) => {
   await openAppearance(page);
   const packs = page.getByRole("radiogroup", { name: "Icon pack" });
-  await expect(packs.getByRole("radio")).toHaveText(["System", "Original", "Black", "White"]);
+  await expect(packs.getByRole("radio")).toHaveText(["System", "Original", "Black", "White", "Gruvbox Dark", "Gruvbox Light"]);
   const samples = (name: string) => packs.getByRole("radio", { name }).locator("img");
   await expect(samples("Black")).toHaveCount(4);
   expect(await samples("Black").first().getAttribute("src")).not.toBe(await samples("White").first().getAttribute("src"));
   await packs.getByRole("radio", { name: "Black" }).click();
   await expect(packs.getByRole("radio", { name: "Black" })).toBeChecked();
   await expectCall(page, "save_config", { config: expect.objectContaining({ iconPack: "mono-dark" }) });
+  await expect(samples("Gruvbox Dark")).toHaveCount(4);
+  await packs.getByRole("radio", { name: "Gruvbox Light" }).click();
+  await expect(packs.getByRole("radio", { name: "Gruvbox Light" })).toBeChecked();
+  await expectCall(page, "save_config", { config: expect.objectContaining({ iconPack: "gruvbox-light" }) });
 });

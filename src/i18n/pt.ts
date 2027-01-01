@@ -651,6 +651,8 @@ export const pt = {
     iconPackOriginal: "Original",
     iconPackMonoDark: "Black",
     iconPackMonoWhite: "White",
+    iconPackGruvboxDark: "Gruvbox Dark",
+    iconPackGruvboxLight: "Gruvbox Light",
     noGlass: "Este sistema não desenha vidro atrás das janelas; a dock usa o material sólido.",
     opacity: "Opacidade do vidro",
     iconSize: "Tamanho dos ícones",
