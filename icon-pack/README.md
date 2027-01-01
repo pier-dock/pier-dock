@@ -21,7 +21,7 @@ Component names follow `Pack/Original/Dark/<Name>`, `Pack/Original/White/<Name>`
 
 ## In Pier
 
-The app bundles the new pack through `src/lib/packIcons.generated.ts` and `src/lib/iconPack.ts`. Pick it in **Settings → Appearance → Icon pack**: **System**, **Original**, **Mono Dark**, or **Mono White**.
+The app bundles the new pack through `src/lib/packIcons.generated.ts` and `src/lib/iconPack.ts`. Pick it in **Settings → Appearance → Icon pack**: **System**, **Original**, **Black**, **White**, **Gruvbox Dark**, or **Gruvbox Light**.
 
 ## Script
 
@@ -98,10 +98,14 @@ Full machine-readable list is in [`apps.json`](apps.json).
 
 ## How Pier uses the pack
 
-The app does not load the PNGs in `pack/`. `src/lib/iconStyle.ts` restyles the icon the system gives for each app: it drops the icon's own plate, keeps the logo and sets it on the pack's tile. The logos bundled in `src/lib/packIcons.generated.ts` are used when that icon has its own plate, and always in **Black** and **White**. The file manager always gets the pack's folder. Generic drawings (settings, clock…) only fill in for apps with no icon.
+The app does not load the PNGs in `pack/`. `src/lib/iconStyle.ts` restyles the icon the system gives for each app: it drops the icon's own plate, keeps the logo and sets it on the pack's tile. The logos bundled in `src/lib/packIcons.generated.ts` are used when that icon has its own plate, and always in **Black** and **White**. In the Gruvbox styles they are also used when the system icon is gray, so the brand color still shows. The file manager always gets the pack's folder. Generic drawings (settings, clock…) only fill in for apps with no icon.
 
 | Style | Tile, top to bottom | Logo |
 | --- | --- | --- |
 | Original | `#36363A` → `#151517` | the app's colors |
 | Black (`mono-dark`) | `#111112` → `#000000` | shades of white |
 | White (`mono-white`) | `#FFFFFF` → `#E9E9ED` | shades of black |
+| Gruvbox Dark (`gruvbox-dark`) | `#3C3836` → `#282828` | each color taken to the closest bright Gruvbox color; grays turn cream |
+| Gruvbox Light (`gruvbox-light`) | `#FBF1C7` → `#EBDBB2` | each color taken to the closest faded Gruvbox color; grays turn brown |
+
+The Gruvbox styles exist only in the app: `iconpack.py` and the PNGs in `pack/` don't include them.

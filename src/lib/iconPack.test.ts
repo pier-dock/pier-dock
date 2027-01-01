@@ -7,6 +7,9 @@ test("normalizes icon pack choices safely", () => {
   assert.equal(normalizePack("original"), "original");
   assert.equal(normalizePack("mono-dark"), "mono-dark");
   assert.equal(normalizePack("mono-white"), "mono-white");
+  assert.equal(normalizePack("gruvbox-dark"), "gruvbox-dark");
+  assert.equal(normalizePack("gruvbox-light"), "gruvbox-light");
+  assert.equal(normalizePack("toString"), "system");
   assert.equal(normalizePack("system"), "system");
   assert.equal(normalizePack(undefined), "system");
   assert.equal(normalizePack("unknown-future-pack"), "system");
@@ -36,7 +39,7 @@ test("returns null for apps without a bundled Pier glyph", () => {
 });
 
 test("the file manager always gets the pack folder; other generic drawings only fill in", () => {
-  for (const pack of ["original", "mono-dark", "mono-white"] as const) {
+  for (const pack of ["original", "mono-dark", "mono-white", "gruvbox-dark", "gruvbox-light"] as const) {
     assert.equal(packDrawing({ aumid: "org.gnome.Nautilus.desktop", name: "Files" }, pack)?.fixed, true);
   }
   const settings = packDrawing({ name: "Settings" }, "mono-dark");
@@ -53,4 +56,17 @@ test("the logo is painted straight with the gradient, in the drawing's own coord
   const svg = decodeURIComponent(packDrawing({ name: "Visual Studio Code" }, "mono-white")!.url);
   assert.ok(!svg.includes("<mask") && !svg.includes("__C__"));
   assert.match(svg, /id="logo"[^>]* y1="-0\.5\d*" y2="24\.5\d*"/);
+});
+
+test("Gruvbox starts from the app's own icon and paints drawn logos with the palette", () => {
+  const svg = (name: string, pack: "gruvbox-dark" | "gruvbox-light") => decodeURIComponent(packDrawing({ name }, pack)!.url);
+  assert.equal(packDrawing({ name: "Spotify" }, "gruvbox-dark")?.fixed, false);
+  assert.match(svg("Visual Studio Code", "gruvbox-dark"), /stop-color="#83a598"/);
+  assert.match(svg("Visual Studio Code", "gruvbox-light"), /stop-color="#076678"/);
+  assert.match(svg("GitHub Desktop", "gruvbox-light"), /stop-color="#3c3836"/);
+});
+
+test("the drawing LibreOffice apps share doesn't replace their own icons", () => {
+  assert.equal(packDrawing({ name: "LibreOffice Writer" }, "gruvbox-dark")?.branded, false);
+  assert.equal(packDrawing({ name: "Spotify" }, "gruvbox-dark")?.branded, true);
 });

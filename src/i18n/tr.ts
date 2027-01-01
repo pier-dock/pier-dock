@@ -650,6 +650,8 @@ export const tr: Dict = {
     iconPackOriginal: "Orijinal",
     iconPackMonoDark: "Black",
     iconPackMonoWhite: "White",
+    iconPackGruvboxDark: "Gruvbox Dark",
+    iconPackGruvboxLight: "Gruvbox Light",
     noGlass: "Bu sistem pencerelerin arkasında cam efekti çizemiyor; dock düz malzeme kullanır.",
     opacity: "Cam opaklığı",
     iconSize: "Simge boyutu",

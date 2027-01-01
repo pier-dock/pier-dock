@@ -1,7 +1,7 @@
 import { PACK_ICONS, type PackIconEntry } from "./packIcons.generated.ts";
-import { TILES, TILE_RADIUS, logoGradient, parseHex, toHex, type PackedVariant } from "./iconStyle.ts";
+import { TILES, TILE_RADIUS, gruvboxGradient, isGruvbox, isMono, logoGradient, parseHex, toHex, type PackedVariant } from "./iconStyle.ts";
 
-export type IconPack = "system" | "original" | "mono-dark" | "mono-white";
+export type IconPack = "system" | PackedVariant;
 
 export interface PackTarget {
   id?: string | null;
@@ -19,6 +19,8 @@ const FOLDER: Record<PackedVariant, [string, string, string]> = {
   original: ["#2F7BF0", "#63B8FF", "#A9D8FF"],
   "mono-dark": ["#A8A8AD", "#EDEDEF", "#6A6A70"],
   "mono-white": ["#55555B", "#18181A", "#98989F"],
+  "gruvbox-dark": ["#D79921", "#FABD2F", "#FBF1C7"],
+  "gruvbox-light": ["#8F5A0C", "#B57614", "#FBF1C7"],
 };
 
 /** Desenhos de sistema (engrenagem, pasta, relógio…), sem marca: só valem quando o app não tem ícone. */
@@ -42,19 +44,21 @@ function toDataUrl(entry: PackIconEntry, variant: PackedVariant): string {
       `<g transform="scale(5.12)"><path d="M18 30a7 7 0 0 1 7-7h16l8 8h26a7 7 0 0 1 7 7v4H18z" fill="${tab}"/>` +
       `<rect x="18" y="37" width="64" height="40" rx="7" fill="${body}"/><rect x="28" y="64" width="20" height="5" rx="2.5" fill="${label}"/></g>`;
   } else if (entry.logo) {
-    const tone = variant === "original" ? null : TONE_FILTERS[variant];
+    const tone = isMono(variant) ? TONE_FILTERS[variant] : null;
     if (tone) {
       const curve = ["R", "G", "B"].map((c) => `<feFunc${c} type="linear" slope="${tone.slope}" intercept="${tone.intercept}"/>`).join("");
       defs = `<filter id="tone" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer>${curve}</feComponentTransfer></filter>`;
     }
     logo = `<image x="92" y="92" width="328" height="328" href="${entry.logo}"${tone ? ' filter="url(#tone)"' : ""}/>`;
   } else {
-    const shade: [string, string] =
-      variant === "original"
-        ? (logoGradient(parseHex(entry.color ?? "#FFFFFF")).map(toHex) as [string, string])
-        : variant === "mono-dark"
-          ? ["#FFFFFF", "#C9C9CE"]
-          : ["#3A3A3E", "#121214"];
+    const color = parseHex(entry.color ?? "#FFFFFF");
+    const shade = (
+      variant === "mono-dark"
+        ? ["#FFFFFF", "#C9C9CE"]
+        : variant === "mono-white"
+          ? ["#3A3A3E", "#121214"]
+          : (isGruvbox(variant) ? gruvboxGradient(color, variant) : logoGradient(color)).map(toHex)
+    ) as [string, string];
     // O degradê vale para o logo inteiro, e não para cada traço: as coordenadas são as do bloco,
     // desfeito o `translate(x y) scale(k)` do desenho. Uma máscara faria o mesmo, mas o WebKit a
     // desenha em baixa resolução e o logo sai serrilhado na ampliação.
@@ -76,8 +80,7 @@ function toDataUrl(entry: PackIconEntry, variant: PackedVariant): string {
 
 export function normalizePack(pack?: string | null): IconPack {
   if (pack === "original" || pack === "pier") return "original";
-  if (pack === "mono-dark" || pack === "mono-white") return pack;
-  return "system";
+  return Object.keys(TILES).includes(pack ?? "") ? (pack as PackedVariant) : "system";
 }
 
 function findEntry(target: PackTarget): PackIconEntry | null {
@@ -99,16 +102,18 @@ function findEntry(target: PackTarget): PackIconEntry | null {
 /**
  * O desenho do pacote para `target`, ou `null` se não houver. `brand` diz se é o logo do app: os
  * genéricos só entram quando o sistema não tem ícone para ele. `fixed` ganha sempre do ícone do
- * sistema: a pasta do pacote e, nos estilos de uma cor, o logo desenhado, mais nítido em tons de cinza
- * (menos o do LibreOffice, que é o mesmo para o Writer, o Calc e o Impress). `logo` é a imagem do
- * logo quando ele não é vetorial: em tons de cinza ela sai melhor pelo canvas (`styleIcon`), porque
- * o WebKit aplica os filtros do SVG em baixa resolução.
+ * sistema: a pasta do pacote e, nos estilos de uma cor, o logo desenhado, mais nítido em tons de cinza.
+ * `branded` diz se o logo é só daquele app: o do LibreOffice é o mesmo para o Writer, o Calc e o
+ * Impress, e por isso não ganha do ícone do sistema. `logo` é a imagem do
+ * logo quando ele não é vetorial: fora do Original ela sai melhor pelo canvas (`styleIcon`), porque
+ * o WebKit aplica os filtros do SVG em baixa resolução e o Gruvbox troca cada cor por outra.
  */
-export function packDrawing(target: PackTarget, pack: IconPack): { url: string; brand: boolean; fixed: boolean; logo?: string } | null {
+export function packDrawing(target: PackTarget, pack: IconPack): { url: string; brand: boolean; branded: boolean; fixed: boolean; logo?: string } | null {
   const entry = pack === "system" ? null : findEntry(target);
   if (!entry || pack === "system") return null;
   const brand = !isGeneric(entry);
-  return { url: toDataUrl(entry, pack), brand, logo: entry.logo, fixed: entry.id === "files" || (brand && pack !== "original" && entry.id !== "libreoffice") };
+  const branded = brand && entry.id !== "libreoffice";
+  return { url: toDataUrl(entry, pack), brand, branded, logo: entry.logo, fixed: entry.id === "files" || (branded && isMono(pack)) };
 }
 
 export const resolvePackIcon = (target: PackTarget, pack: IconPack = "original") => packDrawing(target, pack)?.url ?? null;

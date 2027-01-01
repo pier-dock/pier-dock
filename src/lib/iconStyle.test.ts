@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { extractLogo, liftColor, type Pixels } from "./iconStyle.ts";
+import { extractLogo, gruvboxGradient, liftColor, parseHex, type Pixels } from "./iconStyle.ts";
 
 type Rgba = [number, number, number, number];
 
@@ -34,4 +34,37 @@ test("an empty icon has no logo, and dark colors are lifted without losing their
   assert.equal(extractLogo(draw(8, () => [0, 0, 0, 0]), "original"), null);
   const [r, g, b] = liftColor([0, 0, 90]);
   assert.ok(b > r && b > g && r > 0);
+});
+
+test("Gruvbox takes each brand hue to the closest color of the palette", () => {
+  const dark = (hex: string) => gruvboxGradient(parseHex(hex), "gruvbox-dark")[1];
+  assert.deepEqual(dark("#FF0000"), parseHex("#FB4934"));
+  assert.deepEqual(dark("#1F9CF0"), parseHex("#83A598"));
+  assert.deepEqual(dark("#7C3AED"), parseHex("#D3869B"));
+  const [r, , b] = dark("#5865F2");
+  assert.ok(b > r, "Discord stays blue");
+  assert.deepEqual(dark("#FFFFFF"), parseHex("#FBF1C7"));
+  assert.deepEqual(gruvboxGradient(parseHex("#FF0000"), "gruvbox-light")[1], parseHex("#9D0006"));
+});
+
+test("a logo with several colors keeps them apart in Gruvbox", () => {
+  const two = draw(64, (x, y) => (y < 20 || y > 40 ? [0, 0, 0, 0] : x < 32 ? [230, 40, 40, 255] : [40, 110, 230, 255]));
+  const logo = extractLogo(two, "gruvbox-dark")!;
+  const [left, right] = [pixel(logo, 10, 31), pixel(logo, 50, 31)];
+  assert.ok(left[0] > left[2] + 100);
+  assert.ok(right[2] > right[0]);
+});
+
+test("a white logo is readable on the light Gruvbox tile, and white details on a color stay light", () => {
+  const white = draw(64, (_, y) => (y > 20 && y < 40 ? [255, 255, 255, 255] : [0, 0, 0, 0]));
+  assert.deepEqual(pixel(extractLogo(white, "gruvbox-light")!, 31, 31), [...parseHex("#3C3836"), 255]);
+  const play = draw(64, (x, y) => (y < 14 || y > 50 ? [0, 0, 0, 0] : inside(x, y, 8) ? [255, 255, 255, 255] : [255, 0, 0, 255]));
+  const logo = extractLogo(play, "gruvbox-light")!;
+  assert.deepEqual(pixel(logo, 31, 31), [...parseHex("#FBF1C7"), 255]);
+  assert.deepEqual(pixel(logo, 4, 31), [...parseHex("#9D0006"), 255]);
+});
+
+test("white parts on the outline of a colored logo don't vanish into the light Gruvbox tile", () => {
+  const half = draw(64, (x, y) => (y < 14 || y > 50 ? [0, 0, 0, 0] : x < 40 ? [255, 0, 0, 255] : [255, 255, 255, 255]));
+  assert.deepEqual(pixel(extractLogo(half, "gruvbox-light")!, 50, 31), [...parseHex("#BDAE93"), 255]);
 });

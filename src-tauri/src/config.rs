@@ -155,7 +155,8 @@ pub struct Config {
     pub widgets: Vec<WidgetConfig>,
     /// "glass" (vidro líquido, onde o sistema permite) ou "solid".
     pub material: String,
-    /// Pacote de ícones dos apps: "system", "original" (legado "pier"), "mono-dark" ou "mono-white".
+    /// Pacote de ícones dos apps: "system", "original" (legado "pier"), "mono-dark", "mono-white", "gruvbox-dark" ou
+    /// "gruvbox-light".
     pub icon_pack: String,
     /// Usa material sólido e remove sombras decorativas sem perder o material escolhido.
     pub reduced_effects: bool,
@@ -553,6 +554,8 @@ fn normalize(mut config: Config) -> Config {
         "pier" | "original" => "original".into(),
         "mono-dark" => "mono-dark".into(),
         "mono-white" => "mono-white".into(),
+        "gruvbox-dark" => "gruvbox-dark".into(),
+        "gruvbox-light" => "gruvbox-light".into(),
         _ => "system".into(),
     };
 
@@ -1302,6 +1305,16 @@ mod tests {
         assert_eq!((config.material.as_str(), config.accent.as_str()), ("solid", "lilac"));
         assert_eq!(config.widgets[0].kind, "ai-usage");
         assert_eq!(config.widgets.len(), Config::default().widgets.len());
+    }
+
+    #[test]
+    fn parse_keeps_known_icon_packs() {
+        let pack = |name: &str| parse(&format!(r#"{{"widgets":[],"iconPack":"{name}"}}"#)).unwrap().icon_pack;
+        for name in ["system", "original", "mono-dark", "mono-white", "gruvbox-dark", "gruvbox-light"] {
+            assert_eq!(pack(name), name);
+        }
+        assert_eq!(pack("pier"), "original");
+        assert_eq!(pack("unknown"), "system");
     }
 
     #[test]
