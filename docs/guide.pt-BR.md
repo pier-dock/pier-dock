@@ -154,7 +154,7 @@ Encontrou um bug ou tem uma ideia? [Abra uma issue](https://github.com/morfhq/pi
 
 ## Licença
 
-Copyright © 2026 Nathan Ferreira e Matheus Basilio.
+Copyright © 2026 [Morf](https://github.com/morfhq).
 
 O Pier é software livre: você pode redistribuí-lo e/ou modificá-lo sob os termos da [Licença Pública Geral GNU](../LICENSE), conforme publicada pela Free Software Foundation, na versão 3 da Licença ou (a seu critério) em qualquer versão posterior.
 

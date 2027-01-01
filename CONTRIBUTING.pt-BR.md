@@ -97,6 +97,7 @@ Cada release estável chega a todos os usuários. Por isso, versões estáveis s
 - O trabalho em andamento sai como prévia: `scripts/release.sh X.Y.Z-beta.N`. O workflow de release publica como prerelease no GitHub. O updater só lê a última release estável, então a prévia só chega a quem baixar.
 - Promova para `X.Y.Z` depois que a prévia rodar alguns dias sem regressões novas.
 - O check da tag espera o CI do commit marcado e falha se ele não passou.
+- Publicar uma release estável abre um pull request em [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) com a versão nova (`winget.yml`). A versão chega ao WinGet depois que a Microsoft valida e faz o merge.
 
 ## Licença
 

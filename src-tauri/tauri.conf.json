@@ -38,7 +38,7 @@
   "bundle": {
     "active": true,
     "license": "GPL-3.0-or-later",
-    "copyright": "Copyright © 2026 Nathan Ferreira and Matheus Basilio",
+    "copyright": "Copyright © 2026 Morf",
     "targets": ["nsis"],
     "createUpdaterArtifacts": true,
     "icon": [
