@@ -24,7 +24,7 @@ To report a bug or suggest a feature, [open an issue](https://github.com/morfhq/
 - Platform tools:
   - **Windows:** Visual Studio Build Tools with the C++ workload and the Windows SDK. Use the `stable-x86_64-pc-windows-msvc` Rust toolchain.
   - **macOS:** Xcode Command Line Tools (`xcode-select --install`).
-  - **Linux:** `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, and `libgtk-layer-shell0` (loaded at run time; the AppImage bundles it).
+  - **Linux:** `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, and `libgtk-layer-shell0` (loaded at run time; the released AppImage bundles it through `src-tauri/tauri.appimage.conf.json`, whose path is Ubuntu's).
 
 ### Run and build
 

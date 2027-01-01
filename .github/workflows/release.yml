@@ -80,6 +80,9 @@ jobs:
           - platform: windows-latest
           # A glibc mais antiga deixa o AppImage rodar em mais distros.
           - platform: ubuntu-22.04
+            # Leva a libgtk-layer-shell no AppImage; o caminho é o do Ubuntu, por isso fica fora da
+            # config que os builds locais leem.
+            args: --config src-tauri/tauri.appimage.conf.json
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 45
     steps:
