@@ -260,6 +260,16 @@ fn plugin_shortcut(accel: Accel) -> Option<Shortcut> {
     Some(Shortcut::new(Some(mods), code))
 }
 
+/// No X11 o `global-hotkey` (0.8) deixa o `ungrab_key` na fila, sem enviar: a tecla continua presa ao
+/// Pier até a próxima ida e volta ao servidor. Soltar de novo faz essa ida e volta.
+fn release_plugin(app: &AppHandle, shortcut: Shortcut) {
+    let manager = app.global_shortcut();
+    let _ = manager.unregister(shortcut);
+    if cfg!(target_os = "linux") {
+        let _ = manager.unregister(shortcut);
+    }
+}
+
 fn apply_plugin(app: &AppHandle, removed: &[Binding], added: &[Binding]) -> Vec<Status> {
     let manager = app.global_shortcut();
     for binding in removed {
@@ -267,7 +277,7 @@ fn apply_plugin(app: &AppHandle, removed: &[Binding], added: &[Binding]) -> Vec<
         // chamada ao plugin, que roda na thread principal.
         let found = PLUGIN.lock().unwrap().iter().find(|(_, a)| *a == binding.accel).map(|(s, _)| *s);
         let Some(shortcut) = found else { continue };
-        let _ = manager.unregister(shortcut);
+        release_plugin(app, shortcut);
         PLUGIN.lock().unwrap().retain(|(s, _)| *s != shortcut);
     }
     added
@@ -335,7 +345,7 @@ pub fn release() {
             if let Some(app) = APP.get() {
                 let grabbed: Vec<Shortcut> = PLUGIN.lock().unwrap().iter().map(|(s, _)| *s).collect();
                 for shortcut in grabbed {
-                    let _ = app.global_shortcut().unregister(shortcut);
+                    release_plugin(app, shortcut);
                 }
                 PLUGIN.lock().unwrap().clear();
             }
