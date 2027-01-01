@@ -6,6 +6,7 @@
 //! cheia (o app é `Accessory`), então a thread de ponteiro detecta a tela cheia do próprio monitor
 //! e some com a janela.
 
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -15,7 +16,7 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 
 use super::{
     at_dock_edge, clickable_area_with, hit_rect_for, layout, over_pet_for, place_window, place_window_on, set_extra_visible, set_visible,
-    store_extra_visible, visible_for, want_visible_base, Band, HOVER_GRACE_MS,
+    store_extra_visible, visible_for, want_visible_base, Band, DOCK_LABEL, HOVER_GRACE_MS,
 };
 use crate::platform::macos::{fullscreen, pointer};
 
@@ -81,6 +82,24 @@ fn set_collection_behavior(window: &WebviewWindow) {
                 | NSWindowCollectionBehavior::Stationary
                 | NSWindowCollectionBehavior::IgnoresCycle,
         );
+    });
+}
+
+/// Um acima do Dock do macOS (`kCGDockWindowLevel`, 20) e abaixo da barra de menus.
+const ABOVE_NATIVE_DOCK: isize = 21;
+static USUAL_LEVEL: AtomicIsize = AtomicIsize::new(0);
+
+/// O Dock do macOS leva um instante para sumir quando o tour o esconde, e cobriria a dock.
+pub fn set_above_native(app: &AppHandle, above: bool) {
+    let Some(window) = app.get_webview_window(DOCK_LABEL) else { return };
+    with_ns_window(&window, move |ns_window| {
+        let level = ns_window.level();
+        if above && level != ABOVE_NATIVE_DOCK {
+            USUAL_LEVEL.store(level, Ordering::SeqCst);
+            ns_window.setLevel(ABOVE_NATIVE_DOCK);
+        } else if !above && level == ABOVE_NATIVE_DOCK {
+            ns_window.setLevel(USUAL_LEVEL.load(Ordering::SeqCst));
+        }
     });
 }
 

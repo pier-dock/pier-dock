@@ -1059,6 +1059,7 @@ export const tr: Dict = {
     launcherTick: "Dock'a eklemek için işaretleyin.",
     system: {
       replace: "Dock'un sistem çubuğunun yerini alması için işaretleyin.",
+      replaceMac: "macOS Dock'u tur boyunca gizlenir. Gizli kalması için işaretleyin.",
       nothing: "Kurulacak bir şey yok. Pier burada sistem çubuğunu gizlemez.",
       extension: "Uzantıyı kurun, sonra oturumu kapatıp yeniden açın.",
       relogin: "Uzantı kurulu. Oturumu kapatıp yeniden açın.",

@@ -1067,6 +1067,7 @@ export const en: Dict = {
     launcherTick: "Tick it to add it to the dock.",
     system: {
       replace: "Tick it for the dock to take the system bar's place.",
+      replaceMac: "The macOS Dock is hidden during the tour. Tick it to keep it hidden.",
       nothing: "Nothing to install. Pier doesn't hide the system bar here.",
       extension: "Install the extension, then log out and back in.",
       relogin: "Extension installed. Log out and back in.",

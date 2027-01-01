@@ -62,9 +62,10 @@ export function Settings() {
   // No primeiro uso o tour abre sozinho; depois, só pela aba Geral.
   const [touring, setTouring] = useState(false);
   useEffect(() => {
-    // Um reload no meio do tour não pode deixar a dock presa nele.
-    void ipc.tourSet(null).catch(() => {});
-    ipc.firstRun().then((first) => first && setTouring(true)).catch(() => {});
+    // Um reload no meio do tour não pode deixar a dock presa nele. No primeiro uso ela já está à
+    // mostra, e continua.
+    const release = () => void ipc.tourSet(null).catch(() => {});
+    ipc.firstRun().then((first) => (first ? setTouring(true) : release())).catch(release);
   }, []);
   const closeTour = useCallback(() => {
     setTouring(false);

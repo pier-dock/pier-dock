@@ -849,7 +849,7 @@ pub fn apply(app: &AppHandle, state: &ConfigState, config: Config) -> Result<(),
     crate::backdrop::set_blur(app, config.blur());
     crate::pomodoro::config_changed(app);
     crate::shortcuts::sync();
-    if old_hide != config.hide_taskbar {
+    if old_hide != config.hide_taskbar && !crate::dock_window::tour_owns_native_bar() {
         if config.hide_taskbar {
             crate::taskbar::hide();
         } else {

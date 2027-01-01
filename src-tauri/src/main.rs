@@ -343,6 +343,12 @@ fn main() {
             if hide_taskbar {
                 taskbar::hide();
             }
+            // O Dock que um crash no meio do tour deixou escondido. No primeiro uso o tour já o esconde
+            // de novo, e os valores originais seguem salvos.
+            #[cfg(target_os = "macos")]
+            if !hide_taskbar && !config::first_run() {
+                taskbar::restore();
+            }
             // Painéis do Plasma que um crash deixou escondidos, com a opção já desligada.
             #[cfg(target_os = "linux")]
             if !hide_taskbar {
@@ -361,7 +367,10 @@ fn main() {
                 dock_window::init(&dock);
             }
             if config::first_run() {
-                let _ = panels::open_settings_window(&handle);
+                dock_window::set_tour_hold(&handle, true);
+                if panels::open_settings_window(&handle).is_err() {
+                    dock_window::set_tour_hold(&handle, false);
+                }
             }
             dock_window::start_monitor_watch(handle.clone());
             extra_dock::sync_from_setting(&handle, &dock_monitor);

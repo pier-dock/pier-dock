@@ -16,7 +16,7 @@ test("walking forward skips result stops and the ones of other systems", () => {
     for (let i: number | null = 0; i !== null; i = neighbour(i, 1, c)) seen.push(STOPS[i].id);
     return seen;
   };
-  assert.deepEqual(ids(context()), ["intro", "dockApp", "dockBack", "pin", "widget", "position", "system", "shortcuts", "launcher", "finish"]);
+  assert.deepEqual(ids(context()), ["intro", "system", "dockApp", "dockBack", "pin", "widget", "position", "shortcuts", "launcher", "finish"]);
   assert.ok(ids(context({ os: "macos" })).includes("permissions"));
   assert.equal(neighbour(at("widget"), -1, context()), at("pin"));
   assert.equal(neighbour(0, -1, context()), null);
@@ -25,7 +25,7 @@ test("walking forward skips result stops and the ones of other systems", () => {
 test("a result stop shares the dot of the stop that led to it", () => {
   const c = context();
   assert.deepEqual(progress(at("pinned"), c), progress(at("pin"), c));
-  assert.equal(progress(at("dockApp"), c).step, 0);
+  assert.equal(progress(at("system"), c).step, 0);
   const last = progress(at("finish"), c);
   assert.equal(last.step, last.steps - 1);
 });
