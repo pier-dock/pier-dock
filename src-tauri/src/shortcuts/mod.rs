@@ -345,7 +345,7 @@ pub fn release() {
             if let Some(app) = APP.get() {
                 let grabbed: Vec<Shortcut> = PLUGIN.lock().unwrap().iter().map(|(s, _)| *s).collect();
                 for shortcut in grabbed {
-                    let _ = app.global_shortcut().unregister(shortcut);
+                    release_plugin(app, shortcut);
                 }
                 PLUGIN.lock().unwrap().clear();
             }
