@@ -16,7 +16,7 @@ Pier (also known as Pier Dock) is a free, open-source dock for Windows, macOS, a
 
 ## At a glance
 
-- **Apps within reach:** Pin, reorder, and switch between apps. Use a keyboard shortcut to open or focus any of your first nine pinned apps. Dividers have a keyboard-accessible menu.
+- **Apps within reach:** Pin, reorder, and switch between apps. Use a keyboard shortcut to open or focus them: the first nine have one by default, and you can change the shortcut of any pinned app. Dividers have a keyboard-accessible menu.
 - **A dock for each context:** Keep separate profiles with their own apps, widgets, and accent color, and scroll over the dock to switch between them.
 - **App folders:** Drop one pinned app onto another to keep related apps behind a single icon.
 - **Widgets for your day:** Control playback, check the weather and your next event, start a Pomodoro timer, and adjust system settings from the dock.

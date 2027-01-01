@@ -17,7 +17,7 @@ pub struct PlatformInfo {
     pub window_list: &'static str,
     /// Dá para esconder a barra nativa (taskbar, Dash do GNOME, Dock do macOS)?
     pub hide_native: bool,
-    /// Os atalhos Ctrl+Alt+1..9 funcionam?
+    /// Os atalhos globais funcionam?
     pub shortcuts: bool,
     /// O sistema desenha o vidro (blur atrás da janela)? Sem ele o material é sempre sólido.
     pub glass: bool,

@@ -114,7 +114,10 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
             crate::taskbar::hide();
         }
         #[cfg(target_os = "linux")]
-        crate::platform::linux::kwin::resume();
+        {
+            crate::platform::linux::kwin::resume();
+            crate::shortcuts::reapply();
+        }
         return Err(e.to_string());
     }
     #[cfg(target_os = "linux")]

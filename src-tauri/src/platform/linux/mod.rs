@@ -13,6 +13,7 @@ pub mod focus_grab;
 pub mod foreign_toplevel;
 pub mod gnome_shell;
 pub mod hyprland;
+pub mod kglobalaccel;
 pub mod kwin;
 pub mod layer_shell;
 pub mod x11;

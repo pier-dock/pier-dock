@@ -11,7 +11,7 @@
 - **Pastas de apps:** arraste um app fixado sobre outro e segure até o contorno ficar sólido para guardar os dois numa pasta. Clique nela para abrir os apps e renomeie no próprio painel.
 - **GitHub num relance:** as contagens de pull requests e revisões podem aparecer com ícone ou com rótulo de texto, visíveis sem passar o mouse.
 - **Agentes de IA:** as sessões do Claude Code, Codex, opencode e Gemini CLI num relance, e um clique leva ao terminal ou à IDE que a iniciou. O Clawd ou um Pokémon podem andar pela dock enquanto uma sessão roda, e um som de notificação do sistema pode tocar quando uma delas pede permissão (em silêncio com o Não incomodar ligado).
-- **E mais:** atalhos de teclado para os apps das posições 1 a 9, atualização com um clique e interface em português, inglês e turco.
+- **E mais:** atalhos de teclado editáveis para cada app, atualização com um clique e interface em português, inglês e turco.
 
 ## Instalação
 
@@ -84,6 +84,7 @@ A atualização pelo app funciona com o instalador do Windows, com o app do macO
 - **Arraste** um widget sobre outro, ou sobre um cartão de grupo, e segure até o contorno ficar sólido para criar ou ampliar um grupo. Clique no cartão para abrir o grupo; use o X de cada widget para tirá-lo ou **Desagrupar** para desfazer.
 - No painel de som, **Saída padrão** escolhe a saída do sistema; **Áudio dos apps** mostra os controles de cada app. Nas plataformas compatíveis, cada app pode usar uma saída própria.
 - **Pressione** <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> (<kbd>Control</kbd>+<kbd>Option</kbd>+<kbd>1</kbd>…<kbd>9</kbd> no macOS) para abrir ou focar o app dessa posição.
+- **Mude um atalho** em **Configurações** > **Apps**: clique nele e aperte a nova combinação (<kbd>Esc</kbd> cancela). Ela precisa de <kbd>Ctrl</kbd>, <kbd>Alt</kbd> ou <kbd>Super</kbd>/<kbd>Cmd</kbd> com outra tecla; as teclas de função valem sozinhas. Um atalho personalizado acompanha o app quando ele muda de lugar, funciona além da nona posição e toma o lugar do padrão de uma posição que usava a mesma combinação. Abra a linha do app para limpar o atalho ou restaurar o padrão. Se o sistema recusar a combinação, ela aparece como **Inativo**; o macOS e extensões antigas do GNOME não informam isso. No GNOME, atalhos personalizados precisam da extensão mais nova do Pier. O atalho vale pela posição da tecla e é mostrado com o nome do layout americano: em outros layouts, a letra mostrada pode não ser a impressa na tecla.
 
 ## Particularidades de cada plataforma
 
@@ -109,7 +110,7 @@ O macOS tem algumas limitações em relação ao Windows:
 
 ### Linux
 
-O Pier oferece suporte ao GNOME 45 a 51, em Wayland e X11, pela extensão do GNOME Shell. A extensão também desenha o material de vidro desfocado atrás da dock e dos painéis, com cantos arredondados, no GNOME. Em compositors Wayland com `zwlr_layer_shell_v1` e `libgtk-layer-shell` instalados (como KDE Plasma 6, Hyprland e compositors wlroots como Sway), o Pier roda nativamente como layer surface: no KDE Plasma 6 ele lista e controla janelas, reserva espaço na tela, oculta em tela cheia, acompanha o cursor e registra atalhos via script do KWin; no Hyprland (inclusive no Omarchy) ele faz o mesmo pelo socket do próprio Hyprland, mostra as prévias das janelas quando o `grim` está instalado e, com uma dock em cada monitor, cada uma se oculta por conta própria; em compositors wlroots com `zwlr_foreign_toplevel_manager_v1` ele lista e controla janelas e reserva espaço na tela. Em sessões X11, lista janelas e reserva espaço via EWMH (e aplica o blur do KWin no KDE). Sem layer-shell no Wayland, ele cai para o XWayland. Apps fixados e widgets funcionam em todos.
+O Pier oferece suporte ao GNOME 45 a 51, em Wayland e X11, pela extensão do GNOME Shell. A extensão também desenha o material de vidro desfocado atrás da dock e dos painéis, com cantos arredondados, no GNOME. Em compositors Wayland com `zwlr_layer_shell_v1` e `libgtk-layer-shell` instalados (como KDE Plasma 6, Hyprland e compositors wlroots como Sway), o Pier roda nativamente como layer surface: no KDE Plasma 6 ele lista e controla janelas, reserva espaço na tela, oculta em tela cheia, acompanha o cursor e registra atalhos pelo serviço de atalhos globais do KDE (KGlobalAccel); no Hyprland (inclusive no Omarchy) ele faz o mesmo pelo socket do próprio Hyprland, mostra as prévias das janelas quando o `grim` está instalado e, com uma dock em cada monitor, cada uma se oculta por conta própria; em compositors wlroots com `zwlr_foreign_toplevel_manager_v1` ele lista e controla janelas e reserva espaço na tela. Em sessões X11, lista janelas e reserva espaço via EWMH (e aplica o blur do KWin no KDE). Sem layer-shell no Wayland, ele cai para o XWayland. Apps fixados e widgets funcionam em todos.
 
 Para usar o material de vidro, deixar a dock em outro monitor ou fazer ela seguir o cursor no GNOME, você precisa da versão 6 da extensão. Se **Configurações** > **Geral** oferecer a atualização, clique em **Atualizar a extensão** e depois encerre a sessão e entre de novo.
 
