@@ -68,3 +68,9 @@ test("conflito, limpar e restaurar", () => {
   assert.deepEqual(assignShortcut(apps("a", "b"), custom, "a", ""), { a: "", gone: "Super+KeyG" });
   assert.deepEqual(restoreShortcut(custom, "a"), { gone: "Super+KeyG" });
 });
+
+test("the launcher's combinations come before the apps'", () => {
+  const bindings = shortcutBindings([{ id: "a" }, { id: "b" }, { id: "c" }], { a: "Alt+Space" }, ["Ctrl+Alt+Digit2", "Alt+Space", ""]);
+  assert.deepEqual([...bindings].slice(0, 2), [["app:c", "Ctrl+Alt+Digit3"], ["position:4", "Ctrl+Alt+Digit4"]]);
+  assert.ok(!bindings.has("app:a") && !bindings.has("app:b"));
+});

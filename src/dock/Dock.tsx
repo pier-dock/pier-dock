@@ -181,7 +181,7 @@ const DockLayout = memo(function DockLayout({ config, profileId, monitor }: { co
   const snapshot = useWindows();
   const activeProfile = useConfig((s) => s.config!.activeProfile);
   const activePinned = useConfig((s) => s.config!.pinnedApps);
-  const shortcuts = useMemo(() => shortcutBindings(activePinned, config.appShortcuts), [activePinned, config.appShortcuts]);
+  const shortcuts = useMemo(() => shortcutBindings(activePinned, config.appShortcuts, [config.launcherShortcut]), [activePinned, config.appShortcuts, config.launcherShortcut]);
   const shortcutStatus = useShortcutStatus();
   const pendingUpdate = usePendingUpdate();
   const setupNeeded = useSetupNeeded();

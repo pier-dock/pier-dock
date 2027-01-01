@@ -229,6 +229,16 @@ pub fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
         .collect()
 }
 
+/// O cursor global, quando o sistema sabe dizer.
+pub fn cursor(app: &AppHandle) -> Option<(f64, f64)> {
+    backend::cursor(app)
+}
+
+/// O `cursor` vem em pixels lógicos?
+pub fn cursor_is_logical() -> bool {
+    backend::cursor_is_logical()
+}
+
 /// O ponto (no espaço do `backend::cursor`) está no monitor? No macOS e no KWin cada monitor vem em
 /// pixels da própria escala e o cursor em pontos lógicos: a comparação é nos lógicos.
 fn contains(monitor: &Monitor, x: f64, y: f64) -> bool {
