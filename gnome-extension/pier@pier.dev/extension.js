@@ -69,7 +69,7 @@ function blurBody(axis) {
     const terms = [`texture2D(cogl_sampler0, uv) * ${BLUR_WEIGHTS[0].toFixed(4)}`];
     for (let i = 1; i <= 4; i++) {
         const offset = `vec2(${axis === 'x' ? `${first} * ${i}.0` : '0.0'}, ${axis === 'y' ? `${first} * ${i}.0` : '0.0'})`;
-        terms.push(`(texture2D(cogl_sampler0, uv + ${offset}) + texture2D(cogl_sampler0, uv - ${offset})) * ${(BLUR_WEIGHTS[i] / 2).toFixed(4)}`);
+        terms.push(`(texture2D(cogl_sampler0, uv + ${offset}) + texture2D(cogl_sampler0, uv - ${offset})) * ${BLUR_WEIGHTS[i].toFixed(4)}`);
     }
     return terms.join('\n    + ');
 }
@@ -303,7 +303,6 @@ class PierService {
         this._acceleratorSignal = 0;
         this._desktopWindows = new Set();
         this._glassSupported = supportsGlass();
-        this._glassGroup = null;
         this._glassItems = new Map();
     }
 
@@ -346,10 +345,7 @@ class PierService {
             [Main.overview, Main.overview.connect('showing', () => this._changed())],
             [Main.overview, Main.overview.connect('hidden', () => this._changed())],
             [Shell.WindowTracker.get_default(), Shell.WindowTracker.get_default().connect('tracked-windows-changed', () => this._changed())],
-            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => {
-                this._placeReserve();
-                this._resizeGlassGroup();
-            })],
+            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this._placeReserve())],
         ];
         for (const actor of global.get_window_actors())
             this._trackWindow(actor.meta_window);
@@ -500,24 +496,6 @@ class PierService {
         return null;
     }
 
-    _resizeGlassGroup() {
-        if (!this._glassGroup)
-            return;
-        const [width, height] = global.stage.get_size();
-        this._glassGroup.set_size(width, height);
-    }
-
-    _placeGlassItem(item) {
-        const source = item.source;
-        const entry = item.entry;
-        if (!source || !entry)
-            return;
-        const [x, y] = source.get_position();
-        item.actor.set_position(x + entry.x, y + entry.y);
-        item.actor.set_size(entry.width, entry.height);
-        item.actor.visible = !entry.hidden && source.visible;
-    }
-
     _removeGlassItem(key) {
         const item = this._glassItems.get(key);
         if (!item)
@@ -535,29 +513,12 @@ class PierService {
     _clearGlass() {
         for (const key of [...this._glassItems.keys()])
             this._removeGlassItem(key);
-        if (this._glassGroup) {
-            this._glassGroup.destroy();
-            this._glassGroup = null;
-        }
     }
 
     _syncGlass(entries) {
         if (!this._glassSupported || !Array.isArray(entries))
             return;
-        if (!this._glassGroup) {
-            this._glassGroup = new St.Widget({name: 'pier-glass-group', reactive: false});
-            this._glassGroup.set_position(0, 0);
-            this._resizeGlassGroup();
-            global.window_group.add_child(this._glassGroup);
-        }
-        this._resizeGlassGroup();
-
         const desired = new Set();
-        let lowestSource = null;
-        let lowestIndex = Infinity;
-        const children = global.window_group.get_children();
-        const indexOf = new Map(children.map((child, index) => [child, index]));
-
         for (const entry of entries) {
             if (!entry || typeof entry.id !== 'string'
                 || !(entry.width > 0) || !(entry.height > 0))
@@ -569,48 +530,33 @@ class PierService {
                 this._removeGlassItem(key);
                 continue;
             }
-            const sourceIndex = indexOf.get(source) ?? Infinity;
-            if (sourceIndex < lowestIndex) {
-                lowestIndex = sourceIndex;
-                lowestSource = source;
-            }
 
             let item = this._glassItems.get(key);
+            if (item && item.source !== source) {
+                this._removeGlassItem(key);
+                item = null;
+            }
             if (!item) {
                 const effect = new GlassBlurEffect(entry.radius || 0);
                 const actor = new St.Widget({name: `pier-glass-${key}`, reactive: false});
                 actor.add_effect(effect);
-                this._glassGroup.add_child(actor);
-                item = {actor, effect, source: null, entry: null, signalIds: []};
+                // Inside the window, as its lowest layer: among the windows, the Shell's reordering
+                // would leave the glass in front of the dock or of the panel itself.
+                source.insert_child_at_index(actor, 0);
+                const signalIds = [[source, source.connect('destroy', () => this._removeGlassItem(key))]];
+                item = {actor, effect, source, signalIds};
                 this._glassItems.set(key, item);
             }
-            if (item.source !== source) {
-                for (const [obj, id] of item.signalIds)
-                    obj.disconnect(id);
-                item.signalIds = [];
-                const update = () => this._placeGlassItem(item);
-                for (const signal of ['notify::x', 'notify::y', 'notify::width', 'notify::height', 'notify::visible']) {
-                    try {
-                        item.signalIds.push([source, source.connect(signal, update)]);
-                    } catch (_e) {
-                        // Some Clutter versions do not expose every property notification.
-                    }
-                }
-                item.source = source;
-            }
-            item.entry = entry;
             item.effect.setGeometry(entry.width, entry.height, entry.radius || 0);
-            this._placeGlassItem(item);
+            item.actor.set_position(entry.x, entry.y);
+            item.actor.set_size(entry.width, entry.height);
+            item.actor.visible = !entry.hidden;
         }
 
         for (const key of [...this._glassItems.keys()]) {
             if (!desired.has(key))
                 this._removeGlassItem(key);
         }
-        if (lowestSource)
-            global.window_group.set_child_below_sibling(this._glassGroup, lowestSource);
-        else if (this._glassGroup.get_parent())
-            global.window_group.set_child_above_sibling(this._glassGroup, null);
     }
 
     // ---- Janelas ----
