@@ -11,9 +11,10 @@ const SIZES: [&str; 13] = [
     "scalable", "512x512", "256x256", "192x192", "128x128", "96x96", "64x64", "48x48", "32x32", "24x24", "22x22", "16x16", "symbolic",
 ];
 const CONTEXTS: [&str; 5] = ["apps", "places", "mimetypes", "devices", "categories"];
-/// O Breeze guarda alguns ícones de app só nestes (emojis, relatar erro). Procurados depois de tudo
-/// falhar: a busca vai do maior tamanho ao menor, e juntos trocariam ícones que hoje já são achados.
-const FALLBACK_CONTEXTS: [&str; 4] = ["preferences", "actions", "status", "emblems"];
+/// O Breeze guarda alguns ícones de app só neste (emojis). Procurado depois de tudo falhar: a busca
+/// vai do maior tamanho ao menor, e junto trocaria ícones que hoje já são achados. `actions`,
+/// `status` e `emblems` ficam de fora: são glifos escuros que o KDE recolore, e somem na dock.
+const FALLBACK_CONTEXTS: [&str; 1] = ["preferences"];
 const EXTS: [&str; 7] = ["svg", "png", "webp", "jpg", "jpeg", "ico", "bmp"];
 
 fn read_ini_value(path: &Path, section: Option<&str>, key: &str) -> Option<String> {
@@ -282,6 +283,10 @@ mod tests {
         let _ = std::fs::create_dir_all(&actions);
         let _ = std::fs::write(actions.join("sample-app.png"), b"png");
 
+        // Glifo monocromático: melhor o ícone genérico.
+        let _ = std::fs::write(actions.join("sample-report.svg"), b"<svg/>");
+
+        assert_eq!(find_in_theme_with("sample-report", &[icons.clone()], &[pixmaps.clone()]), None);
         assert_eq!(find_in_theme_with("sample-emoticons", &[icons.clone()], &[pixmaps.clone()]), Some(emoticons));
         assert_eq!(find_in_theme_with("sample-app.png", &[icons.clone()], &[pixmaps.clone()]), Some(themed));
         assert_eq!(find_in_theme_with("pixmap-only", &[icons], &[pixmaps]), Some(pixmap));

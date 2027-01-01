@@ -90,7 +90,7 @@ fn apply(window: &WebviewWindow, backdrops: &[Backdrop]) {
         return;
     };
     let Some(x11) = x11::get() else { return };
-    let bands = if super::active() { blur_bands(backdrops, gtk_window.scale_factor().max(1) as f64) } else { Vec::new() };
+    let bands = if super::active() { blur_bands(backdrops, gtk_window.scale_factor().max(1) as f64 * crate::dock_window::ui_zoom()) } else { Vec::new() };
     x11.set_blur_region(xid, &bands);
 }
 

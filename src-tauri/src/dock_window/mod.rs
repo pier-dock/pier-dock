@@ -240,7 +240,7 @@ pub fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
         .into_iter()
         .zip(&monitors)
         .map(|(id, m)| {
-            let size = m.size().to_logical::<u32>(m.scale_factor());
+            let size = m.size().to_logical::<u32>(m.scale_factor() * ui_zoom());
             MonitorInfo {
                 id,
                 name: m.name().cloned().unwrap_or_else(|| "Monitor".into()),
@@ -265,7 +265,7 @@ pub fn cursor_is_logical() -> bool {
 /// O ponto (no espaço do `backend::cursor`) está no monitor? No macOS e no KWin cada monitor vem em
 /// pixels da própria escala e o cursor em pontos lógicos: a comparação é nos lógicos.
 fn contains(monitor: &Monitor, x: f64, y: f64) -> bool {
-    let scale = if backend::cursor_is_logical() { monitor.scale_factor() } else { 1.0 };
+    let scale = if backend::cursor_is_logical() { monitor.scale_factor() * ui_zoom() } else { 1.0 };
     let (pos, size) = (monitor.position(), monitor.size());
     rect_contains((pos.x, pos.y), (size.width, size.height), scale, (x, y))
 }
@@ -724,7 +724,7 @@ pub fn reserved_rect(window: &WebviewWindow) -> Option<Reserved> {
         Some(id) => monitor_by_id(window, &id)?,
         None => target_monitor(window)?,
     };
-    let scale = monitor.scale_factor();
+    let scale = monitor.scale_factor() * ui_zoom();
     let pos = monitor.position();
     let size = monitor.size();
     let bounds = Band::new(pos.x, pos.y, pos.x + size.width as i32, pos.y + size.height as i32);
@@ -825,6 +825,14 @@ fn window_rect(edge: u8, bounds: Band, thickness: i32, inset: i32) -> (i32, i32,
     }
 }
 
+/// Pixels de janela por pixel da página, fora a escala do monitor (só no XWayland do KDE).
+pub(crate) fn ui_zoom() -> f64 {
+    #[cfg(target_os = "linux")]
+    return backend::ui_zoom();
+    #[cfg(not(target_os = "linux"))]
+    1.0
+}
+
 /// Onde a dock se apoia: no X11 do Plasma, o monitor sem os painéis; nos outros, o monitor.
 fn dock_area(bounds: Band) -> Band {
     #[cfg(target_os = "linux")]
@@ -838,7 +846,7 @@ pub(crate) fn place_window_with(window: &WebviewWindow, monitor: Monitor) -> Opt
     #[cfg(not(target_os = "macos"))]
     use tauri::{PhysicalPosition, PhysicalSize};
     let layout = layout();
-    let scale = monitor.scale_factor();
+    let scale = monitor.scale_factor() * ui_zoom();
     let pos = monitor.position();
     let size = monitor.size();
     let thickness = (window_thickness(window.label(), layout.window_size) * scale).round().max(1.0) as i32;

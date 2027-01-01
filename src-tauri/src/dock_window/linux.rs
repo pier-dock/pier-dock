@@ -8,7 +8,7 @@
 //! hover vem do próprio WebView (`set_dock_hover`).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -54,7 +54,54 @@ fn avoids_panels() -> Option<&'static x11::X11> {
 pub fn dock_area(bounds: super::Band) -> super::Band {
     let Some(x11) = avoids_panels() else { return bounds };
     let [left, top, right, bottom] = x11.free_area([bounds.left, bounds.top, bounds.right, bounds.bottom]);
-    super::Band::new(left, top, right, bottom)
+    // No XWayland os painéis do Plasma são layer surfaces, sem strut: quem sabe deles é o KWin.
+    inside_kwin_area(super::Band::new(left, top, right, bottom), bounds, &kwin::screens())
+}
+
+/// `area` sem o que o KWin diz estar ocupado no monitor `bounds` (pixels do X, que são os lógicos
+/// do KWin vezes uma escala só).
+fn inside_kwin_area(area: super::Band, bounds: super::Band, screens: &[kwin::KwinScreen]) -> super::Band {
+    for screen in screens {
+        let [x, y, width, _] = screen.geometry;
+        let scale = bounds.width() as f64 / width;
+        if (x * scale - bounds.left as f64).abs() > 2.0 || (y * scale - bounds.top as f64).abs() > 2.0 {
+            continue;
+        }
+        let [x, y, width, height] = screen.area;
+        let px = |v: f64| (v * scale).round() as i32;
+        return super::Band::new(area.left.max(px(x)), area.top.max(px(y)), area.right.min(px(x + width)), area.bottom.min(px(y + height)));
+    }
+    area
+}
+
+/// Bits do zoom do WebView (0 = ainda não lido, vale 1).
+static ZOOM: AtomicU64 = AtomicU64::new(0);
+
+/// Pixels da janela por pixel da página. No KDE fora do layer-shell, numa escala fracionária o GTK
+/// anuncia 1 e o WebKit amplia a página pelo DPI das fontes: sem esta conta a janela sai pequena e
+/// o blur e a região de input, no lugar errado.
+pub fn ui_zoom() -> f64 {
+    match ZOOM.load(Ordering::SeqCst) {
+        0 => 1.0,
+        bits => f64::from_bits(bits),
+    }
+}
+
+/// Só na thread principal. `dpi` é o `gtk-xft-dpi`, em 1024 avos.
+fn zoom_for(dpi: i32) -> f64 {
+    if dpi > 0 {
+        f64::from(dpi) / (96.0 * 1024.0)
+    } else {
+        1.0
+    }
+}
+
+fn read_zoom() {
+    if crate::platform::linux::is_kde() && !crate::platform::linux::is_native_wayland() {
+        if let Some(settings) = gtk::Settings::default() {
+            ZOOM.store(zoom_for(settings.gtk_xft_dpi()).to_bits(), Ordering::SeqCst);
+        }
+    }
 }
 
 fn activate_wayland(window: &WebviewWindow) {
@@ -94,6 +141,7 @@ fn prepare_window(window: &WebviewWindow) {
     let label = window.label().to_string();
     let _ = window.run_on_main_thread(move || {
         let Ok(gtk_window) = w.gtk_window() else { return };
+        read_zoom();
         if crate::platform::linux::is_native_wayland() {
             layer_shell::init_dock(&gtk_window, position());
         } else {
@@ -165,9 +213,10 @@ fn scaled_down((x, y): (i32, i32), scale: f64) -> (i32, i32) {
 }
 
 /// O KWin fala em pixels lógicos; o tao, em lógicos vezes a escala inteira do GTK (também na
-/// escala fracionária), então dividir por ela volta ao espaço do KWin.
+/// escala fracionária), então dividir por ela volta ao espaço do KWin. No XWayland ampliado, os
+/// pixels da janela são os lógicos vezes o zoom.
 pub fn cursor_is_logical() -> bool {
-    crate::platform::linux::is_native_wayland() && kwin::available()
+    kwin::available() && (crate::platform::linux::is_native_wayland() || ui_zoom() != 1.0)
 }
 
 /// Faz a janela assumir a posição e o tamanho calculados e recorta a região que recebe o mouse.
@@ -198,8 +247,12 @@ fn apply_geometry(window: &WebviewWindow, p: Placement, strut: Option<x11::Edge>
         // Redimensionável e sem decoração, o tao transforma os 5px da borda em alças de
         // redimensionar (cursor de resize, arrastar muda o tamanho) — justamente onde fica a faixa
         // que revela a dock escondida. "Decorada" desliga isso, e o Mutter nunca desenha moldura
-        // em janelas tipo dock.
+        // em janelas tipo dock. O KWin desenha (o XWayland do Plasma sem layer-shell): a ele se pede
+        // "sem moldura" direto na janela, e o GTK continua se achando decorado.
         gtk_window.set_decorated(true);
+        if let Some(gdk_window) = gtk_window.window().filter(|_| crate::platform::linux::is_kde()) {
+            gdk_window.set_decorations(gtk::gdk::WMDecoration::empty());
+        }
         gtk_window.resize((p.width / scale) as i32, (p.height / scale) as i32);
         // A janela só tem XID depois de realizada, e o pedido direto ao gerenciador de janelas
         // garante a posição mesmo quando o GTK ainda guarda a altura antiga.
@@ -231,7 +284,9 @@ fn update_input_region(window: &WebviewWindow) {
     let _ = window.run_on_main_thread(move || {
         let Some(gdk_window) = w.gtk_window().ok().and_then(|g| g.window()) else { return };
         let label = w.label();
-        let size = (gdk_window.width() as f64, gdk_window.height() as f64);
+        // A barra é medida pela página; a região, na janela.
+        let zoom = ui_zoom();
+        let size = (gdk_window.width() as f64 / zoom, gdk_window.height() as f64 / zoom);
         let visible = visible_for(label);
         let (x0, y0, x1, y1) = if visible {
             let headroom = if is_hovered(label) { layout().hover_headroom } else { 0.0 };
@@ -239,10 +294,10 @@ fn update_input_region(window: &WebviewWindow) {
         } else {
             reveal_strip(2.0, size)
         };
-        let rect = gtk::cairo::RectangleInt::new(x0 as i32, y0 as i32, ((x1 - x0) as i32).max(1), ((y1 - y0) as i32).max(1));
+        let rect = gtk::cairo::RectangleInt::new((x0 * zoom) as i32, (y0 * zoom) as i32, (((x1 - x0) * zoom) as i32).max(1), (((y1 - y0) * zoom) as i32).max(1));
         let region = gtk::cairo::Region::create_rectangle(&rect);
         for pet in [pet_rect_for(label), tour_rect_for(label)].into_iter().flatten().filter(|_| visible) {
-            let pet = gtk::cairo::RectangleInt::new(pet.x as i32, pet.y as i32, pet.width as i32, pet.height as i32);
+            let pet = gtk::cairo::RectangleInt::new((pet.x * zoom) as i32, (pet.y * zoom) as i32, (pet.width * zoom) as i32, (pet.height * zoom) as i32);
             let _ = region.union_rectangle(&pet);
         }
         gdk_window.input_shape_combine_region(&region, 0, 0);
@@ -296,15 +351,16 @@ fn start_visibility_thread(window: WebviewWindow) {
         let mut last = (Vec::new(), BTreeSet::new());
         let mut tick_ms = 100u64;
         // O painel do Plasma pode subir depois do Pier, ou mudar de lugar com ele aberto.
-        let mut panels = (Instant::now(), avoids_panels().map(|x| x.foreign_struts()));
+        let seen_panels = || avoids_panels().map(|x| (x.foreign_struts(), kwin::screens()));
+        let mut panels = (Instant::now(), seen_panels());
         loop {
             if panels.0.elapsed() >= Duration::from_secs(2) {
-                let struts = avoids_panels().map(|x| x.foreign_struts());
-                if struts != panels.1 {
+                let now = seen_panels();
+                if now != panels.1 {
                     apply_layout(&window);
                     crate::extra_dock::apply_all_layouts(window.app_handle());
                 }
-                panels = (Instant::now(), struts);
+                panels = (Instant::now(), now);
             }
             // O mouse que chega numa dock escondida não espera o próximo ciclo: até a região de
             // input crescer, um clique passaria direto para o que está atrás dela.
@@ -422,6 +478,28 @@ pub fn top_inset(_monitor: super::Band) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_xwayland_dock_stays_off_the_plasma_panel() {
+        // Dois 1920x1080 a 125%, painel embaixo só no primeiro.
+        let screens = [
+            kwin::KwinScreen { geometry: [0.0, 0.0, 1536.0, 864.0], area: [0.0, 0.0, 1536.0, 818.0] },
+            kwin::KwinScreen { geometry: [1536.0, 0.0, 1536.0, 864.0], area: [1536.0, 0.0, 1536.0, 864.0] },
+        ];
+        let inside = |b: super::super::Band| {
+            let a = inside_kwin_area(b, b, &screens);
+            [a.left, a.top, a.right, a.bottom]
+        };
+        assert_eq!(inside(super::super::Band::new(0, 0, 1920, 1080)), [0, 0, 1920, 1023]);
+        assert_eq!(inside(super::super::Band::new(1920, 0, 3840, 1080)), [1920, 0, 3840, 1080]);
+    }
+
+    #[test]
+    fn zoom_follows_the_font_dpi() {
+        assert_eq!(zoom_for(120 * 1024), 1.25);
+        assert_eq!(zoom_for(96 * 1024), 1.0);
+        assert_eq!(zoom_for(-1), 1.0);
+    }
 
     #[test]
     fn centers_go_to_logical_pixels() {
